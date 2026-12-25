@@ -1,0 +1,11 @@
+# 0001: Pilot scope and stack deviations
+- Context: The brief asks for phases 0 to 8. The first request was a working pilot with a spreadsheet interface.
+- Choice: Build a vertical slice of phases 0 to 2: EDGAR companyfacts ingestion for five companies, raw storage with SHA-256, a YAML concept map, point-in-time facts, integrity checks, statements and ratios API, a synthetic company generator, and a spreadsheet front end.
+- Deviations, all temporary:
+  - Local PostgreSQL 15 instead of Postgres 16 in docker compose, because Docker was not running. The compose file targets 16. NULLS NOT DISTINCT needs 15 or later.
+  - Raw files on the local filesystem (`data/raw`, content addressed by hash) instead of MinIO.
+  - In-process rate limiter (hard-capped at 10 requests per second) instead of a shared Redis limiter.
+  - `create_all` instead of Alembic migrations.
+  - Source priority 2 (companyfacts) only. The inline XBRL parser (priority 1) is next.
+- Added dependencies not named in the brief: `httpx` (HTTP client with a mock transport for tests), `pyyaml` (concept map), `uvicorn` (ASGI server).
+- Alternatives: start with phase 0 only (no visible product), or use SQLite (would break Postgres-specific constraints).

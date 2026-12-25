@@ -1,0 +1,102 @@
+"""Core tables (pilot subset): entity, source_record, fact, integrity_result."""
+
+from datetime import date, datetime
+from functools import lru_cache
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+)
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+from corpus.config import get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Entity(Base):
+    __tablename__ = "entity"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Real CIKs are 10 digits. Synthetic ones start with "SYN-" so they can never collide.
+    cik: Mapped[str] = mapped_column(String(20), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    ticker: Mapped[str | None] = mapped_column(String(20))
+    sic: Mapped[str | None] = mapped_column(String(10))
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class SourceRecord(Base):
+    """Immutable raw provenance. Rows are only ever inserted."""
+
+    __tablename__ = "source_record"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(40))
+    url: Mapped[str] = mapped_column(Text)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    accession: Mapped[str | None] = mapped_column(String(40))
+    path: Mapped[str] = mapped_column(Text)
+
+
+class Fact(Base):
+    __tablename__ = "fact"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entity.id"))
+    concept: Mapped[str] = mapped_column(String(80))
+    raw_tag: Mapped[str] = mapped_column(String(200))
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    value: Mapped[float] = mapped_column(Numeric(24, 4))
+    unit: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(40))
+    form: Mapped[str] = mapped_column(String(20))
+    filed_at: Mapped[date] = mapped_column(Date)
+    accession: Mapped[str] = mapped_column(String(40))
+    source_record_id: Mapped[int | None] = mapped_column(ForeignKey("source_record.id"))
+    restates_id: Mapped[int | None] = mapped_column(ForeignKey("fact.id"))
+    concept_map_version: Mapped[str] = mapped_column(String(20))
+
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_id", "raw_tag", "period_start", "period_end", "accession", "unit",
+            name="uq_fact_identity", postgresql_nulls_not_distinct=True,
+        ),
+        Index("ix_fact_lookup", "entity_id", "concept", "period_end", "filed_at"),
+    )
+
+
+class IntegrityResult(Base):
+    __tablename__ = "integrity_result"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entity.id"))
+    period_end: Mapped[date] = mapped_column(Date)
+    as_of: Mapped[date] = mapped_column(Date)
+    check_name: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(10))  # passed | failed | skipped
+    detail: Mapped[str] = mapped_column(Text)
+
+
+@lru_cache
+def get_engine(url: str | None = None) -> Engine:
+    return create_engine(url or get_settings().database_url, pool_pre_ping=True, pool_size=5)
+
+
+def session_factory(url: str | None = None) -> sessionmaker:
+    return sessionmaker(bind=get_engine(url), expire_on_commit=False)
+
+
+def create_all(url: str | None = None) -> None:
+    Base.metadata.create_all(get_engine(url))

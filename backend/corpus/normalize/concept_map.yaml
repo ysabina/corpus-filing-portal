@@ -1,0 +1,81 @@
+# Versioned mapping from raw us-gaap XBRL tags to canonical concepts.
+# Tags are listed in priority order: the first tag with a value for a period wins.
+# kind: duration (flows, ~1 year) or instant (balance sheet). sign: multiply raw value.
+version: "2026.12.2"
+concepts:
+  revenue:
+    kind: duration
+    tags: [RevenueFromContractWithCustomerExcludingAssessedTax, Revenues, SalesRevenueNet,
+           RevenueFromContractWithCustomerIncludingAssessedTax]
+  cost_of_revenue:
+    kind: duration
+    tags: [CostOfGoodsAndServicesSold, CostOfRevenue, CostOfGoodsSold]
+  gross_profit:
+    kind: duration
+    tags: [GrossProfit]
+  operating_income:
+    kind: duration
+    tags: [OperatingIncomeLoss]
+  pretax_income:
+    kind: duration
+    tags: [IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,
+           IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments]
+  income_tax:
+    kind: duration
+    tags: [IncomeTaxExpenseBenefit]
+  net_income:
+    kind: duration
+    tags: [NetIncomeLoss]
+  cash:
+    kind: instant
+    tags: [CashAndCashEquivalentsAtCarryingValue]
+  receivables:
+    kind: instant
+    tags: [AccountsReceivableNetCurrent, ReceivablesNetCurrent]
+  inventory:
+    kind: instant
+    tags: [InventoryNet]
+  current_assets:
+    kind: instant
+    tags: [AssetsCurrent]
+  total_assets:
+    kind: instant
+    tags: [Assets]
+  current_liabilities:
+    kind: instant
+    tags: [LiabilitiesCurrent]
+  total_liabilities:
+    kind: instant
+    tags: [Liabilities]
+  total_equity:
+    kind: instant
+    tags: [StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest,
+           StockholdersEquity]
+  liabilities_and_equity:
+    kind: instant
+    tags: [LiabilitiesAndStockholdersEquity]
+  cfo:
+    kind: duration
+    tags: [NetCashProvidedByUsedInOperatingActivities]
+  cfi:
+    kind: duration
+    tags: [NetCashProvidedByUsedInInvestingActivities]
+  cff:
+    kind: duration
+    tags: [NetCashProvidedByUsedInFinancingActivities]
+  fx_effect:
+    kind: duration
+    tags: [EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents,
+           EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations,
+           EffectOfExchangeRateOnCashAndCashEquivalents]
+  capex:
+    kind: duration
+    sign: -1
+    tags: [PaymentsToAcquirePropertyPlantAndEquipment]
+  cash_change:
+    kind: duration
+    tags: [CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect,
+           CashAndCashEquivalentsPeriodIncreaseDecrease]
+  cash_incl_restricted:
+    kind: instant
+    tags: [CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents]

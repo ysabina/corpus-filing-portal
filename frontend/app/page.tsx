@@ -1,0 +1,249 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Grid, { type Selection } from "@/components/Grid";
+import SandboxDialog from "@/components/SandboxDialog";
+import { api, ApiError, type Company } from "@/lib/api";
+import { addr, buildWorkbook, toCSV, type Sheet } from "@/lib/sheets";
+
+const today = () => new Date().toISOString().slice(0, 10);
+const START: Selection = { r: 2, c: 1, r2: 2, c2: 1 };
+
+export default function Workbook() {
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [cik, setCik] = useState<string>("");
+  const [asOf, setAsOf] = useState(today());
+  const [showWithheld, setShowWithheld] = useState(false);
+  const [sheets, setSheets] = useState<Sheet[]>([]);
+  const [active, setActive] = useState(0);
+  const [sel, setSel] = useState<Selection>(START);
+  const [status, setStatus] = useState("Loading");
+  const [error, setError] = useState<string | null>(null);
+  const [sandboxOpen, setSandboxOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const company = companies.find((c) => c.cik === cik);
+
+  const loadCompanies = useCallback(async (select?: string) => {
+    try {
+      const res = await api.companies();
+      setCompanies(res.companies);
+      setCik((cur) => select ?? (cur || res.companies[0]?.cik || ""));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Cannot reach the API. Is the backend running on port 8000?");
+    }
+  }, []);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = Number(q.get("sheet"));
+    if (t >= 0 && t < 5) setActive(t);
+    if (q.get("withheld") === "1") setShowWithheld(true);
+    const d = q.get("as_of");
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setAsOf(d);
+    void loadCompanies(q.get("cik") ?? undefined);
+  }, [loadCompanies]);
+
+  useEffect(() => {
+    if (!company || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return;
+    let cancelled = false;
+    setStatus("Calculating");
+    Promise.all([
+      api.statement(company.cik, "income", asOf, showWithheld),
+      api.statement(company.cik, "balance", asOf, showWithheld),
+      api.statement(company.cik, "cashflow", asOf, showWithheld),
+      api.ratios(company.cik, asOf),
+    ]).then(([i, b, c, r]) => {
+      if (cancelled) return;
+      setSheets(buildWorkbook(company, i, b, c, r, showWithheld));
+      setError(null);
+      setStatus("Ready");
+    }).catch((e) => {
+      if (cancelled) return;
+      setError(e instanceof ApiError ? e.message : "Request failed");
+      setStatus("Error");
+    });
+    return () => { cancelled = true; };
+  }, [company, asOf, showWithheld]);
+
+  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 1800); return () => clearTimeout(t); } }, [toast]);
+
+  const sheet = sheets[active];
+  const cell = sheet?.rows[sel.r]?.[sel.c];
+
+  const stats = useMemo(() => {
+    if (!sheet) return null;
+    const nums: number[] = [];
+    let count = 0;
+    for (let r = Math.min(sel.r, sel.r2); r <= Math.max(sel.r, sel.r2); r++)
+      for (let c = Math.min(sel.c, sel.c2); c <= Math.max(sel.c, sel.c2); c++) {
+        const x = sheet.rows[r]?.[c];
+        if (x && x.display) count++;
+        if (x?.unitValue !== undefined) nums.push(x.unitValue);
+      }
+    if (count < 2) return null;
+    const sum = nums.reduce((a, b) => a + b, 0);
+    const f = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return nums.length ? { avg: f(sum / nums.length), count, sum: f(sum) } : { count };
+  }, [sheet, sel]);
+
+  const exportCsv = () => {
+    if (!sheet || !company) return;
+    const blob = new Blob([toCSV(sheet)], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${company.ticker ?? company.cik}_${sheet.id}_asof_${asOf}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const selLabel = sel.r === sel.r2 && sel.c === sel.c2 ? addr(sel.r, sel.c)
+    : `${addr(Math.min(sel.r, sel.r2), Math.min(sel.c, sel.c2))}:${addr(Math.max(sel.r, sel.r2), Math.max(sel.c, sel.c2))}`;
+
+  return (
+    <div className="fixed inset-0 flex flex-col">
+      {/* Title bar */}
+      <header className="flex h-10 items-center gap-3 bg-[var(--accent)] px-3 text-white">
+        <div className="grid h-6 w-6 place-items-center rounded-sm bg-white text-[13px] font-bold text-[var(--accent)]">C</div>
+        <span className="font-semibold">Corpus Workbook</span>
+        <span className="text-white/80">
+          {company ? `${company.ticker ?? company.cik} · ${company.name}` : ""}{company ? ` · as of ${asOf}` : ""}
+        </span>
+        <span className="ml-auto rounded-sm bg-white/15 px-2 py-0.5 text-[12px]">Educational use only, not investment advice</span>
+      </header>
+
+      {/* Ribbon */}
+      <div className="flex flex-wrap items-end gap-4 border-b border-[#d6d6d6] bg-[#f8f8f8] px-3 py-2">
+        <Group label="Company">
+          <select value={cik} onChange={(e) => { setCik(e.target.value); setSel(START); }}
+            className="h-7 min-w-64 rounded-sm border border-[#c8c8c8] bg-white px-2">
+            <optgroup label="SEC filers (10-K)">
+              {companies.filter((c) => !c.is_synthetic).map((c) => <option key={c.cik} value={c.cik}>{c.ticker} · {c.name}</option>)}
+            </optgroup>
+            <optgroup label="Fictional companies">
+              {companies.filter((c) => c.is_synthetic).map((c) => <option key={c.cik} value={c.cik}>FICTIONAL · {c.name}</option>)}
+            </optgroup>
+          </select>
+        </Group>
+        <Group label="Point in time">
+          <input type="date" value={asOf} max={today()} onChange={(e) => setAsOf(e.target.value)}
+            className="h-7 rounded-sm border border-[#c8c8c8] bg-white px-2" aria-label="As-of date" />
+        </Group>
+        <Group label="Integrity">
+          <label className="flex h-7 items-center gap-1.5">
+            <input type="checkbox" checked={showWithheld} onChange={(e) => setShowWithheld(e.target.checked)} className="accent-[var(--accent)]" />
+            Show withheld periods
+          </label>
+        </Group>
+        <Group label="Data">
+          <div className="flex gap-1.5">
+            <Btn onClick={() => setSandboxOpen(true)}>New fictional company</Btn>
+            <Btn onClick={exportCsv}>Export sheet (CSV)</Btn>
+          </div>
+        </Group>
+
+      </div>
+
+      {company?.is_synthetic && (
+        <div className="border-b border-[#e0c060] bg-[#fff4ce] px-3 py-1 text-[12px] font-semibold tracking-wide text-[#5c4400]">
+          FICTIONAL · This company and all of its numbers are generated. They are not from any filing.
+        </div>
+      )}
+
+      {/* Formula bar */}
+      <div className="flex h-8 items-center border-b border-[#d6d6d6] bg-white">
+        <div className="flex h-full w-28 items-center border-r border-[#d6d6d6] px-2 text-[12px] font-medium" aria-label="Name box">{selLabel}</div>
+        <div className="flex h-full w-10 items-center justify-center border-r border-[#d6d6d6] font-serif text-[14px] italic text-[#666]">fx</div>
+        <div className="flex-1 truncate px-2 font-mono text-[12px]" aria-label="Formula bar">{cell?.formula ?? ""}</div>
+      </div>
+
+      {/* Grid + inspector */}
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[#f1bbbc] bg-[#fde7e9] px-3 py-1.5 text-[#a4262c]">{error}</div>}
+          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} />
+            : <div className="p-6 text-[#666]">{error ? "" : "Loading workbook"}</div>}
+        </div>
+        {inspectorOpen && (
+          <aside className="w-80 shrink-0 overflow-auto border-l border-[#d6d6d6] bg-[#fafafa]">
+            <div className="flex items-center justify-between border-b border-[#e3e3e3] px-3 py-2">
+              <span className="font-semibold">Cell inspector</span>
+              <button onClick={() => setInspectorOpen(false)} className="text-[#666] hover:text-black" aria-label="Close inspector">×</button>
+            </div>
+            <div className="p-3">
+              {cell?.inspect ? (
+                <>
+                  <div className="mb-2 font-semibold">{cell.inspect.title}</div>
+                  <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 text-[12px]">
+                    {cell.inspect.lines.map(([k, v]) => (
+                      <div key={k} className="contents"><dt className="text-[#6b6b6b]">{k}</dt><dd className="break-all">{v}</dd></div>
+                    ))}
+                  </dl>
+                  {cell.inspect.detail && <p className="mt-3 text-[12px] leading-relaxed text-[#333]">{cell.inspect.detail}</p>}
+                  {cell.inspect.link && (
+                    <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer"
+                      className="mt-3 inline-block text-[12px] text-[var(--accent)] underline">{cell.inspect.link.label}</a>
+                  )}
+                </>
+              ) : <p className="text-[12px] text-[#777]">Select a number to see the filing, XBRL tag and accession it came from.</p>}
+              {sheet?.note && <p className="mt-4 border-t border-[#e3e3e3] pt-3 text-[12px] text-[#555]">{sheet.note}</p>}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Sheet tabs */}
+      <div className="flex h-8 items-stretch border-t border-[#d6d6d6] bg-[#f3f3f3]">
+        {!inspectorOpen && <button onClick={() => setInspectorOpen(true)} className="border-r border-[#d6d6d6] px-3 text-[12px] text-[#555] hover:bg-white">Inspector</button>}
+        {sheets.map((s, i) => (
+          <button key={s.id} onClick={() => { setActive(i); setSel(START); }}
+            className={`relative px-4 text-[12.5px] ${i === active ? "bg-white font-semibold text-[var(--accent)]" : "text-[#444] hover:bg-[#e9e9e9]"}`}>
+            {s.name}
+            {i === active && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-[var(--accent)]" />}
+          </button>
+        ))}
+      </div>
+
+      {/* Status bar */}
+      <footer className="flex h-6 items-center gap-6 bg-[#f0f0f0] px-3 text-[12px] text-[#444]">
+        <span>{toast ?? status}</span>
+        {company?.is_synthetic && <span className="font-semibold text-[#5c4400]">FICTIONAL DATA</span>}
+        <span className="flex items-center gap-3 text-[11.5px] text-[#555]">
+          <span className="text-[var(--input-blue)]">Blue: reported fact</span>
+          <span>Black: formula</span>
+          <span className="relative pr-2 cell-restated">Restated</span>
+          <span className="cell-missing px-1">– Not reported</span>
+          <span className="text-[#a4262c]">FY *: withheld</span>
+        </span>
+        <span className="ml-auto flex gap-5">
+          {stats && "avg" in stats && <span>Average: {stats.avg}</span>}
+          {stats && <span>Count: {stats.count}</span>}
+          {stats && "sum" in stats && <span>Sum: {stats.sum}</span>}
+        </span>
+      </footer>
+
+      {sandboxOpen && (
+        <SandboxDialog onClose={() => setSandboxOpen(false)}
+          onCreated={(c) => { setSandboxOpen(false); void loadCompanies(c.cik); setSel(START); }} />
+      )}
+    </div>
+  );
+}
+
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[11px] uppercase tracking-wide text-[#777]">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function Btn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className="h-7 rounded-sm border border-[#c8c8c8] bg-white px-2.5 hover:border-[var(--accent)] hover:text-[var(--accent)]">
+      {children}
+    </button>
+  );
+}
