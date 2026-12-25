@@ -4,6 +4,7 @@ from datetime import date, datetime
 from functools import lru_cache
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Date,
@@ -87,6 +88,18 @@ class IntegrityResult(Base):
     check_name: Mapped[str] = mapped_column(String(80))
     status: Mapped[str] = mapped_column(String(10))  # passed | failed | skipped
     detail: Mapped[str] = mapped_column(Text)
+
+
+class ForecastRun(Base):
+    """A stored forecast with the exact inputs it used."""
+
+    __tablename__ = "forecast_run"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entity.id"))
+    as_of: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    inputs: Mapped[dict] = mapped_column(JSON)
+    outputs: Mapped[dict] = mapped_column(JSON)
 
 
 @lru_cache

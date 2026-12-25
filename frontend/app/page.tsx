@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Grid, { type Selection } from "@/components/Grid";
+import Lessons from "@/components/Lessons";
 import SandboxDialog from "@/components/SandboxDialog";
-import { api, ApiError, type Company } from "@/lib/api";
-import { addr, buildWorkbook, toCSV, type Sheet } from "@/lib/sheets";
+import Toolkit from "@/components/Toolkit";
+import { api, api2, ApiError, type Backtest, type Company, type ForecastRes } from "@/lib/api";
+import { addr, backtestSheet, buildWorkbook, forecastSheet, toCSV, type GridCell, type Sheet } from "@/lib/sheets";
+
+type View = "workbook" | "toolkit" | "lessons";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const START: Selection = { r: 2, c: 1, r2: 2, c2: 1 };
@@ -22,6 +26,15 @@ export default function Workbook() {
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [view, setView] = useState<View>("workbook");
+  const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const [wacc, setWacc] = useState(0.08);
+  const [tg, setTg] = useState(0.025);
+  const [fc, setFc] = useState<ForecastRes | null>(null);
+  const [fcErr, setFcErr] = useState<string | null>(null);
+  const [bt, setBt] = useState<Backtest | null>(null);
+  const [btMsg, setBtMsg] = useState<string | null>(null);
+  const [base, setBase] = useState<Sheet[]>([]);
 
   const company = companies.find((c) => c.cik === cik);
 
@@ -38,8 +51,10 @@ export default function Workbook() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const t = Number(q.get("sheet"));
-    if (t >= 0 && t < 5) setActive(t);
+    if (t >= 0 && t < 7) setActive(t);
     if (q.get("withheld") === "1") setShowWithheld(true);
+    const v = q.get("view");
+    if (v === "toolkit" || v === "lessons") setView(v);
     const d = q.get("as_of");
     if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setAsOf(d);
     void loadCompanies(q.get("cik") ?? undefined);
@@ -56,7 +71,7 @@ export default function Workbook() {
       api.ratios(company.cik, asOf),
     ]).then(([i, b, c, r]) => {
       if (cancelled) return;
-      setSheets(buildWorkbook(company, i, b, c, r, showWithheld));
+      setBase(buildWorkbook(company, i, b, c, r, showWithheld));
       setError(null);
       setStatus("Ready");
     }).catch((e) => {
@@ -66,6 +81,41 @@ export default function Workbook() {
     });
     return () => { cancelled = true; };
   }, [company, asOf, showWithheld]);
+
+  useEffect(() => { setOverrides({}); setBt(null); }, [cik, asOf]);
+
+  useEffect(() => {
+    if (!company || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return;
+    let cancelled = false;
+    api2.forecast(company.cik, asOf, overrides, wacc, tg).then((r) => {
+      if (cancelled) return;
+      setFc(r); setFcErr(null);
+    }).catch((e) => { if (!cancelled) { setFc(null); setFcErr(e instanceof ApiError ? e.message : "Forecast failed"); } });
+    return () => { cancelled = true; };
+  }, [company, asOf, overrides, wacc, tg]);
+
+  const fcId = fc?.id;
+  const hasFc = !!fc;
+  useEffect(() => {
+    if (!company || !hasFc || bt) return;
+    if (company.is_synthetic) { setBtMsg("Backtests run on real filings only, never on fictional data."); return; }
+    api2.backtest(fcId!).then((r) => { setBt(r); setBtMsg(null); }).catch((e) => setBtMsg(e instanceof ApiError ? e.message : "Backtest failed"));
+  }, [company, hasFc, fcId, bt]);
+
+  useEffect(() => {
+    if (base.length) setSheets([...base, forecastSheet(fc, fcErr), backtestSheet(bt, btMsg)]);
+  }, [base, fc, fcErr, bt, btMsg]);
+
+  const onEdit = (cell: GridCell, text: string) => {
+    if (!cell.edit) return;
+    const x = Number(text.replace(/[%\s,]/g, ""));
+    if (!text.trim() || Number.isNaN(x)) { setToast("Enter a number, for example 12 or 12%"); return; }
+    const v = x / 100;
+    if (cell.edit.key === "wacc") { if (v <= tg) { setToast("WACC must exceed terminal growth"); return; } setWacc(v); }
+    else if (cell.edit.key === "terminal_growth") { if (v >= wacc) { setToast("Terminal growth must be below WACC"); return; } setTg(v); }
+    else setOverrides((o) => ({ ...o, [cell.edit!.key]: v }));
+    setToast("Recalculated");
+  };
 
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 1800); return () => clearTimeout(t); } }, [toast]);
 
@@ -113,6 +163,16 @@ export default function Workbook() {
         <span className="ml-auto rounded-sm bg-white/15 px-2 py-0.5 text-[12px]">Educational use only, not investment advice</span>
       </header>
 
+      {/* Ribbon tabs */}
+      <nav className="flex h-8 items-end gap-1 bg-[#f3f3f3] px-2" aria-label="Views">
+        {([["workbook", "Workbook"], ["lessons", "Lessons"], ["toolkit", "Toolkit"]] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setView(id)}
+            className={`relative h-7 px-4 text-[12.5px] ${view === id ? "rounded-t-sm border border-b-0 border-[#d6d6d6] bg-[#f8f8f8] font-semibold text-[var(--accent)]" : "text-[#444] hover:text-black"}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {/* Ribbon */}
       <div className="flex flex-wrap items-end gap-4 border-b border-[#d6d6d6] bg-[#f8f8f8] px-3 py-2">
         <Group label="Company">
@@ -130,7 +190,7 @@ export default function Workbook() {
           <input type="date" value={asOf} max={today()} onChange={(e) => setAsOf(e.target.value)}
             className="h-7 rounded-sm border border-[#c8c8c8] bg-white px-2" aria-label="As-of date" />
         </Group>
-        <Group label="Integrity">
+        {view === "workbook" && <><Group label="Integrity">
           <label className="flex h-7 items-center gap-1.5">
             <input type="checkbox" checked={showWithheld} onChange={(e) => setShowWithheld(e.target.checked)} className="accent-[var(--accent)]" />
             Show withheld periods
@@ -142,6 +202,12 @@ export default function Workbook() {
             <Btn onClick={exportCsv}>Export sheet (CSV)</Btn>
           </div>
         </Group>
+        <Group label="Scenario">
+          <div className="flex h-7 items-center gap-2">
+            <Btn onClick={() => { setOverrides({}); setWacc(0.08); setTg(0.025); setToast("Drivers reset"); }}>Reset drivers</Btn>
+            {(Object.keys(overrides).length > 0) && <span className="rounded-sm bg-[#fff4ce] px-2 py-0.5 text-[12px] font-semibold text-[#5c4400]">HYPOTHETICAL</span>}
+          </div>
+        </Group></>}
 
       </div>
 
@@ -151,6 +217,15 @@ export default function Workbook() {
         </div>
       )}
 
+      {view === "toolkit" && <div className="min-h-0 flex-1"><Toolkit companyFcf={fc?.forecast.rows.base.fcff ?? null} /></div>}
+      {view === "lessons" && company && (
+        <div className="min-h-0 flex-1">
+          <Lessons company={company} asOf={asOf} fictional={companies.find((c) => c.is_synthetic)}
+            onUseFictional={() => { const f = companies.find((c) => c.is_synthetic); if (f) setCik(f.cik); }} />
+        </div>
+      )}
+
+      {view === "workbook" && <>
       {/* Formula bar */}
       <div className="flex h-8 items-center border-b border-[#d6d6d6] bg-white">
         <div className="flex h-full w-28 items-center border-r border-[#d6d6d6] px-2 text-[12px] font-medium" aria-label="Name box">{selLabel}</div>
@@ -162,7 +237,7 @@ export default function Workbook() {
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
           {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[#f1bbbc] bg-[#fde7e9] px-3 py-1.5 text-[#a4262c]">{error}</div>}
-          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} />
+          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} onEdit={onEdit} />
             : <div className="p-6 text-[#666]">{error ? "" : "Loading workbook"}</div>}
         </div>
         {inspectorOpen && (
@@ -180,7 +255,7 @@ export default function Workbook() {
                       <div key={k} className="contents"><dt className="text-[#6b6b6b]">{k}</dt><dd className="break-all">{v}</dd></div>
                     ))}
                   </dl>
-                  {cell.inspect.detail && <p className="mt-3 text-[12px] leading-relaxed text-[#333]">{cell.inspect.detail}</p>}
+                  {cell.inspect.detail && <p className="mt-3 whitespace-pre-line text-[12px] leading-relaxed text-[#333]">{cell.inspect.detail}</p>}
                   {cell.inspect.link && (
                     <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer"
                       className="mt-3 inline-block text-[12px] text-[var(--accent)] underline">{cell.inspect.link.label}</a>
@@ -204,6 +279,8 @@ export default function Workbook() {
           </button>
         ))}
       </div>
+
+      </>}
 
       {/* Status bar */}
       <footer className="flex h-6 items-center gap-6 bg-[#f0f0f0] px-3 text-[12px] text-[#444]">

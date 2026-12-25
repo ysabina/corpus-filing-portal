@@ -1,8 +1,8 @@
-import { filingUrl, type Check, type Company, type Ratio, type Ratios, type Statement } from "./api";
+import { filingUrl, type Backtest, type Check, type Company, type ForecastRes, type Ratio, type Ratios, type Statement } from "./api";
 
 export type CellKind =
   | "label" | "section" | "header" | "subheader" | "reported" | "derived" | "ratio"
-  | "missing" | "withheld" | "pass" | "fail" | "skip" | "empty";
+  | "missing" | "withheld" | "pass" | "fail" | "skip" | "empty" | "input" | "note";
 
 export type Inspect = {
   title: string;
@@ -20,6 +20,7 @@ export type GridCell = {
   bold?: boolean;
   restated?: boolean;
   inspect?: Inspect;
+  edit?: { key: string; fmt: "pct" };
 };
 
 export type Sheet = { id: string; name: string; rows: GridCell[][]; colWidths: number[]; note?: string };
@@ -263,4 +264,105 @@ export function toTSV(sheet: Sheet, r1: number, c1: number, r2: number, c2: numb
 export function toCSV(sheet: Sheet): string {
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   return sheet.rows.map((row) => row.map((c) => esc(c.unitValue !== undefined ? String(c.unitValue) : c.display)).join(",")).join("\n");
+}
+
+// ------------------------------------------------------------------ Forecast and backtest sheets
+
+export type EditTarget = { key: string; fmt: "pct" };
+
+const LINE_LABELS: [string, string][] = [
+  ["revenue", "Revenue"], ["ebit", "EBIT"], ["taxes", "Taxes on EBIT"], ["nopat", "NOPAT"], ["da", "Depreciation and amortization"],
+  ["capex", "Capital expenditure"], ["delta_nwc", "Change in net working capital"], ["fcff", "Free cash flow to the firm"],
+];
+
+const txt = (display: string, kind: CellKind = "label", bold = false): GridCell => ({ display, formula: display, kind, bold });
+const blank = (): GridCell => ({ display: "", formula: "", kind: "empty" });
+const sec = (display: string): GridCell => ({ display, formula: display, kind: "section", bold: true });
+
+export function forecastSheet(res: ForecastRes | null, err: string | null): Sheet {
+  if (!res) {
+    return { id: "forecast", name: "Forecast", colWidths: [300, 118, 118, 118, 118, 118, 118],
+      rows: [[txt("Forecast unavailable", "label", true)], [txt(err ?? "Loading")]] };
+  }
+  const f = res.forecast;
+  const rows: GridCell[][] = [];
+  rows.push([sec("Drivers"), txt("Value", "header"), txt("Support", "subheader"), blank(), blank(), blank()]);
+  f.drivers.forEach((d) => {
+    rows.push([txt(d.label), {
+      display: fmtRatio(d.value, "pct"), value: d.value, unitValue: d.value * 100, formula: d.overridden ? `${(d.value * 100).toFixed(2)}%` : `=DRIVER("${d.key}")`,
+      kind: d.overridden ? "input" : "reported", edit: { key: d.key, fmt: "pct" },
+      inspect: { title: d.label, lines: [["Value", fmtRatio(d.value, "pct")], ["Basis", d.basis], ["Support", d.support], ["1 std dev", fmtRatio(d.spread, "pct")],
+        ...d.history.map(([y, v]) => [y, fmtRatio(v, "pct")] as [string, string])],
+        detail: "Type a new value (for example 12 or 12%) and press Enter to run a hypothetical scenario. Nothing you type is saved as reported data." },
+    }, txt(d.support, "note")]);
+  });
+  const a = f.assumptions;
+  for (const [key, label, v] of [["wacc", "Discount rate (WACC)", a.wacc], ["terminal_growth", "Terminal growth", a.terminal_growth]] as const) {
+    rows.push([txt(label), { display: fmtRatio(v, "pct"), value: v, unitValue: v * 100, formula: `${(v * 100).toFixed(2)}%`, kind: "input", edit: { key, fmt: "pct" },
+      inspect: { title: label, lines: [["Source", a.wacc_support]], detail: "Edit to see how valuation responds. The Toolkit tab has CAPM and WACC calculators." } }, txt("learner assumption", "note")]);
+  }
+  rows.push([blank()]);
+  const years = f.years;
+  const hist = f.history.revenue.slice(-2);
+  rows.push([sec("Base case (USD millions)"), ...hist.map(([y]) => txt(`${y} (A)`, "header")), ...years.map((y) => txt(`${y} (F)`, "header"))]);
+  const histMap: Record<string, string> = { revenue: "revenue", ebit: "operating_income" };
+  LINE_LABELS.forEach(([k, label]) => {
+    const hv = (f.history[histMap[k]] ?? []).slice(-2);
+    const histCells = hist.map((_, i) => {
+      const v = hv[i]?.[1];
+      return v == null ? blank() : { display: fmtMillions(v), value: v, unitValue: v / 1e6, formula: `=FACT("${histMap[k]}", "${hv[i][0]}")`, kind: "reported" as CellKind };
+    });
+    rows.push([txt(label, "label", k === "fcff" || k === "revenue"), ...histCells, ...f.rows.base[k].map((v, i) => ({
+      display: fmtMillions(k === "capex" || k === "taxes" || k === "delta_nwc" ? -v : v), value: v, unitValue: v / 1e6,
+      formula: `=FORECAST("${k}", "${years[i]}", "base")`, kind: "derived" as CellKind, bold: k === "fcff" || k === "revenue",
+    }))]);
+  });
+  rows.push([blank()]);
+  rows.push([sec("Range (USD millions)"), ...hist.map(() => blank()), ...years.map((y) => txt(`${y} (F)`, "header"))]);
+  for (const [k, label] of [["revenue", "Revenue"], ["fcff", "Free cash flow"]] as const) {
+    for (const sc of ["low", "base", "high"] as const) {
+      rows.push([txt(`${label}, ${sc}`), ...hist.map(() => blank()), ...f.rows[sc][k].map((v, i) => ({
+        display: fmtMillions(v), value: v, unitValue: v / 1e6, formula: `=FORECAST("${k}", "${years[i]}", "${sc}")`, kind: "derived" as CellKind, bold: sc === "base" }))]);
+    }
+  }
+  rows.push([blank()]);
+  rows.push([sec("DCF valuation (USD millions)"), txt("Low", "header"), txt("Base", "header"), txt("High", "header")]);
+  const vrow = (label: string, key: "pv_fcf" | "pv_terminal" | "enterprise_value" | "equity_value", bold = false) =>
+    [txt(label, "label", bold), ...(["low", "base", "high"] as const).map((sc) => ({
+      display: fmtMillions(f.valuation[sc][key]), value: f.valuation[sc][key], unitValue: f.valuation[sc][key] / 1e6,
+      formula: `=DCF("${key}", "${sc}")`, kind: "derived" as CellKind, bold,
+      inspect: { title: `${label}, ${sc} case`, lines: [], detail: f.valuation[sc].steps.join("\n") } }))];
+  rows.push(vrow("PV of forecast cash flows", "pv_fcf"));
+  rows.push(vrow("PV of terminal value", "pv_terminal"));
+  rows.push(vrow("Enterprise value", "enterprise_value", true));
+  rows.push([txt("Less: net debt"), ...(["low", "base", "high"] as const).map(() => ({ display: fmtMillions(a.net_debt), value: a.net_debt, unitValue: a.net_debt / 1e6, formula: `=FACT("long_term_debt") - FACT("cash")`, kind: "reported" as CellKind }))]);
+  rows.push(vrow("Equity value", "equity_value", true));
+  rows.push([txt("Terminal value share of EV"), ...(["low", "base", "high"] as const).map((sc) => ({
+    display: fmtRatio(f.valuation[sc].terminal_share, "pct"), value: f.valuation[sc].terminal_share, unitValue: f.valuation[sc].terminal_share * 100, formula: `=DCF("terminal_share", "${sc}")`, kind: "ratio" as CellKind }))]);
+  return { id: "forecast", name: "Forecast", rows, colWidths: [300, ...Array(Math.max(years.length + hist.length, 3)).fill(118)],
+    note: [...f.notes, res.hypothetical ? "HYPOTHETICAL: one or more drivers were changed by you. This is a scenario, not reported data." : ""].filter(Boolean).join(" ") };
+}
+
+export function backtestSheet(bt: Backtest | null, msg: string | null): Sheet {
+  if (!bt) return { id: "backtest", name: "Backtest", colWidths: [300, 118], rows: [[txt("Backtest unavailable", "label", true)], [txt(msg ?? "Loading")]] };
+  const rows: GridCell[][] = [];
+  rows.push([sec("Average sMAPE (lower is better)"), txt("Driver model", "header"), txt("Last growth", "header"), txt("No change", "header")]);
+  rows.push([txt(`All cutoffs, ${bt.horizon}-year horizon`, "label", true), ...(["model", "last_growth", "naive"] as const).map((k) => {
+    const v = bt.summary[k];
+    return v == null ? blank() : { display: fmtRatio(v, "pct"), value: v, unitValue: v * 100, formula: `=AVERAGE(SMAPE("${k}"))`, kind: "ratio" as CellKind, bold: true };
+  })]);
+  rows.push([txt(bt.verdict, "note")]);
+  rows.push([blank()]);
+  rows.push([sec("By cutoff"), txt("Driver model", "header"), txt("Last growth", "header"), txt("No change", "header"), txt("Cutoff date", "header"), txt("Actual yr 1", "header"), txt("Model yr 1", "header")]);
+  bt.rows.forEach((r) => {
+    rows.push([txt(`Forecast from ${r.base_year} for ${r.years[0]} to ${r.years[r.years.length - 1]}`),
+      ...(["model", "last_growth", "naive"] as const).map((k) => ({ display: fmtRatio(r[k].smape, "pct"), value: r[k].smape, unitValue: r[k].smape * 100,
+        formula: `=SMAPE("${k}", "${r.base_year}")`, kind: "ratio" as CellKind,
+        inspect: { title: `${k}, from ${r.base_year}`, lines: r.years.map((y, i) => [y, `forecast ${fmtMillions(r[k].forecast[i])}, actual ${fmtMillions(r.actual[i])}`] as [string, string]) } })),
+      txt(r.cutoff, "subheader"),
+      { display: fmtMillions(r.actual[0]), value: r.actual[0], unitValue: r.actual[0] / 1e6, formula: `=FACT("revenue", "${r.years[0]}")`, kind: "reported" },
+      { display: fmtMillions(r.model.forecast[0]), value: r.model.forecast[0], unitValue: r.model.forecast[0] / 1e6, formula: `=FORECAST("revenue", "${r.years[0]}")`, kind: "derived" }]);
+  });
+  return { id: "backtest", name: "Backtest", rows, colWidths: [360, 118, 118, 118, 118, 118, 118],
+    note: `Each forecast uses only facts filed by its cutoff date. ${bt.baselines.naive}` };
 }

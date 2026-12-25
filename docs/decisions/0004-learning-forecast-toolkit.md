@@ -1,0 +1,11 @@
+# 0004: Toolkit, lessons and forecasting (phases 6 and 7, pilot)
+- Context: Learners need calculators, a path from foundations to prediction, and forecasts they can test.
+- Choice:
+  - Toolkit: pure functions in `corpus/finance/toolkit.py` with one Pydantic contract per tool (`registry.py`). Every result returns its formula and steps.
+  - Lessons: 15 lessons in 4 levels, ordered by a concept graph (own DiGraph class, cycles rejected). Each lesson names the governing formula first, then uses the selected company's numbers. Quiz keys are computed in code, wrong options come from common mistakes computed in code, and a checker recomputes every key before a quiz is served. Grading recomputes the lesson on the server.
+  - Mastery: a Leitner schedule (1, 3, 7, 14, 30, 60 days) stored in the browser until auth exists. Pass mark is 2 of 3.
+  - Forecast: deterministic drivers from the last three years, a low/base/high range of one standard deviation, and a DCF. Drivers are labelled "no filing support" until filing passages are parsed. Overrides are labelled hypothetical and never stored as facts.
+  - Backtest: for each fiscal year, facts filed by year end + 120 days, 3-year revenue horizon, sMAPE against last-growth and no-change baselines. The verdict says plainly when the model loses.
+- Fallbacks, always labelled: operating income missing uses pretax income + interest expense; payables may include accrued liabilities (KO).
+- No language model is used yet, so lesson text and explanations are written in code. The model will later write explanations only, never numbers.
+- Alternatives: client-side calculation (breaks the rule that code on the server computes every number), a graph library (not needed at this size).

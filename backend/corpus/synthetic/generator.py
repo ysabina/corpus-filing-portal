@@ -74,7 +74,7 @@ def generate(p: SyntheticParams) -> SyntheticCompany:
         tl = b["ap"] + b["debt"]
         for c, v in [("cash", b["cash"]), ("cash_incl_restricted", b["cash"]),
                      ("receivables", b["ar"]), ("inventory", b["inv"]), ("current_assets", ca),
-                     ("total_assets", ta), ("current_liabilities", b["ap"]),
+                     ("total_assets", ta), ("current_liabilities", b["ap"]), ("accounts_payable", b["ap"]), ("long_term_debt", b["debt"]),
                      ("total_liabilities", tl), ("total_equity", b["equity"]),
                      ("liabilities_and_equity", tl + b["equity"])]:
             add(c, None, end, v)
@@ -107,7 +107,7 @@ def generate(p: SyntheticParams) -> SyntheticCompany:
 
         for c, v in [("revenue", rev), ("cost_of_revenue", cogs), ("gross_profit", gp),
                      ("operating_income", ebit), ("pretax_income", pretax), ("income_tax", tax),
-                     ("net_income", ni), ("cfo", cfo), ("capex", -capex), ("cfi", cfi),
+                     ("net_income", ni), ("interest_expense", interest), ("depreciation", da), ("dividends_paid", -div), ("cfo", cfo), ("capex", -capex), ("cfi", cfi),
                      ("cff", cff), ("fx_effect", 0.0), ("cash_change", change)]:
             add(c, start, end, v)
         add_balance(end, new)

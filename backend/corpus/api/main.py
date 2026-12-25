@@ -1,18 +1,24 @@
 """FastAPI app. All routes under /v1. Typed errors with stable codes, no stack traces."""
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from corpus.config import get_settings
-from corpus.db import Entity, IntegrityResult, create_all, session_factory
+from corpus.db import Entity, ForecastRun, IntegrityResult, create_all, session_factory
+from corpus.finance.registry import TOOLS, catalogue
+from corpus.finance.toolkit import ToolkitError
+from corpus.forecast.engine import DRIVER_KEYS, ForecastError, backtest, build_forecast
+from corpus.learning.lessons import CURRICULUM, Missing, build_lesson, concept_graph, make_ctx
+from corpus.statements.selection import fiscal_year_ends, load_facts
 from corpus.statements.service import build_ratios, build_statement
 from corpus.synthetic.generator import SyntheticParams
 from corpus.synthetic.store import create_synthetic
@@ -125,6 +131,138 @@ def make_app(database_url: str | None = None) -> FastAPI:
         ent = create_synthetic(s, p)
         s.commit()
         return ent_json(ent)
+
+    # ------------------------------------------------------------ toolkit
+    @app.get("/v1/toolkit")
+    def toolkit_list():
+        return {"tools": catalogue()}
+
+    @app.post("/v1/toolkit/{name}")
+    def toolkit_run(name: str, body: dict):
+        if name not in TOOLS:
+            raise ApiError(404, "tool_not_found", f"No tool named {name}")
+        _, _, model, fn = TOOLS[name]
+        try:
+            args = model.model_validate(body)
+        except ValidationError as e:
+            msg = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())
+            raise ApiError(422, "invalid_request", msg) from None
+        try:
+            r = fn(args)
+        except ToolkitError as e:
+            raise ApiError(422, "toolkit_error", str(e)) from None
+        return {"tool": name, "value": r.value, "formula": r.formula, "steps": r.steps, "extra": r.extra}
+
+    # ------------------------------------------------------------ lessons
+    graph = concept_graph()
+    order = graph.topo_order(key=lambda n: (CURRICULUM[n][3], list(CURRICULUM).index(n)))
+
+    def lesson_json(L, include_steps=True):
+        return {"id": L.id, "title": L.title, "level": L.level, "level_name": L.level_name, "summary": L.summary,
+                "formula_name": L.formula_name, "formula": L.formula, "sections": L.sections,
+                "worked": L.worked if include_steps else [], "assumptions": L.assumptions,
+                "questions": [q.public() for q in L.questions],
+                "prerequisites": CURRICULUM[L.id][1]}
+
+    @app.get("/v1/lessons")
+    def lessons(cik: str | None = None, as_of: date = Query(default_factory=date.today),
+                s: Session = Depends(db)):
+        avail: dict[str, str | None] = {}
+        if cik:
+            ent = entity(cik, s)
+            ctx = make_ctx(s, ent.id, ent.name, ent.is_synthetic, as_of)
+            for lid in order:
+                try:
+                    build_lesson(ctx, lid)
+                    avail[lid] = None
+                except Missing as m:
+                    avail[lid] = str(m)
+        return {"lessons": [{"id": lid, "title": CURRICULUM[lid][2], "level": CURRICULUM[lid][3],
+                             "prerequisites": CURRICULUM[lid][1], "unavailable": avail.get(lid)} for lid in order],
+                "levels": {1: "Foundations", 2: "Statement analysis", 3: "Cost of capital", 4: "Valuation and prediction"}}
+
+    @app.get("/v1/lessons/{lesson_id}")
+    def lesson(lesson_id: str, cik: str, as_of: date = Query(default_factory=date.today),
+               s: Session = Depends(db)):
+        if lesson_id not in CURRICULUM:
+            raise ApiError(404, "lesson_not_found", f"No lesson {lesson_id}")
+        ent = entity(cik, s)
+        try:
+            L = build_lesson(make_ctx(s, ent.id, ent.name, ent.is_synthetic, as_of), lesson_id)
+        except Missing as m:
+            raise ApiError(409, "lesson_data_missing", f"{m}. Try this lesson with a fictional company.") from None
+        return {"company": ent_json(ent), "as_of": as_of.isoformat(), "lesson": lesson_json(L), "notice": NOTICE}
+
+    class Attempt(BaseModel):
+        cik: str
+        as_of: date
+        answers: dict[str, int]
+
+    @app.post("/v1/quizzes/{lesson_id}/attempts")
+    def attempt(lesson_id: str, a: Attempt, s: Session = Depends(db)):
+        if lesson_id not in CURRICULUM:
+            raise ApiError(404, "lesson_not_found", f"No lesson {lesson_id}")
+        ent = entity(a.cik, s)
+        try:
+            L = build_lesson(make_ctx(s, ent.id, ent.name, ent.is_synthetic, a.as_of), lesson_id)
+        except Missing as m:
+            raise ApiError(409, "lesson_data_missing", str(m)) from None
+        results = []
+        for q in L.questions:
+            chosen = a.answers.get(q.id)
+            results.append({"id": q.id, "chosen": chosen, "correct_index": q.answer_index,
+                            "correct": chosen == q.answer_index, "explanation": q.explanation})
+        score = sum(r["correct"] for r in results) / len(results) if results else 0.0
+        return {"lesson_id": lesson_id, "score": score, "results": results}
+
+    # ------------------------------------------------------------ forecasts
+    class ForecastRequest(BaseModel):
+        cik: str
+        as_of: date = Field(default_factory=date.today)
+        years: int = Field(5, ge=1, le=10)
+        wacc: float = Field(0.08, gt=0, le=0.5)
+        terminal_growth: float = Field(0.025, ge=-0.05, le=0.1)
+        overrides: dict[str, float] = Field(default_factory=dict)
+
+    def forecast_json(fc) -> dict:
+        return {"base_year": fc.base_year, "years": fc.years,
+                "drivers": [{"key": d.key, "label": d.label, "value": d.value, "basis": d.basis, "spread": d.spread,
+                             "support": d.support, "overridden": d.overridden, "history": d.history}
+                            for d in fc.drivers.values()],
+                "rows": fc.rows, "valuation": fc.valuation, "assumptions": fc.assumptions,
+                "history": fc.history, "notes": fc.notes}
+
+    @app.post("/v1/forecasts")
+    def forecast(req: ForecastRequest, s: Session = Depends(db)):
+        bad = set(req.overrides) - set(DRIVER_KEYS)
+        if bad:
+            raise ApiError(422, "invalid_request", f"unknown drivers: {', '.join(sorted(bad))}")
+        if req.wacc <= req.terminal_growth:
+            raise ApiError(422, "invalid_request", "WACC must exceed terminal growth")
+        ent = entity(req.cik, s)
+        facts = load_facts(s, ent.id, req.as_of)
+        try:
+            fc = build_forecast(facts, fiscal_year_ends(facts, limit=100), req.years, req.wacc,
+                                req.terminal_growth, req.overrides)
+        except ForecastError as e:
+            raise ApiError(409, "forecast_data_missing", str(e)) from None
+        out = forecast_json(fc)
+        run = ForecastRun(entity_id=ent.id, as_of=req.as_of, created_at=datetime.now(UTC),
+                          inputs=req.model_dump(mode="json"), outputs=out)
+        s.add(run)
+        s.commit()
+        return {"id": run.id, "company": ent_json(ent), "as_of": req.as_of.isoformat(),
+                "hypothetical": bool(req.overrides), "forecast": out, "notice": NOTICE}
+
+    @app.get("/v1/forecasts/{forecast_id}/backtest")
+    def forecast_backtest(forecast_id: int, s: Session = Depends(db)):
+        run = s.get(ForecastRun, forecast_id)
+        if run is None:
+            raise ApiError(404, "forecast_not_found", f"No forecast {forecast_id}")
+        ent = s.get(Entity, run.entity_id)
+        if ent is None or ent.is_synthetic:
+            raise ApiError(409, "backtest_unavailable", "Backtests run on real filings only, never on fictional data")
+        return backtest(s, ent.id, today=run.as_of)
 
     return app
 

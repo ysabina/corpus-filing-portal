@@ -10,6 +10,11 @@ Builds clean financial statements from SEC filings, traces every number to its s
 - Generates seeded fictional companies whose statements pass every check by construction. They are always labelled FICTIONAL.
 - Front end: a spreadsheet workbook with Income Statement, Balance Sheet, Cash Flow, Ratios and Integrity Checks sheets. Click any number to see its XBRL tag, accession number, filing date and a link to the filing.
 
+## Views
+- **Workbook**: Income Statement, Balance Sheet, Cash Flow, Ratios, Integrity Checks, Forecast and Backtest sheets. On the Forecast sheet, select a driver (yellow and blue cells) and type a new value to run a hypothetical scenario.
+- **Lessons**: 15 lessons from foundations to prediction: time value of money, annuities and perpetuities, linking the statements, working capital, DuPont, earnings quality, leverage and payout, operating leverage and break-even, payout policy, CAPM and Hamada, WACC, APV, DCF with sensitivity, driver-based forecasting, and backtesting. Each uses the selected company's numbers and ends with a quiz graded in code.
+- **Toolkit**: PV, FV, NPV, IRR, annuities, loans, perpetuities, EAR, bond price and YTM, CAPM, Hamada, WACC, break-even and DCF, each showing its formula and steps.
+
 ## Run it
 Quick start (after the first-time setup below): `./dev.sh`
 
@@ -33,7 +38,21 @@ Tests: `cd backend && uv run pytest -q`.
 - `GET /v1/companies/{cik}/statements?type=income|balance|cashflow&as_of=YYYY-MM-DD&include_unpublished=false`
 - `GET /v1/companies/{cik}/ratios?as_of=`
 - `POST /v1/sandbox/companies` (fictional company from parameters)
+- `GET /v1/toolkit`, `POST /v1/toolkit/{name}`
+- `GET /v1/lessons?cik=`, `GET /v1/lessons/{id}?cik=&as_of=`, `POST /v1/quizzes/{id}/attempts`
+- `POST /v1/forecasts`, `GET /v1/forecasts/{id}/backtest`
 - `GET /healthz`, `GET /readyz`
+
+## Forecast backtest (revenue, 3-year horizon, average sMAPE, lower is better)
+| Company | Driver model | Last year's growth | No change |
+| --- | --- | --- | --- |
+| AAPL | 22.0% | 26.0% | 22.2% |
+| MSFT | 9.0% | 11.6% | 21.3% |
+| KO | 13.5% | 22.7% | 14.8% |
+| WMT | 3.5% | 4.0% | 6.3% |
+| NKE | 7.9% | 10.0% | 13.0% |
+
+The model beats both baselines for every company, but only narrowly for Apple (22.0% against 22.2% for no change).
 
 ## Current integrity results (as of 2026-12-25)
 | Company | Passed | Failed | Skipped |

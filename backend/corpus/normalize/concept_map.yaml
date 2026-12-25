@@ -1,7 +1,7 @@
 # Versioned mapping from raw us-gaap XBRL tags to canonical concepts.
 # Tags are listed in priority order: the first tag with a value for a period wins.
 # kind: duration (flows, ~1 year) or instant (balance sheet). sign: multiply raw value.
-version: "2026.12.2"
+version: "2026.12.4"
 concepts:
   revenue:
     kind: duration
@@ -79,3 +79,24 @@ concepts:
   cash_incl_restricted:
     kind: instant
     tags: [CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents]
+  accounts_payable:
+    kind: instant
+    tags: [AccountsPayableCurrent, AccountsPayableAndAccruedLiabilitiesCurrent]
+  depreciation:
+    kind: duration
+    tags: [DepreciationDepletionAndAmortization, DepreciationAmortizationAndAccretionNet,
+           DepreciationAndAmortization, Depreciation]
+  interest_expense:
+    kind: duration
+    tags: [InterestExpense, InterestExpenseNonoperating, InterestExpenseDebt]
+  long_term_debt:
+    kind: instant
+    tags: [LongTermDebtNoncurrent, LongTermDebt]
+  dividends_paid:
+    kind: duration
+    sign: -1
+    tags: [PaymentsOfDividends, PaymentsOfDividendsCommonStock]
+  buybacks:
+    kind: duration
+    sign: -1
+    tags: [PaymentsForRepurchaseOfCommonStock]

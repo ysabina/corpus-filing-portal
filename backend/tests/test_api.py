@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi.testclient import TestClient
 
 from corpus.api.main import make_app
@@ -36,3 +38,32 @@ def test_sandbox_flow(session):
     assert r["periods"]
     bad = c.post("/v1/sandbox/companies", json={"gross_margin": 5})
     assert bad.status_code == 422
+
+
+def test_toolkit_api(session):
+    c = client(session)
+    tools = {t["name"] for t in c.get("/v1/toolkit").json()["tools"]}
+    assert {"pv", "npv", "irr", "dcf", "wacc", "hamada_relever"} <= tools
+    r = c.post("/v1/toolkit/npv", json={"rate": 0.1, "cash_flows": [-100, 60, 60]}).json()
+    assert abs(r["value"] - 4.1322) < 1e-3 and r["steps"]
+    assert c.post("/v1/toolkit/perpetuity_pv", json={"cash_flow_next": 1, "rate": 0.02, "growth": 0.05}).json()["error"]["code"] == "toolkit_error"
+    assert c.post("/v1/toolkit/nope", json={}).status_code == 404
+    assert c.post("/v1/toolkit/pv", json={"fv": "x"}).status_code == 422
+
+
+def test_lessons_quiz_and_forecast_api(session):
+    c = client(session)
+    ent = c.post("/v1/sandbox/companies", json={"seed": 5}).json()
+    lst = c.get(f"/v1/lessons?cik={ent['cik']}").json()["lessons"]
+    assert lst[0]["prerequisites"] == []
+    L = c.get(f"/v1/lessons/dupont?cik={ent['cik']}").json()["lesson"]
+    assert "correct_index" not in str(L["questions"]) and "answer_index" not in str(L["questions"])
+    today = date.today().isoformat()
+    graded = c.post("/v1/quizzes/dupont/attempts", json={"cik": ent["cik"], "as_of": today, "answers": {}}).json()
+    key = {r["id"]: r["correct_index"] for r in graded["results"]}
+    perfect = c.post("/v1/quizzes/dupont/attempts", json={"cik": ent["cik"], "as_of": today, "answers": key}).json()
+    assert perfect["score"] == 1.0
+    fc = c.post("/v1/forecasts", json={"cik": ent["cik"], "overrides": {"revenue_growth": 0.2}}).json()
+    assert fc["hypothetical"] and fc["forecast"]["years"] and "not investment advice" in fc["notice"]
+    assert c.get(f"/v1/forecasts/{fc['id']}/backtest").json()["error"]["code"] == "backtest_unavailable"
+    assert c.post("/v1/forecasts", json={"cik": ent["cik"], "overrides": {"bogus": 1}}).status_code == 422
