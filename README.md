@@ -11,6 +11,8 @@ Builds clean financial statements from SEC filings, traces every number to its s
 - Front end: a spreadsheet workbook with Income Statement, Balance Sheet, Cash Flow, Ratios and Integrity Checks sheets. Click any number to see its XBRL tag, accession number, filing date and a link to the filing.
 
 ## Run it
+Quick start (after the first-time setup below): `./dev.sh`
+
 ```bash
 # backend (needs PostgreSQL 15+ and uv)
 cd backend
