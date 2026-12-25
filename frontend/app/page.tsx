@@ -1,326 +1,69 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Grid, { type Selection } from "@/components/Grid";
-import Lessons from "@/components/Lessons";
-import SandboxDialog from "@/components/SandboxDialog";
+import { useCallback, useEffect, useState } from "react";
+import Picture from "@/components/Picture";
+import ProblemList from "@/components/ProblemList";
+import ProblemWorkspace from "@/components/ProblemWorkspace";
 import Toolkit from "@/components/Toolkit";
-import { api, api2, ApiError, type Backtest, type Company, type ForecastRes } from "@/lib/api";
-import { addr, backtestSheet, buildWorkbook, forecastSheet, toCSV, type GridCell, type Sheet } from "@/lib/sheets";
+import WorkbookView from "@/components/WorkbookView";
+import { api, type Company } from "@/lib/api";
 
-type View = "workbook" | "toolkit" | "lessons";
+type View = "problems" | "workbook" | "picture" | "toolkit";
 
-const today = () => new Date().toISOString().slice(0, 10);
-const START: Selection = { r: 2, c: 1, r2: 2, c2: 1 };
+const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
+  { id: "problems", label: "Problems", icon: <path d="M4 5h12M4 10h12M4 15h7" /> },
+  { id: "workbook", label: "Workbook", icon: <><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 8h14M8 3v14" /></> },
+  { id: "picture", label: "Company picture", icon: <path d="M3 16l4-5 3 3 4-6 3 4" /> },
+  { id: "toolkit", label: "Toolkit", icon: <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5v7M6.5 10h7" /></> },
+];
 
-export default function Workbook() {
+export default function App() {
+  const [view, setView] = useState<View>("problems");
+  const [problem, setProblem] = useState<string | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [cik, setCik] = useState<string>("");
-  const [asOf, setAsOf] = useState(today());
-  const [showWithheld, setShowWithheld] = useState(false);
-  const [sheets, setSheets] = useState<Sheet[]>([]);
-  const [active, setActive] = useState(0);
-  const [sel, setSel] = useState<Selection>(START);
-  const [status, setStatus] = useState("Loading");
-  const [error, setError] = useState<string | null>(null);
-  const [sandboxOpen, setSandboxOpen] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [toast, setToast] = useState<string | null>(null);
-  const [view, setView] = useState<View>("workbook");
-  const [overrides, setOverrides] = useState<Record<string, number>>({});
-  const [wacc, setWacc] = useState(0.08);
-  const [tg, setTg] = useState(0.025);
-  const [fc, setFc] = useState<ForecastRes | null>(null);
-  const [fcErr, setFcErr] = useState<string | null>(null);
-  const [bt, setBt] = useState<Backtest | null>(null);
-  const [btMsg, setBtMsg] = useState<string | null>(null);
-  const [base, setBase] = useState<Sheet[]>([]);
-
-  const company = companies.find((c) => c.cik === cik);
-
-  const loadCompanies = useCallback(async (select?: string) => {
-    try {
-      const res = await api.companies();
-      setCompanies(res.companies);
-      setCik((cur) => select ?? (cur || res.companies[0]?.cik || ""));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Cannot reach the API. Is the backend running on port 8000?");
-    }
-  }, []);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const t = Number(q.get("sheet"));
-    if (t >= 0 && t < 7) setActive(t);
-    if (q.get("withheld") === "1") setShowWithheld(true);
-    const v = q.get("view");
-    if (v === "toolkit" || v === "lessons") setView(v);
-    const d = q.get("as_of");
-    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setAsOf(d);
-    void loadCompanies(q.get("cik") ?? undefined);
-  }, [loadCompanies]);
+    const v = q.get("view") as View | null;
+    if (v && NAV.some((n) => n.id === v)) setView(v);
+    const p = q.get("problem");
+    if (p) { setView("problems"); setProblem(p); }
+    if (q.get("cik") || q.get("sheet")) setView("workbook");
+    api.companies().then((r) => setCompanies(r.companies)).catch(() => undefined);
+  }, []);
 
-  useEffect(() => {
-    if (!company || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return;
-    let cancelled = false;
-    setStatus("Calculating");
-    Promise.all([
-      api.statement(company.cik, "income", asOf, showWithheld),
-      api.statement(company.cik, "balance", asOf, showWithheld),
-      api.statement(company.cik, "cashflow", asOf, showWithheld),
-      api.ratios(company.cik, asOf),
-    ]).then(([i, b, c, r]) => {
-      if (cancelled) return;
-      setBase(buildWorkbook(company, i, b, c, r, showWithheld));
-      setError(null);
-      setStatus("Ready");
-    }).catch((e) => {
-      if (cancelled) return;
-      setError(e instanceof ApiError ? e.message : "Request failed");
-      setStatus("Error");
-    });
-    return () => { cancelled = true; };
-  }, [company, asOf, showWithheld]);
-
-  useEffect(() => { setOverrides({}); setBt(null); }, [cik, asOf]);
-
-  useEffect(() => {
-    if (!company || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return;
-    let cancelled = false;
-    api2.forecast(company.cik, asOf, overrides, wacc, tg).then((r) => {
-      if (cancelled) return;
-      setFc(r); setFcErr(null);
-    }).catch((e) => { if (!cancelled) { setFc(null); setFcErr(e instanceof ApiError ? e.message : "Forecast failed"); } });
-    return () => { cancelled = true; };
-  }, [company, asOf, overrides, wacc, tg]);
-
-  const fcId = fc?.id;
-  const hasFc = !!fc;
-  useEffect(() => {
-    if (!company || !hasFc || bt) return;
-    if (company.is_synthetic) { setBtMsg("Backtests run on real filings only, never on fictional data."); return; }
-    api2.backtest(fcId!).then((r) => { setBt(r); setBtMsg(null); }).catch((e) => setBtMsg(e instanceof ApiError ? e.message : "Backtest failed"));
-  }, [company, hasFc, fcId, bt]);
-
-  useEffect(() => {
-    if (base.length) setSheets([...base, forecastSheet(fc, fcErr), backtestSheet(bt, btMsg)]);
-  }, [base, fc, fcErr, bt, btMsg]);
-
-  const onEdit = (cell: GridCell, text: string) => {
-    if (!cell.edit) return;
-    const x = Number(text.replace(/[%\s,]/g, ""));
-    if (!text.trim() || Number.isNaN(x)) { setToast("Enter a number, for example 12 or 12%"); return; }
-    const v = x / 100;
-    if (cell.edit.key === "wacc") { if (v <= tg) { setToast("WACC must exceed terminal growth"); return; } setWacc(v); }
-    else if (cell.edit.key === "terminal_growth") { if (v >= wacc) { setToast("Terminal growth must be below WACC"); return; } setTg(v); }
-    else setOverrides((o) => ({ ...o, [cell.edit!.key]: v }));
-    setToast("Recalculated");
-  };
-
-  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 1800); return () => clearTimeout(t); } }, [toast]);
-
-  const sheet = sheets[active];
-  const cell = sheet?.rows[sel.r]?.[sel.c];
-
-  const stats = useMemo(() => {
-    if (!sheet) return null;
-    const nums: number[] = [];
-    let count = 0;
-    for (let r = Math.min(sel.r, sel.r2); r <= Math.max(sel.r, sel.r2); r++)
-      for (let c = Math.min(sel.c, sel.c2); c <= Math.max(sel.c, sel.c2); c++) {
-        const x = sheet.rows[r]?.[c];
-        if (x && x.display) count++;
-        if (x?.unitValue !== undefined) nums.push(x.unitValue);
-      }
-    if (count < 2) return null;
-    const sum = nums.reduce((a, b) => a + b, 0);
-    const f = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    return nums.length ? { avg: f(sum / nums.length), count, sum: f(sum) } : { count };
-  }, [sheet, sel]);
-
-  const exportCsv = () => {
-    if (!sheet || !company) return;
-    const blob = new Blob([toCSV(sheet)], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${company.ticker ?? company.cik}_${sheet.id}_asof_${asOf}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
-  const selLabel = sel.r === sel.r2 && sel.c === sel.c2 ? addr(sel.r, sel.c)
-    : `${addr(Math.min(sel.r, sel.r2), Math.min(sel.c, sel.c2))}:${addr(Math.max(sel.r, sel.r2), Math.max(sel.c, sel.c2))}`;
+  const onCompanies = useCallback((c: Company[]) => setCompanies(c), []);
 
   return (
-    <div className="fixed inset-0 flex flex-col">
-      {/* Title bar */}
-      <header className="flex h-10 items-center gap-3 bg-[var(--accent)] px-3 text-white">
-        <div className="grid h-6 w-6 place-items-center rounded-sm bg-white text-[13px] font-bold text-[var(--accent)]">C</div>
-        <span className="font-semibold">Corpus Workbook</span>
-        <span className="text-white/80">
-          {company ? `${company.ticker ?? company.cik} · ${company.name}` : ""}{company ? ` · as of ${asOf}` : ""}
-        </span>
-        <span className="ml-auto rounded-sm bg-white/15 px-2 py-0.5 text-[12px]">Educational use only, not investment advice</span>
-      </header>
-
-      {/* Ribbon tabs */}
-      <nav className="flex h-8 items-end gap-1 bg-[#f3f3f3] px-2" aria-label="Views">
-        {([["workbook", "Workbook"], ["lessons", "Lessons"], ["toolkit", "Toolkit"]] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setView(id)}
-            className={`relative h-7 px-4 text-[12.5px] ${view === id ? "rounded-t-sm border border-b-0 border-[#d6d6d6] bg-[#f8f8f8] font-semibold text-[var(--accent)]" : "text-[#444] hover:text-black"}`}>
-            {label}
+    <div className="fixed inset-0 flex">
+      <nav className="flex w-56 shrink-0 flex-col border-r border-[var(--line)] bg-[#f6f6f1] px-3 py-4" aria-label="Main">
+        <div className="mb-6 flex items-center gap-2 px-2">
+          <div className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--accent)] text-white">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 2v16M2 10h16M4.5 4.5l11 11M15.5 4.5l-11 11" /></svg>
+          </div>
+          <div><div className="serif text-[17px] font-semibold leading-none">Corpus</div><div className="text-[10.5px] text-[var(--muted)]">corporate finance practice</div></div>
+        </div>
+        {NAV.map((n) => (
+          <button key={n.id} onClick={() => { setView(n.id); if (n.id === "problems") setProblem(null); }}
+            className={`mb-0.5 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] transition ${view === n.id ? "bg-[var(--surface)] font-semibold text-[var(--accent-ink)] shadow-[0_1px_2px_rgba(19,52,59,.08)]" : "text-[var(--ink)] hover:bg-[#ecece5]"}`}>
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{n.icon}</svg>
+            {n.label}
           </button>
         ))}
+        <div className="mt-auto space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
+          <p>Numbers trace to SEC filings. Fictional scenarios are always labelled.</p>
+          <p className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5">Educational use only, not investment advice.</p>
+        </div>
       </nav>
-
-      {/* Ribbon */}
-      <div className="flex flex-wrap items-end gap-4 border-b border-[#d6d6d6] bg-[#f8f8f8] px-3 py-2">
-        <Group label="Company">
-          <select value={cik} onChange={(e) => { setCik(e.target.value); setSel(START); }}
-            className="h-7 min-w-64 rounded-sm border border-[#c8c8c8] bg-white px-2">
-            <optgroup label="SEC filers (10-K)">
-              {companies.filter((c) => !c.is_synthetic).map((c) => <option key={c.cik} value={c.cik}>{c.ticker} · {c.name}</option>)}
-            </optgroup>
-            <optgroup label="Fictional companies">
-              {companies.filter((c) => c.is_synthetic).map((c) => <option key={c.cik} value={c.cik}>FICTIONAL · {c.name}</option>)}
-            </optgroup>
-          </select>
-        </Group>
-        <Group label="Point in time">
-          <input type="date" value={asOf} max={today()} onChange={(e) => setAsOf(e.target.value)}
-            className="h-7 rounded-sm border border-[#c8c8c8] bg-white px-2" aria-label="As-of date" />
-        </Group>
-        {view === "workbook" && <><Group label="Integrity">
-          <label className="flex h-7 items-center gap-1.5">
-            <input type="checkbox" checked={showWithheld} onChange={(e) => setShowWithheld(e.target.checked)} className="accent-[var(--accent)]" />
-            Show withheld periods
-          </label>
-        </Group>
-        <Group label="Data">
-          <div className="flex gap-1.5">
-            <Btn onClick={() => setSandboxOpen(true)}>New fictional company</Btn>
-            <Btn onClick={exportCsv}>Export sheet (CSV)</Btn>
-          </div>
-        </Group>
-        <Group label="Scenario">
-          <div className="flex h-7 items-center gap-2">
-            <Btn onClick={() => { setOverrides({}); setWacc(0.08); setTg(0.025); setToast("Drivers reset"); }}>Reset drivers</Btn>
-            {(Object.keys(overrides).length > 0) && <span className="rounded-sm bg-[#fff4ce] px-2 py-0.5 text-[12px] font-semibold text-[#5c4400]">HYPOTHETICAL</span>}
-          </div>
-        </Group></>}
-
-      </div>
-
-      {company?.is_synthetic && (
-        <div className="border-b border-[#e0c060] bg-[#fff4ce] px-3 py-1 text-[12px] font-semibold tracking-wide text-[#5c4400]">
-          FICTIONAL · This company and all of its numbers are generated. They are not from any filing.
-        </div>
-      )}
-
-      {view === "toolkit" && <div className="min-h-0 flex-1"><Toolkit companyFcf={fc?.forecast.rows.base.fcff ?? null} /></div>}
-      {view === "lessons" && company && (
-        <div className="min-h-0 flex-1">
-          <Lessons company={company} asOf={asOf} fictional={companies.find((c) => c.is_synthetic)}
-            onUseFictional={() => { const f = companies.find((c) => c.is_synthetic); if (f) setCik(f.cik); }} />
-        </div>
-      )}
-
-      {view === "workbook" && <>
-      {/* Formula bar */}
-      <div className="flex h-8 items-center border-b border-[#d6d6d6] bg-white">
-        <div className="flex h-full w-28 items-center border-r border-[#d6d6d6] px-2 text-[12px] font-medium" aria-label="Name box">{selLabel}</div>
-        <div className="flex h-full w-10 items-center justify-center border-r border-[#d6d6d6] font-serif text-[14px] italic text-[#666]">fx</div>
-        <div className="flex-1 truncate px-2 font-mono text-[12px]" aria-label="Formula bar">{cell?.formula ?? ""}</div>
-      </div>
-
-      {/* Grid + inspector */}
-      <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1">
-          {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[#f1bbbc] bg-[#fde7e9] px-3 py-1.5 text-[#a4262c]">{error}</div>}
-          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} onEdit={onEdit} />
-            : <div className="p-6 text-[#666]">{error ? "" : "Loading workbook"}</div>}
-        </div>
-        {inspectorOpen && (
-          <aside className="w-80 shrink-0 overflow-auto border-l border-[#d6d6d6] bg-[#fafafa]">
-            <div className="flex items-center justify-between border-b border-[#e3e3e3] px-3 py-2">
-              <span className="font-semibold">Cell inspector</span>
-              <button onClick={() => setInspectorOpen(false)} className="text-[#666] hover:text-black" aria-label="Close inspector">×</button>
-            </div>
-            <div className="p-3">
-              {cell?.inspect ? (
-                <>
-                  <div className="mb-2 font-semibold">{cell.inspect.title}</div>
-                  <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 text-[12px]">
-                    {cell.inspect.lines.map(([k, v]) => (
-                      <div key={k} className="contents"><dt className="text-[#6b6b6b]">{k}</dt><dd className="break-all">{v}</dd></div>
-                    ))}
-                  </dl>
-                  {cell.inspect.detail && <p className="mt-3 whitespace-pre-line text-[12px] leading-relaxed text-[#333]">{cell.inspect.detail}</p>}
-                  {cell.inspect.link && (
-                    <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer"
-                      className="mt-3 inline-block text-[12px] text-[var(--accent)] underline">{cell.inspect.link.label}</a>
-                  )}
-                </>
-              ) : <p className="text-[12px] text-[#777]">Select a number to see the filing, XBRL tag and accession it came from.</p>}
-              {sheet?.note && <p className="mt-4 border-t border-[#e3e3e3] pt-3 text-[12px] text-[#555]">{sheet.note}</p>}
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {/* Sheet tabs */}
-      <div className="flex h-8 items-stretch border-t border-[#d6d6d6] bg-[#f3f3f3]">
-        {!inspectorOpen && <button onClick={() => setInspectorOpen(true)} className="border-r border-[#d6d6d6] px-3 text-[12px] text-[#555] hover:bg-white">Inspector</button>}
-        {sheets.map((s, i) => (
-          <button key={s.id} onClick={() => { setActive(i); setSel(START); }}
-            className={`relative px-4 text-[12.5px] ${i === active ? "bg-white font-semibold text-[var(--accent)]" : "text-[#444] hover:bg-[#e9e9e9]"}`}>
-            {s.name}
-            {i === active && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-[var(--accent)]" />}
-          </button>
-        ))}
-      </div>
-
-      </>}
-
-      {/* Status bar */}
-      <footer className="flex h-6 items-center gap-6 bg-[#f0f0f0] px-3 text-[12px] text-[#444]">
-        <span>{toast ?? status}</span>
-        {company?.is_synthetic && <span className="font-semibold text-[#5c4400]">FICTIONAL DATA</span>}
-        <span className="flex items-center gap-3 text-[11.5px] text-[#555]">
-          <span className="text-[var(--input-blue)]">Blue: reported fact</span>
-          <span>Black: formula</span>
-          <span className="relative pr-2 cell-restated">Restated</span>
-          <span className="cell-missing px-1">– Not reported</span>
-          <span className="text-[#a4262c]">FY *: withheld</span>
-        </span>
-        <span className="ml-auto flex gap-5">
-          {stats && "avg" in stats && <span>Average: {stats.avg}</span>}
-          {stats && <span>Count: {stats.count}</span>}
-          {stats && "sum" in stats && <span>Sum: {stats.sum}</span>}
-        </span>
-      </footer>
-
-      {sandboxOpen && (
-        <SandboxDialog onClose={() => setSandboxOpen(false)}
-          onCreated={(c) => { setSandboxOpen(false); void loadCompanies(c.cik); setSel(START); }} />
-      )}
+      <main className="min-w-0 flex-1">
+        {view === "problems" && (problem
+          ? <ProblemWorkspace key={problem} id={problem} onBack={() => setProblem(null)} onSolved={() => setTick((t) => t + 1)} />
+          : <ProblemList onOpen={setProblem} tick={tick} />)}
+        {view === "workbook" && <WorkbookView onCompanies={onCompanies} />}
+        {view === "picture" && <Picture companies={companies} tick={tick} />}
+        {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
+      </main>
     </div>
-  );
-}
-
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] uppercase tracking-wide text-[#777]">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function Btn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button onClick={onClick} className="h-7 rounded-sm border border-[#c8c8c8] bg-white px-2.5 hover:border-[var(--accent)] hover:text-[var(--accent)]">
-      {children}
-    </button>
   );
 }

@@ -102,6 +102,31 @@ class ForecastRun(Base):
     outputs: Mapped[dict] = mapped_column(JSON)
 
 
+class AssistantCache(Base):
+    """Cached assistant answers, keyed by problem, company, date, question and what is solved."""
+
+    __tablename__ = "assistant_cache"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    problem_id: Mapped[str] = mapped_column(String(60))
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[dict] = mapped_column(JSON)
+    provider: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AgentRun(Base):
+    """Trace of each assistant run: inputs, tool calls, tokens, cost, outcome."""
+
+    __tablename__ = "agent_run"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task: Mapped[str] = mapped_column(String(60))
+    tool_calls: Mapped[dict] = mapped_column(JSON)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost: Mapped[float] = mapped_column(Numeric(12, 6), default=0)
+    outcome: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 @lru_cache
 def get_engine(url: str | None = None) -> Engine:
     return create_engine(url or get_settings().database_url, pool_pre_ping=True, pool_size=5)

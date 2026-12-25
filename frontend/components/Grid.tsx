@@ -13,31 +13,45 @@ const EXTRA_COLS = 3;
 function cellClass(cell: GridCell | undefined): string {
   if (!cell) return "";
   switch (cell.kind) {
-    case "header": return "font-semibold text-right bg-[#f3f8f5] text-[#0f5132]";
+    case "header": return "font-semibold text-right bg-[#eef6f6] text-[var(--accent-ink)]";
     case "subheader": return "text-right text-[#6b6b6b] text-[12px]";
     case "label": return "text-left";
+    case "target": return "text-right tabular cell-target text-[var(--ink)] font-medium";
+    case "target-ok": return "text-right tabular bg-[#e7f5ee] text-[var(--good)] font-semibold";
+    case "target-bad": return "text-right tabular bg-[#fbeceb] text-[var(--bad)] font-medium";
+    case "user": return "text-right tabular text-[var(--ink)]";
+    case "user-text": return "text-left text-[var(--ink)]";
+    case "error": return "text-right text-[var(--bad)] font-mono text-[12px]";
+    case "given": return "text-right tabular text-[var(--input-blue)]";
     case "input": return "text-right tabular text-[var(--input-blue)] bg-[#fff8db] font-medium";
     case "note": return "text-left text-[#666] text-[12px] !overflow-visible z-[5]";
-    case "section": return "text-left text-[#0f5132] bg-[#f7faf8]";
+    case "section": return "text-left text-[var(--accent-ink)] bg-[#f4f9f9]";
     case "reported": return "text-right tabular text-[var(--input-blue)]";
     case "derived": return "text-right tabular text-[#1f1f1f]";
     case "ratio": return "text-right tabular text-[#1f1f1f]";
     case "missing": return "text-center text-[#9a9a9a] cell-missing";
     case "withheld": return "text-center text-[#a4262c] italic-none bg-[#fdf3f4] text-[12px]";
-    case "pass": return "text-center font-medium text-[#107c41] bg-[#eef7f1]";
+    case "pass": return "text-center font-medium text-[var(--good)] bg-[#e7f5ee]";
     case "fail": return "text-center font-semibold text-[#a4262c] bg-[#fbe9ea]";
     case "skip": return "text-center text-[#8a8a8a]";
     default: return "";
   }
 }
 
-export default function Grid({ sheet, sel, onSelect, onCopy, onEdit }: {
+export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, rawOf, onEditAt, highlights }: {
   sheet: Sheet; sel: Selection; onSelect: (s: Selection) => void; onCopy: (msg: string) => void;
   onEdit?: (cell: GridCell, text: string) => void;
+  editable?: (r: number, c: number) => boolean; rawOf?: (r: number, c: number) => string | undefined;
+  onEditAt?: (r: number, c: number, text: string) => void; highlights?: Set<string>;
 }) {
   const [editing, setEditing] = useState<{ r: number; c: number; text: string } | null>(null);
   const startEdit = (r: number, c: number, initial?: string) => {
     const cell = sheet.rows[r]?.[c];
+    if (editable && onEditAt) {
+      if (!editable(r, c)) return false;
+      setEditing({ r, c, text: initial ?? rawOf?.(r, c) ?? "" });
+      return true;
+    }
     if (!cell?.edit || !onEdit) return false;
     setEditing({ r, c, text: initial ?? (cell.value !== undefined ? (cell.value * 100).toFixed(2) : "") });
     return true;
@@ -45,7 +59,8 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit }: {
   const commit = (move: boolean) => {
     if (!editing) return;
     const cell = sheet.rows[editing.r]?.[editing.c];
-    if (cell && onEdit) onEdit(cell, editing.text);
+    if (editable && onEditAt) onEditAt(editing.r, editing.c, editing.text);
+    else if (cell && onEdit) onEdit(cell, editing.text);
     setEditing(null);
     root.current?.focus();
     if (move) onSelect({ r: Math.min(editing.r + 1, nRows - 1), c: editing.c, r2: Math.min(editing.r + 1, nRows - 1), c2: editing.c });
@@ -70,7 +85,12 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit }: {
     if (editing) return;
     const mod = e.metaKey || e.ctrlKey;
     if (e.key === "F2" && startEdit(sel.r, sel.c)) { e.preventDefault(); return; }
-    if (!mod && e.key.length === 1 && /[0-9.\-]/.test(e.key) && startEdit(sel.r, sel.c, e.key)) { e.preventDefault(); return; }
+    if (!mod && e.key.length === 1 && (editable ? /[^\s]/ : /[0-9.\-]/).test(e.key) && startEdit(sel.r, sel.c, e.key)) { e.preventDefault(); return; }
+    if ((e.key === "Delete" || e.key === "Backspace") && editable && onEditAt) {
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (editable(r, c)) onEditAt(r, c, "");
+      e.preventDefault();
+      return;
+    }
     if (mod && e.key.toLowerCase() === "c") {
       void navigator.clipboard?.writeText(toTSV(sheet, r1, c1, r2, c2));
       onCopy(`Copied ${(r2 - r1 + 1) * (c2 - c1 + 1)} cells`);
@@ -133,7 +153,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit }: {
         {cols.map((c) => (
           <div key={`h${c}`} role="columnheader"
             className={`sticky top-0 z-20 relative flex items-center justify-center border-r border-b border-[#d4d4d4] text-[12px] ${
-              c >= c1 && c <= c2 ? "bg-[var(--header-active)] text-[#0f5132] font-semibold border-b-2 border-b-[var(--accent)]" : "bg-[var(--header-bg)] text-[#555]"}`}
+              c >= c1 && c <= c2 ? "bg-[var(--header-active)] text-[var(--accent-ink)] font-semibold border-b-2 border-b-[var(--accent)]" : "bg-[var(--header-bg)] text-[#555]"}`}
             style={{ height: ROW_H }}
             onMouseDown={(e) => { if (!(e.target as HTMLElement).dataset.resize) onSelect({ r: 0, c, r2: nRows - 1, c2: c }); }}>
             {colLetter(c)}
@@ -143,7 +163,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit }: {
         ))}
         {Array.from({ length: nRows }, (_, r) => (
           <Row key={r} r={r} sheet={sheet} cols={cols} active={r >= r1 && r <= r2}
-            inSel={inSel} sel={sel} editing={editing?.r === r ? editing : null}
+            inSel={inSel} sel={sel} editing={editing?.r === r ? editing : null} highlights={highlights}
             setEditText={(t) => setEditing((e) => (e ? { ...e, text: t } : e))} commit={commit}
             cancel={() => { setEditing(null); root.current?.focus(); }}
             onDouble={(c) => startEdit(r, c)}
@@ -156,7 +176,8 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit }: {
   );
 }
 
-function Row({ r, sheet, cols, active, inSel, sel, editing, setEditText, commit, cancel, onDouble, onDown, onEnter, onRowHeader }: {
+function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditText, commit, cancel, onDouble, onDown, onEnter, onRowHeader }: {
+  highlights?: Set<string>;
   r: number; sheet: Sheet; cols: number[]; active: boolean; inSel: (r: number, c: number) => boolean;
   sel: Selection; editing: { r: number; c: number; text: string } | null; setEditText: (t: string) => void;
   commit: (move: boolean) => void; cancel: () => void; onDouble: (c: number) => void; onDown: (c: number, shift: boolean) => void; onEnter: (c: number) => void; onRowHeader: () => void;
@@ -166,7 +187,7 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, setEditText, commit,
     <>
       <div role="rowheader" onMouseDown={onRowHeader}
         className={`sticky left-0 z-20 flex items-center justify-center border-r border-b border-[#d4d4d4] text-[12px] ${
-          active ? "bg-[var(--header-active)] text-[#0f5132] font-semibold border-r-2 border-r-[var(--accent)]" : "bg-[var(--header-bg)] text-[#555]"} ${frozenTop ? "z-25" : ""}`}
+          active ? "bg-[var(--header-active)] text-[var(--accent-ink)] font-semibold border-r-2 border-r-[var(--accent)]" : "bg-[var(--header-bg)] text-[#555]"} ${frozenTop ? "z-25" : ""}`}
         style={{ height: ROW_H, ...(frozenTop ? { position: "sticky", top: ROW_H * (r + 1) } : {}) }}>
         {r + 1}
       </div>
@@ -183,8 +204,8 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, setEditText, commit,
             onMouseDown={(e) => onDown(c, e.shiftKey)} onMouseEnter={() => onEnter(c)} onDoubleClick={() => onDouble(c)}
             title={cell?.display && cell.display.length > 40 ? cell.display : undefined}
             className={`relative ${cell?.kind === "note" ? "" : "overflow-hidden text-ellipsis"} whitespace-nowrap px-1.5 border-r border-b border-[var(--grid-line)] leading-[23px] ${z} ${
-              cell?.bold ? "font-semibold" : ""} ${cellClass(cell)} ${cell?.restated ? "cell-restated" : ""} ${
-              !cell || !["header", "section", "withheld", "pass", "fail", "input", "note"].includes(cell.kind) ? "bg-white" : ""} ${
+              cell?.bold ? "font-semibold" : ""} ${cellClass(cell)} ${cell?.restated ? "cell-restated" : ""} ${highlights?.has(`${r}-${c}`) ? "cell-pulse" : ""} ${
+              !cell || !["header", "section", "withheld", "pass", "fail", "input", "note", "target", "target-ok", "target-bad"].includes(cell.kind) ? "bg-white" : ""} ${
               c === 0 && r === 1 ? "" : ""} ${frozenTop && r === 1 ? "border-b-[#bdbdbd]" : ""} ${c === 0 ? "border-r-[#cfcfcf]" : ""}`}
             style={{ height: ROW_H, ...sticky }}>
             {cell?.kind === "header" && c === 0 ? <span className="text-left block text-[#555] font-normal">{cell.display}</span> : cell?.display}
@@ -194,7 +215,7 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, setEditText, commit,
               <input autoFocus value={editing.text} onChange={(e) => setEditText(e.target.value)} aria-label="Edit cell"
                 onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") commit(true); if (e.key === "Escape") cancel(); if (e.key === "Tab") { e.preventDefault(); commit(false); } }}
                 onBlur={() => commit(false)} onMouseDown={(e) => e.stopPropagation()}
-                className="absolute inset-0 z-30 border-2 border-[var(--accent)] bg-white px-1.5 text-right tabular outline-none" />
+                className="absolute inset-0 z-30 border-2 border-[var(--accent)] bg-white px-1.5 text-left font-mono text-[12px] outline-none" />
             )}
           </div>
         );

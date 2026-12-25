@@ -67,3 +67,14 @@ Walmart's two failures are real (cash held for sale during the Asda disposal). S
 
 ## Next steps
 See `docs/PLAN.md`.
+
+## Problems, assistant and company picture
+
+- Problems: 16 graded spreadsheet problems (Easy, Medium, Hard, Expert). Levels are assigned by data availability; Expert problems are FICTIONAL project finance, LBO and real options scenarios.
+- Each problem has background popups with animations, a Reference box in the top right, hints, and a result card with decision and health labels.
+- Assistant: explains the sheet using only solved or given numbers. Works offline; set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) for model answers.
+- Company picture: solving problems unlocks charts for the company.
+- The Workbook is writable: type values or formulas (SUM, NPV, IRR, PMT and more, cross-sheet references).
+
+![Problems](docs/screenshot-problems.png)
+![Workspace](docs/screenshot-workspace.png)

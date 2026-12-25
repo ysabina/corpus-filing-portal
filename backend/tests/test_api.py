@@ -67,3 +67,29 @@ def test_lessons_quiz_and_forecast_api(session):
     assert fc["hypothetical"] and fc["forecast"]["years"] and "not investment advice" in fc["notice"]
     assert c.get(f"/v1/forecasts/{fc['id']}/backtest").json()["error"]["code"] == "backtest_unavailable"
     assert c.post("/v1/forecasts", json={"cik": ent["cik"], "overrides": {"bogus": 1}}).status_code == 422
+
+
+def test_problems_flow(session):
+    from corpus.synthetic.generator import SyntheticParams
+    from corpus.synthetic.store import create_synthetic
+    create_synthetic(session, SyntheticParams())
+    session.commit()
+    c = client(session)
+    lst = c.get("/v1/problems").json()["problems"]
+    assert [p["difficulty"] for p in lst][-1] == "Expert"
+    p = c.get("/v1/problems/lbo").json()
+    assert p["company"]["is_synthetic"] and "expected" not in str(p["targets"]) and "solution" not in str(p)
+    today = date.today().isoformat()
+    wrong = c.post("/v1/problems/lbo/submit", json={"as_of": today, "values": {}}).json()
+    assert not wrong["solved"] and "expected" not in wrong["results"][0] and "interpretation" not in wrong
+    hint = c.post("/v1/problems/lbo/assistant", json={"as_of": today, "question": "why", "values": {}}).json()
+    assert hint["provider"] == "offline" and "IRR of" not in hint["answer"]
+    revealed = c.post("/v1/problems/lbo/submit", json={"as_of": today, "values": {}, "reveal": True}).json()
+    vals = {r["addr"]: r["expected"] for r in revealed["results"]}
+    ok = c.post("/v1/problems/lbo/submit", json={"as_of": today, "values": vals}).json()
+    assert ok["solved"] and ok["interpretation"]["health"]["label"]
+    why = c.post("/v1/problems/lbo/assistant", json={"as_of": today, "question": "why", "values": vals}).json()
+    assert "IRR" in why["answer"] or "returns" in why["answer"].lower()
+    again = c.post("/v1/problems/lbo/assistant", json={"as_of": today, "question": "why", "values": vals}).json()
+    assert again["cached"]
+    assert c.post("/v1/problems/lbo/assistant", json={"as_of": today, "question": "x", "focus": "DROP TABLE"}).status_code == 422

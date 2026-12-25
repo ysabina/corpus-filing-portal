@@ -2,7 +2,7 @@ import { filingUrl, type Backtest, type Check, type Company, type ForecastRes, t
 
 export type CellKind =
   | "label" | "section" | "header" | "subheader" | "reported" | "derived" | "ratio"
-  | "missing" | "withheld" | "pass" | "fail" | "skip" | "empty" | "input" | "note";
+  | "missing" | "withheld" | "pass" | "fail" | "skip" | "empty" | "input" | "note" | "target" | "target-ok" | "target-bad" | "user" | "user-text" | "error" | "given";
 
 export type Inspect = {
   title: string;

@@ -12,6 +12,10 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from corpus.assistant.assistant import ask as assistant_ask
+from corpus.challenges import service as ch
+from corpus.challenges.picture import picture as company_picture
+from corpus.challenges.problems import BY_ID
 from corpus.config import get_settings
 from corpus.db import Entity, ForecastRun, IntegrityResult, create_all, session_factory
 from corpus.finance.registry import TOOLS, catalogue
@@ -263,6 +267,57 @@ def make_app(database_url: str | None = None) -> FastAPI:
         if ent is None or ent.is_synthetic:
             raise ApiError(409, "backtest_unavailable", "Backtests run on real filings only, never on fictional data")
         return backtest(s, ent.id, today=run.as_of)
+
+    # ------------------------------------------------------------ problems
+    @app.get("/v1/problems")
+    def problems(as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
+        ranked = ch.data_scores(s, as_of)
+        return {"problems": ch.catalogue_list(s, as_of),
+                "data_ranking": [{"ticker": e.ticker, "name": e.name, "coverage": n / t} for e, n, t in ranked],
+                "notice": NOTICE}
+
+    def load_problem(pid: str, as_of: date, cik: str | None, s: Session):
+        if pid not in BY_ID:
+            raise ApiError(404, "problem_not_found", f"No problem {pid}")
+        try:
+            return ch.get(s, pid, as_of, cik)
+        except Missing as m:
+            raise ApiError(409, "problem_data_missing", str(m)) from None
+
+    @app.get("/v1/problems/{pid}")
+    def problem(pid: str, as_of: date = Query(default_factory=date.today), cik: str | None = None, s: Session = Depends(db)):
+        spec, built, ent, cov = load_problem(pid, as_of, cik, s)
+        return ch.public(spec, built, ent, cov, as_of) | {"notice": NOTICE}
+
+    class Submission(BaseModel):
+        as_of: date
+        cik: str | None = None
+        values: dict[str, float | None]
+        reveal: bool = False
+
+    @app.post("/v1/problems/{pid}/submit")
+    def submit(pid: str, sub: Submission, s: Session = Depends(db)):
+        _, built, _, _ = load_problem(pid, sub.as_of, sub.cik, s)
+        return ch.grade(built, sub.values, sub.reveal)
+
+    class Question(BaseModel):
+        as_of: date
+        cik: str | None = None
+        question: str = Field(min_length=1, max_length=500)
+        focus: str | None = Field(None, pattern=r"^[A-Z]{1,2}\d{1,3}$")
+        values: dict[str, float | None] = Field(default_factory=dict)
+
+    @app.post("/v1/problems/{pid}/assistant")
+    def assistant(pid: str, q: Question, s: Session = Depends(db)):
+        _, built, ent, _ = load_problem(pid, q.as_of, q.cik, s)
+        from corpus.challenges.framework import check
+        solved = {t.addr for t in built.targets if check(t, q.values.get(t.addr))}  # server decides what is solved
+        return assistant_ask(s, pid, ent.cik, q.as_of.isoformat(), built, q.question, q.focus, solved)
+
+    @app.get("/v1/companies/{cik}/picture")
+    def picture(cik: str, as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
+        ent = entity(cik, s)
+        return {"company": ent_json(ent), "as_of": as_of.isoformat(), **company_picture(s, ent.id, as_of), "notice": NOTICE}
 
     return app
 
