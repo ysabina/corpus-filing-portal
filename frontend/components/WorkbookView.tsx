@@ -264,7 +264,7 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
           {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[var(--bad-line)] bg-[var(--bad-soft)] px-3 py-1.5 text-[var(--bad)]">{error}</div>}
-          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={wbEditable} rawOf={wbRaw} onEditAt={wbEditAt} onDraft={setDraft} />
+          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={wbEditable} rawOf={wbRaw} onEditAt={wbEditAt} onEditMany={(es) => { const drivers = es.filter((e) => baseSheet?.rows[e.r]?.[e.c]?.edit); drivers.forEach((e) => wbEditAt(e.r, e.c, e.text)); const rest = es.filter((e) => !baseSheet?.rows[e.r]?.[e.c]?.edit); if (rest.length && baseSheet) setUserCells((u) => ({ ...u, [baseSheet.id]: { ...(u[baseSheet.id] ?? {}), ...Object.fromEntries(rest.map((e) => [toAddr(e.c, e.r), e.text])) } })); }} status={false} onDraft={setDraft} />
             : <div className="p-6 text-[var(--muted)]">{error ? "" : "Loading workbook"}</div>}
         </div>
         {inspectorOpen && (

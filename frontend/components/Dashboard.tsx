@@ -75,6 +75,10 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const [desk, setDesk] = useState<CareerNews[] | null>(null);
   const [lvl, setLvl] = useState<number | null>(null);
   const [fxOpen, setFxOpen] = useState(true);
+  // every section folds from its title; the choice is kept in this browser
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  useEffect(() => { try { setFolded(new Set(JSON.parse(localStorage.getItem("corpus.dash.folded") ?? "[]"))); } catch { /* ignore */ } }, []);
+  const fold = (id: string) => setFolded((f) => { const n = new Set(f); if (n.has(id)) n.delete(id); else n.add(id); localStorage.setItem("corpus.dash.folded", JSON.stringify([...n])); return n; });
   useEffect(() => {
     papi.list().then((r) => setProblems(r.problems)).catch(() => undefined);
     capi.list().then((r) => setCareers(r.careers)).catch(() => undefined);
@@ -198,18 +202,18 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
         </dl>
 
         {career && (
-          <section aria-labelledby="looks" className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] py-5">
+          <section aria-labelledby="looks" data-folded={folded.has("looks") || undefined} className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] py-5">
             <div>
-              <h2 id="looks" className="text-[15px] font-semibold">Your {career.title.split(" (")[0].toLowerCase()} career</h2>
+              <h2 id="looks" role="button" tabIndex={0} aria-expanded={!folded.has("looks")} onClick={() => fold("looks")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("looks"); } }} className="fold-h text-[15px] font-semibold">Your {career.title.split(" (")[0].toLowerCase()} career</h2>
               <p className="mt-1 max-w-sm text-[13px] text-[var(--ink-2)]">Each rank unlocks a new look. {rank.next ? `${rank.next[0] - xp} XP to ${rank.next[1]}.` : "You have every look."}</p>
             </div>
             <RankStrip ch={career.character} rank={rank.i} />
           </section>
         )}
 
-        <section aria-labelledby="hist" className="border-b border-[var(--line)] py-6">
+        <section aria-labelledby="hist" data-folded={folded.has("hist") || undefined} className="border-b border-[var(--line)] py-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="hist" className="text-[15px] font-semibold">Score history</h2>
+            <h2 id="hist" role="button" tabIndex={0} aria-expanded={!folded.has("hist")} onClick={() => fold("hist")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("hist"); } }} className="fold-h text-[15px] font-semibold">Score history</h2>
             <span className="text-[12.5px] text-[var(--muted)]">{signedIn ? (syncStatus().ok ? "Synced to your account" : "Saved here; account sync will retry") : "Saved in this browser"}</span>
           </div>
           {history.length < 2
@@ -229,9 +233,9 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
         </section>
 
         {/* career map */}
-        <section aria-labelledby="road" className="border-b border-[var(--line)] py-6">
+        <section aria-labelledby="road" data-folded={folded.has("road") || undefined} className="border-b border-[var(--line)] py-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="road" className="text-[15px] font-semibold">{career ? <>Your road to {career.title}</> : "Pick a career to get your roadmap"}</h2>
+            <h2 id="road" role="button" tabIndex={0} aria-expanded={!folded.has("road")} onClick={() => fold("road")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("road"); } }} className="fold-h text-[15px] font-semibold">{career ? <>Your road to {career.title}</> : "Pick a career to get your roadmap"}</h2>
             {career && r && <span className="text-[13px] text-[var(--ink-2)]"><span className="num font-bold text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}</span>}
           </div>
           {career
@@ -241,8 +245,8 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
 
         <div className="grid gap-10 py-6 lg:grid-cols-[1fr_1.2fr]">
           {/* to-dos */}
-          <section aria-labelledby="todo">
-            <h2 id="todo" className="text-[15px] font-semibold">To do</h2>
+          <section aria-labelledby="todo" data-folded={folded.has("todo") || undefined}>
+            <h2 id="todo" role="button" tabIndex={0} aria-expanded={!folded.has("todo")} onClick={() => fold("todo")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("todo"); } }} className="fold-h text-[15px] font-semibold">To do</h2>
             <form onSubmit={(e) => { e.preventDefault(); addTodo(); }} className="mt-3 flex gap-2">
               <label htmlFor="td" className="sr-only">New to-do</label>
               <input id="td" value={todoText} onChange={(e) => setTodoText(e.target.value)} maxLength={120} placeholder="Add your own, like 'Read Apple's 10-K'"
@@ -274,9 +278,9 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
           {/* news */}
           <div className="space-y-8">
           {career && (
-            <section aria-labelledby="desk">
+            <section aria-labelledby="desk" data-folded={folded.has("desk") || undefined}>
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id="desk" className="text-[15px] font-semibold">{career.department} news</h2>
+                <h2 id="desk" role="button" tabIndex={0} aria-expanded={!folded.has("desk")} onClick={() => fold("desk")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("desk"); } }} className="fold-h text-[15px] font-semibold">{career.department} news</h2>
                 <span className="text-[12px] text-[var(--muted)]">Yahoo Finance, for personal study</span>
               </div>
               {desk == null ? <p className="mt-3 text-[13px] text-[var(--muted)]">Loading…</p> : !desk.length ? <p className="mt-3 text-[13px] text-[var(--muted)]">No headlines came back from Yahoo Finance right now.</p> : (
@@ -299,9 +303,9 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
               )}
             </section>
           )}
-          <section aria-labelledby="news">
+          <section aria-labelledby="news" data-folded={folded.has("news") || undefined}>
             <div className="flex items-baseline justify-between">
-              <h2 id="news" className="text-[15px] font-semibold">Filing news</h2>
+              <h2 id="news" role="button" tabIndex={0} aria-expanded={!folded.has("news")} onClick={() => fold("news")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("news"); } }} className="fold-h text-[15px] font-semibold">Filing news</h2>
               <span className="text-[12px] text-[var(--muted)]">Latest 8-K reports, SEC EDGAR</span>
             </div>
             {newsErr ? <p className="mt-3 text-[13px] text-[var(--muted)]">Filing news is unavailable right now.</p> : !news ? <p className="mt-3 text-[13px] text-[var(--muted)]">Loading…</p> : (
@@ -324,8 +328,8 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
           </div>
         </div>
 
-        <section aria-labelledby="can" className="border-t border-[var(--line)] pt-6">
-          <h2 id="can" className="text-[15px] font-semibold">What you can do here</h2>
+        <section aria-labelledby="can" data-folded={folded.has("can") || undefined} className="border-t border-[var(--line)] pt-6">
+          <h2 id="can" role="button" tabIndex={0} aria-expanded={!folded.has("can")} onClick={() => fold("can")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("can"); } }} className="fold-h text-[15px] font-semibold">What you can do here</h2>
           <ul className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <li key={f.id}><button onClick={() => go(f.id)} className="group text-left">

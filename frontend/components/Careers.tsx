@@ -27,6 +27,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   const [open, setOpen] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [side, setSide] = useState(true);
 
   useEffect(() => {
     capi.list().then((r) => { setList(r.careers); setSel((s) => s ?? r.careers[0]?.id ?? null); })
@@ -53,8 +54,12 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   const r = spec ? readiness(spec, prog, ivs[spec.id]?.best) : null;
   return (
     <div className="flex h-full min-h-0">
-      <aside aria-label="Careers" className="hidden w-72 shrink-0 overflow-auto border-r border-[var(--line)] md:block">
-        <h1 className="px-5 pb-2 pt-6 text-[20px] font-bold tracking-[-0.015em]">Careers</h1>
+      {!side && <button onClick={() => setSide(true)} aria-label="Show careers list" title="Show careers list" className="hidden w-9 shrink-0 border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] md:block">»</button>}
+      <aside aria-label="Careers" hidden={!side} className="panel-left hidden w-72 shrink-0 overflow-auto border-r border-[var(--line)] md:block">
+        <div className="flex items-center justify-between px-5 pb-2 pt-6">
+          <h1 className="text-[20px] font-bold tracking-[-0.015em]">Careers</h1>
+          <button onClick={() => setSide(false)} aria-label="Hide careers list" title="Hide careers list" className="text-[var(--muted)] hover:text-[var(--ink)]">«</button>
+        </div>
         <p className="px-5 pb-3 text-[12.5px] text-[var(--muted)]">Roles that value things for a living.</p>
         {groups.map(([d, cs]) => (
           <section key={d} aria-label={d}>

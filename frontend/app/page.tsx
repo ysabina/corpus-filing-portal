@@ -112,6 +112,9 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
   // direction of the last move, so the page slides the way you went
   const [dir, setDir] = useState<"fwd" | "back" | "up">("up");
+  // a problem sheet in full mode hides the menu
+  const [focus, setFocus] = useState(false);
+  useEffect(() => { const on = (e: Event) => setFocus(!!(e as CustomEvent).detail); window.addEventListener("corpus:focus", on); return () => window.removeEventListener("corpus:focus", on); }, []);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -135,7 +138,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
     // "[" toggles the menu, like most work apps; ignored while typing in a field or a cell
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey || t?.closest?.("input, textarea, select, [contenteditable=true]")) return;
       e.preventDefault(); toggleRail();
     };
     window.addEventListener("keydown", onKey);
@@ -157,7 +160,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
 
   return (
     <div className="fixed inset-0 flex">
-      <nav aria-label="Main" data-collapsed={isCollapsed}
+      <nav aria-label="Main" data-collapsed={isCollapsed} hidden={focus}
         className={`rail flex shrink-0 flex-col overflow-hidden border-r border-[var(--line)] bg-[var(--rail)] py-4 ${isCollapsed ? "w-14 px-2" : "w-52 px-3"}`}>
         <div className="mb-7 flex h-9 items-center gap-2.5 px-1.5">
           <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">

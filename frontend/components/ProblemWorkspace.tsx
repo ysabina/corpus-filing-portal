@@ -91,6 +91,23 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     else if (e.key === "Home") { e.preventDefault(); resetRef(); }
   };
   const [briefOpen, setBriefOpen] = useState(true);
+  // Full mode: opening a problem hides the app menu so the sheet takes the window. Saved per browser.
+  const [full, setFull] = useState(true);
+  const [barOpen, setBarOpen] = useState(true);
+  useEffect(() => { const v = localStorage.getItem("corpus.sheet.full"); if (v === "0") setFull(false); }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("corpus:focus", { detail: full }));
+    return () => { window.dispatchEvent(new CustomEvent("corpus:focus", { detail: false })); };
+  }, [full]);
+  const toggleFull = () => setFull((f) => { localStorage.setItem("corpus.sheet.full", f ? "0" : "1"); return !f; });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t?.closest?.("input, textarea, select")) return;
+      if (e.key === "\\" && !e.metaKey && !e.ctrlKey) { e.preventDefault(); toggleFull(); }
+    };
+    window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
+  }, []);
   const [askOpen, setAskOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [thinking, setThinking] = useState(false);
@@ -174,6 +191,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const editable = useCallback((r: number, c: number) => { const k = spec?.cells[toAddr(c, r)]?.kind; return !k || k === "target"; }, [spec]);
   const rawOf = useCallback((r: number, c: number) => user[toAddr(c, r)], [user]);
   const onEditAt = useCallback((r: number, c: number, text: string) => { setUser((u) => ({ ...u, [toAddr(c, r)]: text })); setGrade(null); }, [setUser]);
+  // one undo step for a paste, fill or clear of many cells
+  const onEditMany = useCallback((es: { r: number; c: number; text: string }[]) => { setUser((u) => ({ ...u, ...Object.fromEntries(es.map((e) => [toAddr(e.c, e.r), e.text])) })); setGrade(null); }, [setUser]);
 
   const submit = async (reveal = false) => {
     if (!spec) return;
@@ -219,7 +238,15 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* header */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-4 py-2">
+      {!barOpen ? (
+        <div className="flex h-8 items-center gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-3 text-[12.5px]">
+          <button onClick={onBack} className="text-[var(--muted)] hover:text-[var(--ink)]">← {backLabel}</button>
+          <span className="truncate font-semibold">{spec.title}</span>
+          <span className="num text-[var(--muted)]">{filled}/{spec.targets.length}</span>
+          <button onClick={() => setBarOpen(true)} aria-expanded={false} className="ml-auto text-[var(--muted)] hover:text-[var(--ink)]">Show toolbar</button>
+        </div>
+      ) : (
+      <div className="bar-in flex flex-wrap items-center gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-4 py-2">
         <button onClick={onBack} className="h-8 rounded-md px-2 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">← {backLabel}</button>
         <h1 className="text-[15px] font-semibold">{spec.title}</h1>
         <span className="text-[12.5px] text-[var(--muted)]"><span className="num">L{LEVEL[spec.difficulty]}</span> {spec.difficulty} · {spec.track}</span>
@@ -239,8 +266,11 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           <button onClick={() => submit(false)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">
             Check <span className="num">{filled}/{spec.targets.length}</span> cells
           </button>
+          <Pill onClick={toggleFull} active={full} title="Full mode hides the app menu. Shortcut: backslash">{full ? "Exit full mode" : "Full mode"}</Pill>
+          <button onClick={() => setBarOpen(false)} aria-expanded={true} aria-label="Collapse toolbar" title="Collapse toolbar" className="h-8 px-1.5 text-[var(--muted)] hover:text-[var(--ink)]">⌃</button>
         </div>
       </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         {/* brief */}
@@ -286,7 +316,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             <div className="flex-1 truncate px-3 font-mono text-[12px]" aria-label="Formula bar"><FormulaText text={draft ?? cell?.formula ?? user[selAddr] ?? ""} /></div>
           </div>
           <div ref={sheetArea} className="relative min-h-0 flex-1">
-            <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} highlights={hl} onDraft={setDraft} />
+            <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} onEditMany={onEditMany} highlights={hl} onDraft={setDraft} />
             {/* reference box */}
             <div ref={refBox} className="absolute z-40 w-72" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
               <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">

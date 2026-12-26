@@ -213,3 +213,26 @@ main { view-transition-name: page; }
 .speaking i:nth-child(2) { animation-delay: .15s; } .speaking i:nth-child(3) { animation-delay: .3s; }
 @keyframes talk { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .av-now, .scene-img, .speaking i, .lvl-toast, .fx-chip { animation: none; } }
+
+/* copy outline (marching ants) and fill handle */
+.ants { --a: var(--accent); }
+.ants[data-t] { background-image: linear-gradient(90deg, var(--a) 50%, transparent 50%); background-size: 8px 2px; background-repeat: repeat-x; background-position: 0 0; animation: ants-x .5s linear infinite; }
+.ants[data-b] { border-bottom: 2px dashed var(--a); }
+.ants[data-l] { border-left: 2px dashed var(--a); }
+.ants[data-r] { border-right: 2px dashed var(--a); }
+@keyframes ants-x { to { background-position: 8px 0; } }
+.fill-handle { transition: box-shadow .12s ease-out; }
+.fill-handle:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media (prefers-reduced-motion: reduce) { .ants[data-t] { animation: none; } }
+.bar-in { animation: bar-in .22s ease-out both; }
+@keyframes bar-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.collapse-body { animation: bar-in .22s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .bar-in, .collapse-body { animation: none; } }
+/* foldable sections: the title toggles, everything after the title row hides */
+.fold-h { cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; border-radius: 4px; }
+.fold-h::after { content: ""; width: .45rem; height: .45rem; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; }
+.fold-h[aria-expanded="false"]::after { transform: rotate(-45deg); }
+.fold-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+section[data-folded] > :not(:first-child) { display: none; }
+section[data-folded] { padding-bottom: .75rem; }
+@media (prefers-reduced-motion: reduce) { .fold-h::after { transition: none; } }

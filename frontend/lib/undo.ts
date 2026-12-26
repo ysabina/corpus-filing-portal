@@ -34,7 +34,7 @@ export function useUndoKeys(undo: () => void, redo: () => void) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (t?.closest?.("input, textarea, select, [contenteditable=true]")) return;
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
