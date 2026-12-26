@@ -1,5 +1,6 @@
 "use client";
 
+import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import Careers from "@/components/Careers";
@@ -114,6 +115,7 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
   const [companies, setCompanies] = useState<Company[]>([]);
   // null until read from storage, so the rail does not animate from the wrong width on load
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
+  const navW = usePanelSize("nav", 208, 176, 320);
   // direction of the last move, so the page slides the way you went
   const [dir, setDir] = useState<"fwd" | "back" | "up">("up");
   // a problem sheet in full mode hides the menu
@@ -165,7 +167,8 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
   return (
     <div className="fixed inset-0 flex">
       <nav aria-label="Main" data-collapsed={isCollapsed} hidden={focus}
-        className={`rail flex shrink-0 flex-col overflow-hidden border-r border-[var(--line)] bg-[var(--rail)] py-4 ${isCollapsed ? "w-14 px-2" : "w-52 px-3"}`}>
+        style={isCollapsed ? undefined : { width: navW.size }}
+        className={`rail flex shrink-0 flex-col overflow-hidden border-r border-[var(--line)] bg-[var(--rail)] py-4 ${isCollapsed ? "w-14 px-2" : "px-3"}`}>
         <div className="mb-7 flex h-9 items-center gap-2.5 px-1.5">
           <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M3 5.5h18M12 5.5V20" /><path d="M5.5 10h4M5.5 13.5h3M14.5 10h4M14.5 13.5h4M14.5 17h2.5" strokeWidth="1.2" />
@@ -207,6 +210,7 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
           </button>
         </div>
       </nav>
+      {!isCollapsed && !focus && <ResizeBar panel={navW} side="left" label="Resize menu" />}
       <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <div key={pageKey} className={`page-enter page-${dir} min-h-0 flex-1`}>
           {view === "problems" && (problem

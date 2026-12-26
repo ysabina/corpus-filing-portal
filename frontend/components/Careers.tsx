@@ -1,5 +1,6 @@
 "use client";
 
+import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import Season from "@/components/Episodes";
@@ -30,6 +31,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   const [err, setErr] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [side, setSide] = useState(true);
+  const listW = usePanelSize("careers", 288, 220, 480);
 
   useEffect(() => {
     capi.list().then((r) => { setList(r.careers); setSel((s) => s ?? r.careers[0]?.id ?? null); })
@@ -57,7 +59,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   return (
     <div className="flex h-full min-h-0">
       {!side && <button onClick={() => setSide(true)} aria-label="Show careers list" title="Show careers list" className="hidden w-9 shrink-0 border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] md:block">»</button>}
-      <aside aria-label="Careers" hidden={!side} className="panel-left hidden w-72 shrink-0 overflow-auto border-r border-[var(--line)] md:block">
+      <aside aria-label="Careers" hidden={!side} style={{ width: listW.size }} className="panel-left hidden shrink-0 overflow-auto border-r border-[var(--line)] md:block">
         <div className="flex items-center justify-between px-5 pb-2 pt-6">
           <h1 className="text-[20px] font-bold tracking-[-0.015em]">Episodes</h1>
           <button onClick={() => setSide(false)} aria-label="Hide careers list" title="Hide careers list" className="text-[var(--muted)] hover:text-[var(--ink)]">«</button>
@@ -95,6 +97,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
           </button>
         )}
       </aside>
+      {side && <div className="hidden md:flex"><ResizeBar panel={listW} side="left" label="Resize careers list" /></div>}
       <main className="min-w-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-4xl px-6 pb-12 pt-6 md:px-8">
           <label className="mb-4 block md:hidden">

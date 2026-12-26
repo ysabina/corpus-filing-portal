@@ -1,5 +1,6 @@
 "use client";
 
+import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory, useUndoKeys } from "@/lib/undo";
 import FormulaBar from "@/components/FormulaBar";
@@ -17,6 +18,7 @@ const START: Selection = { r: 2, c: 1, r2: 2, c2: 1 };
 export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Company[]) => void }) {
   const [companies, setCompanies] = useState<Company[]>([]);
   const gridCtl = useRef<GridCtl | null>(null);
+  const inspW = usePanelSize("inspector", 320, 220, 640);
   const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
   const [cik, setCik] = useState<string>("");
   const [asOf, setAsOf] = useState(today());
@@ -269,8 +271,9 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
           {sheet ? <Grid ctl={gridCtl} sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={wbEditable} rawOf={wbRaw} onEditAt={wbEditAt} onEditMany={(es) => { const drivers = es.filter((e) => baseSheet?.rows[e.r]?.[e.c]?.edit); drivers.forEach((e) => wbEditAt(e.r, e.c, e.text)); const rest = es.filter((e) => !baseSheet?.rows[e.r]?.[e.c]?.edit); if (rest.length && baseSheet) setUserCells((u) => ({ ...u, [baseSheet.id]: { ...(u[baseSheet.id] ?? {}), ...Object.fromEntries(rest.map((e) => [toAddr(e.c, e.r), e.text])) } })); }} status={false} onDraft={setDraft} />
             : <div className="p-6 text-[var(--muted)]">{error ? "" : "Loading workbook"}</div>}
         </div>
+        {inspectorOpen && <ResizeBar panel={inspW} side="right" label="Resize cell inspector" />}
         {inspectorOpen && (
-          <aside className="w-80 shrink-0 overflow-auto border-l border-[var(--line)] bg-[var(--surface)]">
+          <aside style={{ width: inspW.size }} className="shrink-0 overflow-auto border-l border-[var(--line)] bg-[var(--surface)]">
             <div className="flex items-center justify-between border-b border-[var(--line)] px-3 py-2">
               <span className="font-semibold">Cell inspector</span>
               <button onClick={() => setInspectorOpen(false)} className="text-[var(--muted)] hover:text-black" aria-label="Close inspector">×</button>

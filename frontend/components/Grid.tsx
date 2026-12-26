@@ -128,8 +128,8 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || live.current.editing) return;
-      const t = e.target as HTMLElement | null;
-      if (!t || root.current?.contains(t)) return;
+      const t = e.target instanceof Element ? e.target : document.body;
+      if (root.current?.contains(t)) return;
       if (t.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")) return;
       const printable = e.key.length === 1 && e.key !== " ";
       const del = e.key === "Delete" || e.key === "Backspace";

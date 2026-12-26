@@ -1,5 +1,6 @@
 "use client";
 
+import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import VoiceDebrief from "@/components/VoiceDebrief";
@@ -20,6 +21,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
   const fill = (t: string) => t.replaceAll("{name}", name);
   const total = k.sim.minutes * 60;
   const [phase, setPhase] = useState<Phase>("brief");
+  const taskW = usePanelSize("sim-tasks", 320, 220, 560);
   const [left, setLeft] = useState(total);
   const [tab, setTab] = useState<string>(k.steps[0]);
   const [tick, setTick] = useState(0);
@@ -153,7 +155,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
         <span className="h-1 w-32 overflow-hidden rounded bg-[var(--line)]" aria-hidden="true"><i className="block h-full bg-[var(--accent)]" style={{ transform: `scaleX(${Math.max(0, left / total)})`, transformOrigin: "left", transition: "transform 1s linear" }} /></span>
       </div>
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-80 shrink-0 flex-col border-r border-[var(--line)] lg:flex">
+        <aside style={{ width: taskW.size }} className="hidden shrink-0 flex-col border-r border-[var(--line)] lg:flex">
           <div className="border-b border-[var(--line)] p-4">
             <h2 className="text-[13px] font-semibold">Your tasks</h2>
             <ol className="mt-2 space-y-1 text-[13px]">
@@ -180,6 +182,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
             </>) : <button type="button" onClick={onSignIn} className="text-[13px] underline-offset-2 hover:underline">Sign in to use the assistant</button>}
           </form>
         </aside>
+        <div className="hidden lg:flex"><ResizeBar panel={taskW} side="left" label="Resize task list" /></div>
         <main className="flex min-w-0 flex-1 flex-col">
           <div role="tablist" className="flex gap-4 overflow-x-auto border-b border-[var(--line)] px-4">
             {[...k.steps, "decision"].map((s) => (

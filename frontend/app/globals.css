@@ -299,3 +299,15 @@ section[data-folded] { padding-bottom: .75rem; }
   .prof { top: auto !important; bottom: 3%; transform: none !important; left: 4% !important; right: 4% !important; width: auto !important; }
 }
 @media (prefers-reduced-motion: reduce) { .fl-wrap, .fl-float, .fl-float.is-talk, .bub-wrap { animation: none; } }
+
+/* Panel resize bars */
+.resize-bar { position: relative; z-index: 35; flex-shrink: 0; touch-action: none; outline: none; }
+.resize-bar.is-x { width: 7px; margin: 0 -3px; cursor: col-resize; }
+.resize-bar.is-y { height: 7px; margin: -3px 0; cursor: row-resize; }
+.resize-bar::after { content: ""; position: absolute; background: var(--accent); opacity: 0; transition: opacity .15s ease; }
+.resize-bar.is-x::after { top: 0; bottom: 0; left: 3px; width: 2px; }
+.resize-bar.is-y::after { left: 0; right: 0; top: 3px; height: 2px; }
+.resize-bar:hover::after, .resize-bar:focus-visible::after, .resize-bar.is-drag::after { opacity: .9; }
+.resize-bar.is-drag { cursor: col-resize; }
+/* The Formulas box: drag its bottom-right corner to resize */
+.refbox-size { resize: both; overflow: auto; width: 18rem; min-width: 14rem; max-width: 40rem; min-height: 2.25rem; max-height: 80vh; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animation from "@/components/Animation";
 import FormulaBar from "@/components/FormulaBar";
@@ -20,6 +21,8 @@ type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached
 export type WorkspaceSource = { get: () => Promise<ProblemSpec>; submit: (values: Record<string, number | null>, reveal: boolean) => Promise<GradeRes> };
 export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource }) {
   const gridCtl = useRef<GridCtl | null>(null);
+  const briefW = usePanelSize("brief", 320, 220, 560);
+  const askW = usePanelSize("assistant", 384, 280, 720);
   const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
   const ctx = (s: ProblemSpec | null) => (cik ? { cik, quoteId: s?.quote?.quote_id ?? null } : undefined);
   const [spec, setSpec] = useState<ProblemSpec | null>(null);
@@ -277,7 +280,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       <div className="flex min-h-0 flex-1">
         {/* brief */}
         {briefOpen && (
-          <aside className="panel-left w-80 shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--bg)] p-4">
+          <aside style={{ width: briefW.size }} className="panel-left shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--bg)] p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[13px] font-semibold">Task</h2>
               <button onClick={() => setBriefOpen(false)} className="text-[var(--muted)]" aria-label="Hide brief">«</button>
@@ -309,6 +312,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           </aside>
         )}
 
+        {briefOpen && <ResizeBar panel={briefW} side="left" label="Resize task panel" />}
         {/* sheet */}
         <section className="relative flex min-w-0 flex-1 flex-col">
           <div className="flex h-9 items-center border-b border-[var(--line)] bg-[var(--surface)]">
@@ -320,8 +324,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           <div ref={sheetArea} className="relative min-h-0 flex-1">
             <Grid ctl={gridCtl} sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} onEditMany={onEditMany} highlights={hl} onDraft={setDraft} />
             {/* reference box */}
-            <div ref={refBox} className="absolute z-40 w-72" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
-              <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">
+            <div ref={refBox} className="absolute z-40" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
+              <div className="refbox-size rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">
                 <div className="flex h-9 items-center">
                   <button onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onKeyDown={keyMove} onDoubleClick={resetRef}
                     aria-label="Move the Formulas box. Arrow keys move it, Home puts it back." title="Drag to move. Double-click to put it back."
@@ -353,8 +357,9 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         </section>
 
         {/* assistant */}
+        {askOpen && <ResizeBar panel={askW} side="right" label="Resize assistant panel" />}
         {askOpen && (
-          <aside className="slide-in flex w-96 shrink-0 flex-col border-l border-[var(--line)] bg-[var(--surface)]">
+          <aside style={{ width: askW.size }} className="slide-in flex shrink-0 flex-col border-l border-[var(--line)] bg-[var(--surface)]">
             <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
               <div><h2 className="text-[13.5px] font-semibold">Assistant</h2><p className="text-[12px] text-[var(--muted)]">Sees the given numbers and the cells you have solved, never the answers you have not.</p></div>
               <button onClick={() => setAskOpen(false)} className="text-[var(--muted)]" aria-label="Close assistant">×</button>
