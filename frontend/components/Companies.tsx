@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Logo from "@/components/Logo";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import { request } from "@/lib/http";
 import { LEVEL, loadProgress, progressKey } from "@/lib/problems";
 
-type Row = { cik: string; ticker: string; name: string; exchange: string | null; in_sp500: boolean; sector: string | null; industry: string | null; status: string; detail: string | null };
-type Mover = { ticker: string; name: string; price: number | null; change_pct: number | null; market_cap: number | null; cik: string | null; status: string; in_sp500: boolean };
+type Row = { cik: string; ticker: string; name: string; exchange: string | null; in_sp500: boolean; sector: string | null; industry: string | null; status: string; detail: string | null; domain: string | null };
+type Mover = { ticker: string; name: string; price: number | null; change_pct: number | null; market_cap: number | null; cik: string | null; status: string; in_sp500: boolean; domain: string | null };
 type Quote = { quote_id: number; ticker: string; price: number; previous_close: number | null; change_pct: number | null; currency: string | null; market_cap: number | null; market_time: string | null; source: string; profile: Record<string, string> };
 type TNode = { id: string; title: string; branch: string; difficulty: "Easy" | "Medium" | "Hard" | "Expert"; available: boolean; reason: string | null; requires: string[] };
 type Profile = {
@@ -20,6 +21,7 @@ const call = request;
 
 const bn = (v: number | null | undefined) => (v === null || v === undefined ? "–" : Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : `${(v / 1e6).toFixed(0)}M`);
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`);
+const hostOf = (w: string) => { try { return new URL(w.includes("://") ? w : `https://${w}`).hostname.replace(/^www\./, ""); } catch { return null; } };
 type Tab = "sp500" | "all" | "loaded" | "movers";
 
 export default function Companies({ tick, onSolved, canLoad = false }: { tick: number; onSolved: () => void; canLoad?: boolean }) {
@@ -93,6 +95,7 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
               <li key={m.ticker}>
                 <button disabled={!m.cik} onClick={() => m.cik && setCik(m.cik)} title={m.cik ? undefined : "No SEC filings for this ticker"}
                   className={`flex w-full items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-left text-[12.5px] ${m.cik === cik ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"} disabled:opacity-50`}>
+                  <Logo domain={m.domain} ticker={m.ticker} />
                   <span className="num w-14 shrink-0 font-semibold">{m.ticker}</span>
                   <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{m.name}</span>
                   <span className={`num shrink-0 ${(m.change_pct ?? 0) >= 0 ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>{pct(m.change_pct)}</span>
@@ -102,6 +105,7 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
               <li key={r.cik}>
                 <button onClick={() => setCik(r.cik)}
                   className={`flex w-full items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-left text-[12.5px] ${r.cik === cik ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
+                  <Logo domain={r.domain} ticker={r.ticker} />
                   <span className="num w-14 shrink-0 font-semibold">{r.ticker}</span>
                   <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{r.name}</span>
                   <span aria-label={r.status} title={r.status === "loaded" ? "Filings loaded" : r.status === "failed" ? r.detail ?? "Load failed" : "Not loaded yet"}
@@ -141,7 +145,8 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
   const c = p.company, qt = p.quote;
   return (
     <div className="page-enter page-up mx-auto max-w-[1100px] p-6">
-      <header className="flex flex-wrap items-end gap-x-6 gap-y-2">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Logo domain={c.domain ?? (qt?.profile?.website ? hostOf(qt.profile.website) : null)} ticker={c.ticker} size={44} />
         <div>
           <p className="text-[12px] text-[var(--muted)]">{[c.exchange, c.sector, c.industry].filter(Boolean).join(" · ")}{c.in_sp500 && " · S&P 500"}</p>
           <h2 className="text-[22px] font-semibold tracking-[-0.01em]"><span className="num">{c.ticker}</span> <span className="text-[var(--ink-2)]">{c.name}</span></h2>

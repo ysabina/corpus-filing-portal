@@ -145,6 +145,7 @@ class CatalogCompany(Base):
     load_status: Mapped[str] = mapped_column(String(20), default="not_loaded")  # not_loaded | loaded | failed
     load_detail: Mapped[str | None] = mapped_column(Text)
     loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    website: Mapped[str | None] = mapped_column(String(255))
     source_record_id: Mapped[int | None] = mapped_column(ForeignKey("source_record.id"))
     __table_args__ = (Index("ix_catalog_ticker", "ticker"), Index("ix_catalog_sp500", "in_sp500"))
 
@@ -165,6 +166,17 @@ class MarketQuote(Base):
     profile: Mapped[dict] = mapped_column(JSON, default=dict)
     source_record_id: Mapped[int] = mapped_column(ForeignKey("source_record.id"))
     __table_args__ = (Index("ix_quote_ticker_time", "ticker", "fetched_at"),)
+
+
+class UserProgress(Base):
+    """A signed-in user's progress on one problem (or problem@cik). Mirrors the browser's local copy."""
+    __tablename__ = "user_progress"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(120))
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_progress_user_key"),)
 
 
 class AppUser(Base):
@@ -200,5 +212,14 @@ def session_factory(url: str | None = None) -> sessionmaker:
     return sessionmaker(bind=get_engine(url), expire_on_commit=False)
 
 
+# Additive column changes for tables that already exist. Never drops or rewrites data.
+_ADDITIVE = ["ALTER TABLE catalog_company ADD COLUMN IF NOT EXISTS website VARCHAR(255)"]
+
+
 def create_all(url: str | None = None) -> None:
-    Base.metadata.create_all(get_engine(url))
+    from sqlalchemy import text
+    eng = get_engine(url)
+    Base.metadata.create_all(eng)
+    with eng.begin() as c:
+        for stmt in _ADDITIVE:
+            c.execute(text(stmt))

@@ -11,6 +11,7 @@ import Toolkit from "@/components/Toolkit";
 import WorkbookView from "@/components/WorkbookView";
 import { api, type Company } from "@/lib/api";
 import { authApi, SIGNED_OUT, type User } from "@/lib/http";
+import { loadProgress, mergeProgress, PROGRESS_SAVED, replaceProgress, type Progress } from "@/lib/problems";
 
 type View = "problems" | "companies" | "workbook" | "picture" | "toolkit";
 
@@ -25,25 +26,55 @@ const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
 const ORDER: View[] = ["problems", "companies", "workbook", "picture", "toolkit"];
 
 export default function App() {
-  // undefined while checking the session, null when signed out
+  // signing in is optional; undefined while checking, null when browsing without an account
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [signIn, setSignIn] = useState<string | null | false>(false);
+  const [tick, setTick] = useState(0);
+
+  // pull the account's progress, merge it with this browser's, and push the union back
+  const sync = useCallback(async () => {
+    try {
+      const remote = (await authApi.progress()).items as Record<string, Progress>;
+      const local = loadProgress();
+      const all: Record<string, Progress> = {};
+      for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) all[k] = mergeProgress(local[k], remote[k]);
+      replaceProgress(all);
+      if (Object.keys(all).length) await authApi.saveProgress(all);
+      setTick((t) => t + 1);
+    } catch { /* offline: local progress still works */ }
+  }, []);
+
   useEffect(() => {
-    authApi.me().then((r) => setUser(r.user)).catch(() => setUser(null));
-    const out = () => { setUser(null); setNotice("Your session ended. Sign in again."); };
+    authApi.me().then((r) => setUser(r.user))
+      .catch(() => authApi.refresh().then((r) => setUser(r.user)).catch(() => setUser(null)));
+    const out = () => { setUser(null); setSignIn("Your session ended. Sign in again to keep saving."); };
     window.addEventListener(SIGNED_OUT, out);
     return () => window.removeEventListener(SIGNED_OUT, out);
   }, []);
-  if (user === undefined) return <div className="fixed inset-0 bg-[var(--bg)]" />;
-  if (user === null) return <SignIn notice={notice} onIn={(u) => { setNotice(null); setUser(u); }} />;
-  return <Shell user={user} onSignOut={async () => { await authApi.logout().catch(() => undefined); setNotice(null); setUser(null); }} />;
+
+  useEffect(() => {
+    if (!user) return;
+    void sync();
+    const save = (e: Event) => { const { key, data } = (e as CustomEvent).detail; authApi.saveProgress({ [key]: data }).catch(() => undefined); };
+    window.addEventListener(PROGRESS_SAVED, save);
+    // keep the 15-minute access token fresh while the tab is open
+    const t = setInterval(() => { authApi.refresh().catch(() => undefined); }, 10 * 60 * 1000);
+    return () => { window.removeEventListener(PROGRESS_SAVED, save); clearInterval(t); };
+  }, [user, sync]);
+
+  return (
+    <>
+      <Shell user={user ?? null} tick={tick} setTick={setTick} onSignIn={() => setSignIn(null)}
+        onSignOut={async () => { await authApi.logout().catch(() => undefined); setUser(null); }} />
+      {signIn !== false && <SignIn notice={signIn} onClose={() => setSignIn(false)} onIn={(u) => { setSignIn(false); setUser(u); }} />}
+    </>
+  );
 }
 
-function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
   const [view, setView] = useState<View>("problems");
   const [problem, setProblem] = useState<string | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [tick, setTick] = useState(0);
   // null until read from storage, so the rail does not animate from the wrong width on load
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
   // direction of the last move, so the page slides the way you went
@@ -106,10 +137,18 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         ))}
         <div className="mt-auto">
           {isCollapsed ? <ThemeToggle compact /> : <div className="rail-label"><ThemeToggle /></div>}
-          <div className="rail-label mt-3 flex items-center gap-2 px-2 text-[11.5px]">
-            <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]" title={user.email}>{user.email}{user.role === "admin" && <span className="text-[var(--muted)]"> · admin</span>}</span>
-            <button onClick={onSignOut} className="shrink-0 text-[var(--muted)] hover:text-[var(--ink)]">Sign out</button>
-          </div>
+          {user ? (
+            <div className="rail-label mt-3 flex items-center gap-2 px-2 text-[11.5px]">
+              <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]" title={`${user.email}. Progress is saved to your account.`}>{user.email}{user.role === "admin" && <span className="text-[var(--muted)]"> · admin</span>}</span>
+              <button onClick={onSignOut} className="shrink-0 text-[var(--muted)] hover:text-[var(--ink)]">Sign out</button>
+            </div>
+          ) : (
+            <button onClick={onSignIn} aria-label={isCollapsed ? "Sign in to save progress" : undefined} title={isCollapsed ? "Sign in to save progress" : undefined}
+              className="mt-3 flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[12.5px] text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]">
+              <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="7" r="3" /><path d="M4 17c1-3 3.4-4.5 6-4.5s5 1.5 6 4.5" /></svg>
+              <span className="rail-label whitespace-nowrap">Sign in to save progress</span>
+            </button>
+          )}
           <div className="rail-label mt-3 space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
             <p>Every number comes from a 10-K on SEC EDGAR. Fictional companies are labelled.</p>
             <p className="border-t border-[var(--line)] pt-2 text-[var(--ink-2)]">For learning only. Not investment advice.</p>
@@ -127,7 +166,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           {view === "problems" && (problem
             ? <ProblemWorkspace key={problem} id={problem} onBack={closeProblem} onSolved={() => setTick((t) => t + 1)} />
             : <ProblemList onOpen={openProblem} tick={tick} />)}
-          {view === "companies" && <Companies tick={tick} canLoad={user.role === "admin"} onSolved={() => setTick((t) => t + 1)} />}
+          {view === "companies" && <Companies tick={tick} canLoad={user?.role === "admin"} onSolved={() => setTick((t) => t + 1)} />}
           {view === "workbook" && <WorkbookView onCompanies={onCompanies} />}
           {view === "picture" && <Picture companies={companies} tick={tick} />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}

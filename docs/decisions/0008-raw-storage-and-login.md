@@ -13,3 +13,9 @@ On Vercel the file system is temporary, so raw SEC and Yahoo responses written t
 
 ## Alternatives
 Neon's S3 settings (placeholders only, no bucket); Vercel password protection (paid add-on, no roles); an OIDC provider (another account and service for a one-person app).
+
+## Amendment, 26 Dec 2026: sign-in is optional, and logos
+- Anyone can browse and solve without an account. Signing in saves progress to `user_progress`, scoped to the user. Only `/v1/auth/me` and `/v1/progress` need a user, and loading filings still needs an admin.
+- Progress merges the same way on server and browser: solved and revealed never flip back, attempts take the larger count. On sign-in the browser's progress and the account's are merged both ways.
+- A stale or bad token no longer blocks reading; it only fails where a user is required.
+- Logos: Clearbit's free logo URL shut down in December 2025. We take each company's website from its Yahoo profile (`catalog_company.website`, filled by `corpus backfill-domains` and on each profile view), clean it to a bare host, and show the site's own icon from Icon Horse (no key). A letter tile shows when there is no website or icon. Brandfetch or Logo.dev give sharper logos by ticker but need an account key.

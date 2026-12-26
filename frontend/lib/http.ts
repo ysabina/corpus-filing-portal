@@ -32,4 +32,7 @@ export const authApi = {
   login: (email: string, password: string) => request<{ user: User }>("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   register: (email: string, password: string, code: string) => request<{ user: User }>("/v1/auth/register", { method: "POST", body: JSON.stringify({ email, password, code }) }),
   logout: () => request<{ ok: boolean }>("/v1/auth/logout", { method: "POST" }),
+  refresh: () => request<{ user: User }>("/v1/auth/refresh", { method: "POST" }),
+  progress: () => request<{ items: Record<string, never> }>("/v1/progress"),
+  saveProgress: (items: Record<string, unknown>) => request<{ items: Record<string, never> }>("/v1/progress", { method: "POST", body: JSON.stringify({ items }) }),
 };

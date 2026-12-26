@@ -1,3 +1,4 @@
+
 """The company catalogue: every SEC ticker, S&P 500 membership, and on-demand loading of filings.
 
 Sources, each stored unchanged as a source_record:
@@ -7,6 +8,7 @@ Sources, each stored unchanged as a source_record:
 """
 
 import json
+import re
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -157,3 +159,17 @@ def search(session: Session, q: str = "", sp500: bool | None = None, sector: str
 
 def entity_for(session: Session, cik: str) -> Entity | None:
     return session.scalar(select(Entity).where(Entity.cik == cik))
+
+
+_HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
+
+def domain_of(website: str | None) -> str | None:
+    """Bare host of a company website, for logo lookups. Anything odd returns None."""
+    if not website:
+        return None
+    from urllib.parse import urlparse
+    w = website.strip().lower()
+    host = urlparse(w if "://" in w else "https://" + w).hostname or ""
+    host = host.removeprefix("www.")
+    return host if _HOST.match(host) and len(host) <= 253 else None

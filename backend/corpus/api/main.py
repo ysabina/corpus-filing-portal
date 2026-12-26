@@ -46,26 +46,32 @@ def make_app(database_url: str | None = None) -> FastAPI:
     if len(settings.jwt_secret) < 32:
         raise RuntimeError("JWT_SECRET must be set to at least 32 characters")  # fail closed, never run open
 
-    # Deny by default: every /v1 route needs a signed-in user except these.
-    PUBLIC = {"/v1/auth/login", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/register"}
+    # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
+    # and loading filings (which calls SEC) needs an admin.
+    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress)$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
-    async def require_login(request: Request, call_next):
+    async def sessions(request: Request, call_next):
         path = request.url.path
+        request.state.user = None
         if path.startswith("/v1/") and request.method != "OPTIONS":
             # CSRF: browsers cannot add this header cross-site without a CORS preflight we do not allow
             if request.method == "POST" and request.headers.get("x-corpus") != "1":
                 return JSONResponse({"error": {"code": "csrf", "message": "Missing X-Corpus header"}}, 403)
-            if path not in PUBLIC:
-                tok = request.cookies.get("corpus_at") or request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+            tok = request.cookies.get("corpus_at") or request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+            err = None
+            if tok:
                 try:
-                    claims = auth.decode_access(tok, settings.jwt_secret)
+                    request.state.user = auth.decode_access(tok, settings.jwt_secret)
                 except auth.AuthError as e:
-                    return JSONResponse({"error": {"code": e.code, "message": e.message}}, 401)
-                if any(m == request.method and rx.match(path) for m, rx in ADMIN) and claims["role"] != "admin":
-                    return JSONResponse({"error": {"code": "forbidden", "message": "Admins only"}}, 403)
-                request.state.user = claims
+                    err = e  # a stale token only matters where a user is required
+            needs_admin = any(m == request.method and rx.match(path) for m, rx in ADMIN)
+            if (NEEDS_USER.match(path) or needs_admin) and request.state.user is None:
+                e = err or auth.AuthError("not_signed_in", "Sign in first")
+                return JSONResponse({"error": {"code": e.code, "message": e.message}}, 401)
+            if needs_admin and request.state.user["role"] != "admin":
+                return JSONResponse({"error": {"code": "forbidden", "message": "Admins only"}}, 403)
         return await call_next(request)
 
     app.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin], allow_credentials=True,
@@ -414,6 +420,25 @@ def make_app(database_url: str | None = None) -> FastAPI:
             raise ApiError(401, "bad_token", "Not signed in")
         return me_json(u)
 
+    # ------------------------------------------------------------ saved progress
+    from corpus.auth import progress as prog
+
+    class ProgressIn(BaseModel):
+        items: dict[str, dict] = Field(max_length=prog.MAX_ITEMS)
+
+    @app.get("/v1/progress")
+    def progress_get(request: Request, s: Session = Depends(db)):
+        return {"items": prog.load(s, int(request.state.user["sub"]))}
+
+    @app.post("/v1/progress")
+    def progress_save(body: ProgressIn, request: Request, s: Session = Depends(db)):
+        try:
+            items = prog.save(s, int(request.state.user["sub"]), body.items)
+        except ValueError as e:
+            raise ApiError(422, "bad_progress", str(e)) from None
+        s.commit()
+        return {"items": items}
+
     # ------------------------------------------------------------ catalogue and company workspace
     from corpus.catalog import universe as cat
     from corpus.challenges.tree import company_tree
@@ -431,7 +456,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
     def cat_json(c: CatalogCompany) -> dict:
         return {"cik": c.cik, "ticker": c.ticker, "name": c.name, "exchange": c.exchange, "in_sp500": c.in_sp500,
                 "sector": c.sector, "industry": c.industry, "status": c.load_status, "detail": c.load_detail,
-                "loaded_at": c.loaded_at.isoformat() if c.loaded_at else None}
+                "loaded_at": c.loaded_at.isoformat() if c.loaded_at else None, "domain": cat.domain_of(c.website)}
 
     @app.get("/v1/catalog")
     def catalog(q: str = Query("", max_length=80), sp500: bool | None = None, sector: str | None = Query(None, max_length=80),
@@ -450,6 +475,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
         for r in rows:
             c = known.get((r["ticker"] or "").upper())
             r["cik"], r["status"], r["in_sp500"] = (c.cik, c.load_status, c.in_sp500) if c else (None, "not_in_sec", False)
+            r["domain"] = cat.domain_of(c.website) if c else None
         return {"kind": kind, "movers": rows, "source": "Yahoo Finance via yfinance, delayed, personal use",
                 "note": None if rows else "Yahoo Finance did not return a movers list. Try again in a few minutes."}
 
@@ -470,6 +496,8 @@ def make_app(database_url: str | None = None) -> FastAPI:
         if c is None:
             raise ApiError(404, "not_in_catalog", f"No catalogue company {cik}")
         q = mk.get_quote(s, settings.raw_dir, c.ticker)
+        if q is not None and not c.website and (q.profile or {}).get("website"):
+            c.website = str(q.profile["website"])[:255]
         s.commit()
         out = {"company": cat_json(c), "quote": mk.quote_dict(q), "history": mk.history(c.ticker), "notice": NOTICE}
         ent = cat.entity_for(s, cik)

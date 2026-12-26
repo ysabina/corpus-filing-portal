@@ -48,8 +48,18 @@ export const saveProgress = (id: string, p: Partial<Progress>) => {
   const base: Progress = { solved: false, revealed: false, attempts: 0 };
   all[id] = Object.assign(base, all[id], p);
   localStorage.setItem(PKEY, JSON.stringify(all));
+  window.dispatchEvent(new CustomEvent(PROGRESS_SAVED, { detail: { key: id, data: all[id] } }));
   return all;
 };
+export const PROGRESS_SAVED = "corpus:progress";
+// same rules as the server: solved and revealed never flip back, attempts take the larger count
+export function mergeProgress(a: Progress | undefined, b: Progress | undefined): Progress {
+  const x = a ?? { solved: false, revealed: false, attempts: 0 }, y = b ?? { solved: false, revealed: false, attempts: 0 };
+  const src = x.solved ? x : y.solved ? y : undefined;
+  return { solved: x.solved || y.solved, revealed: x.revealed || y.revealed, attempts: Math.max(x.attempts || 0, y.attempts || 0),
+    ...(src ? { interpretation: src.interpretation, company: src.company, solvedAt: src.solvedAt } : {}) };
+}
+export const replaceProgress = (all: Record<string, Progress>) => localStorage.setItem(PKEY, JSON.stringify(all));
 export const loadCells = (id: string, cik: string): Record<string, string> => {
   try { return JSON.parse(localStorage.getItem(`corpus.cells.v1.${id}.${cik}`) ?? "{}"); } catch { return {}; }
 };

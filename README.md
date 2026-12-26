@@ -119,7 +119,7 @@ Production also sets `JWT_SECRET` (random, 32+ characters) and `RAW_STORE=blob`,
 
 ## Accounts
 
-Every API route needs a signed-in user. Create the first admin from your terminal (the password is prompted, never passed as an argument):
+Signing in is optional. Anyone can browse and solve; signing in saves progress to the account so it follows you to other devices. Create the first admin from your terminal (the password is prompted, never passed as an argument):
 
 ```
 cd backend
@@ -127,4 +127,4 @@ uv run python -m corpus.cli create-user --email you@example.com --role admin    
 (set -a; . ./.env.local; set +a; uv run python -m corpus.cli create-user --email you@example.com --role admin)  # live Neon database
 ```
 
-Learners can read everything; only admins can load new filings. To let others sign up, set `SIGNUP_CODE` and share the code. See `docs/decisions/0008-raw-storage-and-login.md`.
+Learners can do everything except load new filings, which needs an admin. Company logos come from each company's website icon (`uv run python -m corpus.cli backfill-domains` fills websites from Yahoo). To let others sign up, set `SIGNUP_CODE` and share the code. See `docs/decisions/0008-raw-storage-and-login.md`.

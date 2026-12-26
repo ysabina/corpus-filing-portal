@@ -95,9 +95,36 @@ def create_user_cmd(email: str, role: str) -> None:
         print(f"created {u.role} {u.email}")
 
 
+def backfill_domains(limit: int | None) -> None:
+    """Fill company websites (for logos) from Yahoo profiles, S&P 500 first. Resumable; about 2 per second."""
+    from sqlalchemy import select
+
+    from corpus.db import CatalogCompany
+    from corpus.market.quotes import get_quote
+    st = get_settings()
+    create_all()
+    factory = session_factory()
+    with factory() as s:
+        todo = list(s.scalars(select(CatalogCompany.cik).where(CatalogCompany.website.is_(None))
+                              .order_by(CatalogCompany.in_sp500.desc(), (CatalogCompany.load_status == "loaded").desc(), CatalogCompany.ticker)))[: limit or 600]
+    found = 0
+    for i, cik in enumerate(todo, 1):
+        with factory() as s:
+            c = s.get(CatalogCompany, cik)
+            q = get_quote(s, st.raw_dir, c.ticker)
+            site = (q.profile or {}).get("website") if q else None
+            if site:
+                c.website = str(site)[:255]
+                found += 1
+            s.commit()
+        print(f"[{i}/{len(todo)}] {c.ticker:6} {site or '-'}", flush=True)
+        time.sleep(0.4)
+    print(f"done: {found} websites")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="corpus")
-    ap.add_argument("command", choices=["ingest", "catalog-sync", "preload", "create-user"])
+    ap.add_argument("command", choices=["ingest", "catalog-sync", "preload", "create-user", "backfill-domains"])
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--email")
     ap.add_argument("--role", default="learner", choices=["learner", "admin"])
@@ -108,6 +135,8 @@ def main() -> None:
         catalog_sync()
     elif args.command == "preload":
         preload(args.limit)
+    elif args.command == "backfill-domains":
+        backfill_domains(args.limit)
     elif args.command == "create-user":
         if not args.email:
             raise SystemExit("--email is required")
