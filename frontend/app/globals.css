@@ -98,3 +98,30 @@ html, body, nav, main, button, input, select { transition: background-color .2s 
 .tex .katex-display > .katex { text-align: left; }
 .pp { fill: var(--surface); }
 .recharts-default-tooltip { background: var(--surface) !important; border-color: var(--line) !important; color: var(--ink); }
+
+/* ---- motion: each kind of change has its own move ---- */
+/* menu: width eases, labels fade out before the rail narrows */
+.rail-anim { transition: width .28s cubic-bezier(.2,.7,.2,1), padding .28s cubic-bezier(.2,.7,.2,1); }
+.rail .rail-label { transition: opacity .18s ease; }
+.rail[data-collapsed="true"] .rail-label { opacity: 0; pointer-events: none; width: 0; overflow: hidden; }
+/* pages: slide the way you went; a first load rises */
+.page-enter { animation-duration: .32s; animation-timing-function: cubic-bezier(.2,.7,.2,1); animation-fill-mode: both; }
+.page-fwd { animation-name: pageFwd; } .page-back { animation-name: pageBack; } .page-up { animation-name: pageUp; }
+@keyframes pageFwd { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+@keyframes pageBack { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
+@keyframes pageUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+/* lists assemble row by row */
+.stagger > * { animation: rowIn .34s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(min(var(--i, 0), 14) * 28ms); }
+@keyframes rowIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+/* bars grow from zero to their value */
+.grow-x { transform-origin: left; animation: growX .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+@keyframes growX { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+/* the selection line slides between tabs */
+.tab-ink { position: absolute; bottom: -1px; height: 1px; background: var(--accent); transition: left .28s cubic-bezier(.2,.7,.2,1), width .28s cubic-bezier(.2,.7,.2,1); }
+/* side panels open by sliding from their edge */
+.panel-left { animation: panelLeft .26s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes panelLeft { from { opacity: 0; transform: translateX(-16px) } to { opacity: 1; transform: none } }
+/* a figure that changed flashes its new value once */
+.tick { animation: tick .6s ease-out; }
+@keyframes tick { 0% { color: var(--accent); transform: translateY(-2px) } 100% { transform: none } }
+.stagger > .unlock { animation: unlock 1.1s ease-out both; }

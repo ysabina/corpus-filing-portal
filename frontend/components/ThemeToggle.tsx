@@ -10,7 +10,7 @@ function apply(mode: Mode) {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 
-export default function ThemeToggle() {
+export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const [mode, setMode] = useState<Mode | null>(null);
   useEffect(() => { setMode((new URLSearchParams(location.search).get("theme") as Mode) || (localStorage.getItem(KEY) as Mode) || "system"); }, []);
   useEffect(() => {
@@ -28,6 +28,18 @@ export default function ThemeToggle() {
     { m: "system", label: "System", icon: <><rect x="3" y="4" width="14" height="10" rx="1.5" /><path d="M7 17h6" /></> },
     { m: "dark", label: "Dark", icon: <path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z" /> },
   ];
+  if (compact) {
+    // one button in the narrow menu: always flips to the opposite of what is on screen
+    const dark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+    const target: Mode = dark ? "light" : "dark";
+    const icon = opts.find((o) => o.m === (dark ? "dark" : "light"))!.icon;
+    return (
+      <button onClick={() => pick(target)} title={`Switch to ${target} theme`} aria-label={`Switch to ${target} theme`}
+        className="flex h-9 w-full items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]">
+        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
+      </button>
+    );
+  }
   return (
     <div role="radiogroup" aria-label="Colour theme" className="flex border-b border-[var(--line)]">
       {opts.map((o) => (

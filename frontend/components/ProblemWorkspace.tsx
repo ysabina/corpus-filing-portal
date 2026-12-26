@@ -231,19 +231,19 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
       <div className="flex min-h-0 flex-1">
         {/* brief */}
         {briefOpen && (
-          <aside className="w-80 shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--bg)] p-4">
+          <aside className="panel-left w-80 shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--bg)] p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[13px] font-semibold">Task</h2>
               <button onClick={() => setBriefOpen(false)} className="text-[var(--muted)]" aria-label="Hide brief">«</button>
             </div>
             <p className="mt-2 leading-relaxed">{spec.brief}</p>
             <h2 className="mt-5 text-[13px] font-semibold">Cells to fill <span className="num font-normal text-[var(--muted)]">{filled}/{spec.targets.length}</span></h2>
-            <ul className="mt-1.5 space-y-1">
-              {spec.targets.map((t) => {
+            <ul className="stagger mt-1.5 space-y-1">
+              {spec.targets.map((t, ti) => {
                 const p = parseAddr(t.addr)!;
                 const st = status.get(t.addr);
                 return (
-                  <li key={t.addr}>
+                  <li key={t.addr} style={{ "--i": ti } as React.CSSProperties}>
                     <div className={`flex items-center gap-2 rounded-md px-1.5 ${selAddr === t.addr ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
                       <button onClick={() => setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col })} className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left">
                         <span className={`num w-3 shrink-0 text-center text-[12px] ${st === true ? "text-[var(--good)]" : st === false ? "text-[var(--bad)]" : "text-[var(--muted)]"}`} aria-label={st === true ? "correct" : st === false ? "does not match" : values[t.addr] !== null ? "filled" : "empty"}>{st === true ? "✓" : st === false ? "×" : values[t.addr] !== null ? "•" : "○"}</span>
@@ -357,7 +357,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
           <div className="px-6 pb-5 pt-4">
             <p className="text-[12.5px] text-[var(--muted)]">Background <span className="num">{bgIdx! + 1}/{spec.background.length}</span></p>
             <h2 className="mt-0.5 text-[20px] font-bold tracking-[-0.01em]">{bg.title}</h2>
-            <p className="mt-2 leading-relaxed text-[13.5px]">{bg.text}</p>
+            <Points text={bg.text} />
             <div className="mt-3 rounded-md border border-[var(--line)] px-3 py-2">
               {spec.reference.map((r) => <div key={r.name} className="overflow-x-auto py-1 text-[14px]">{r.tex ? <Tex tex={r.tex} plain={r.formula} display /> : <div className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>}</div>)}
             </div>
@@ -421,4 +421,20 @@ function Pill({ children, onClick, active }: { children: React.ReactNode; onClic
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return <div><h3 className="text-[13px] font-semibold">{title}</h3><div className="mt-0.5 leading-relaxed text-[var(--ink-2)]">{children}</div></div>;
+}
+
+/** Background text reads as one idea per line: each sentence becomes a bullet. */
+function Points({ text }: { text: string }) {
+  const parts = text.split(/(?<=[.!?])\s+(?=[A-Z(])/).map((t) => t.trim()).filter(Boolean);
+  if (parts.length < 2) return <p className="mt-2 text-[14px] leading-relaxed">{text}</p>;
+  return (
+    <ul className="stagger mt-3 space-y-2 text-[14px] leading-relaxed">
+      {parts.map((t, i) => (
+        <li key={i} style={{ "--i": i * 3 } as React.CSSProperties} className="flex gap-2.5">
+          <span aria-hidden="true" className="mt-[9px] h-[5px] w-[5px] shrink-0 bg-[var(--accent)]" />
+          <span>{t}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }

@@ -79,13 +79,13 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
         </div>
         <div className="mt-5 h-px bg-[var(--line)]"><div className="h-px origin-left bg-[var(--accent)] transition-transform duration-500" style={{ transform: `scaleX(${done / CHARTS.length})` }} /></div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {CHARTS.map((c) => {
+        <div className="stagger mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {CHARTS.map((c, ci) => {
             const open = unlockedKeys.has(c.key);
             const isNew = open && [...fresh].some((k) => KEY_OF[k] === c.key);
             const chart = pic ? c.render(pic.rows, pic) : null;
             return (
-              <div key={c.key} className={`relative overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 ${isNew ? "unlock" : ""}`}>
+              <div key={c.key} style={{ "--i": ci * 2 } as React.CSSProperties} className={`relative overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 ${isNew ? "unlock" : ""}`}>
                 <div className="flex items-baseline justify-between"><h3 className="font-semibold">{c.title}</h3><span className="text-[12px] text-[var(--muted)]">{c.caption}</span></div>
                 <div className={`mt-3 h-56 ${open ? "" : "pointer-events-none select-none blur-[6px] opacity-50"}`}>
                   {chart ? <ResponsiveContainer width="100%" height="100%">{chart}</ResponsiveContainer> : <div className="grid h-full place-items-center text-[var(--muted)]">No data for this view</div>}

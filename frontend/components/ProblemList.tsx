@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HEALTH_STYLE, LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 
 const DIFFS = ["Easy", "Medium", "Hard", "Expert"] as const;
@@ -33,6 +33,19 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
   const solved = items.filter((i) => prog[i.id]?.solved).length;
   const next = items.find((i) => !prog[i.id]?.solved);
 
+  // one accent line that slides to whichever level tab is active
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = tabsRef.current?.querySelector<HTMLElement>('[role="tab"][data-active="true"]');
+      if (el) setInk({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [diff, items.length, solved]);
+
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto max-w-6xl px-8 pb-10 pt-7">
@@ -42,7 +55,7 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
             <h1 className="text-[24px] font-bold tracking-[-0.015em]">Problems</h1>
             <p className="mt-1 text-[14px] text-[var(--ink-2)]">
               {loading ? "Loading problems…" : err ? "No problems loaded." : (
-                <><span className="num">{solved}</span> of <span className="num">{items.length}</span> solved.{next && <> Next up: {next.title}{next.company?.ticker ? ` on ${next.company.ticker}` : ""}.</>}</>
+                <><span key={solved} className="num tick inline-block">{solved}</span> of <span className="num">{items.length}</span> solved.{next && <> Next up: {next.title}{next.company?.ticker ? ` on ${next.company.ticker}` : ""}.</>}</>
               )}
             </p>
           </div>
@@ -54,14 +67,14 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
           <section aria-labelledby="ladder" className="mt-5">
             <h2 id="ladder" className="text-[13px] font-semibold">Levels follow how much each company reports</h2>
             <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">Share of our mapped line items each company reported in its last five fiscal years. Easy problems use the lowest, Hard the highest.</p>
-            <ol className="mt-3 grid grid-cols-5 gap-px overflow-hidden rounded-md border border-[var(--line)] bg-[var(--line)]">
-              {ranking.map((r) => (
-                <li key={r.ticker} className="bg-[var(--surface)] px-3 py-2.5">
+            <ol className="stagger mt-3 grid grid-cols-5 gap-px overflow-hidden rounded-md border border-[var(--line)] bg-[var(--line)]">
+              {ranking.map((r, i) => (
+                <li key={r.ticker} style={{ "--i": i } as React.CSSProperties} className="bg-[var(--surface)] px-3 py-2.5">
                   <div className="flex items-baseline justify-between">
                     <span className="text-[13px] font-semibold">{r.ticker}</span>
                     <span className="num text-[13px]">{Math.round(r.coverage * 100)}%</span>
                   </div>
-                  <div className="mt-2 h-[3px] bg-[var(--line)]"><div className="h-[3px] bg-[var(--accent)]" style={{ width: `${r.coverage * 100}%` }} /></div>
+                  <div className="mt-2 h-[3px] bg-[var(--line)]"><div className="grow-x h-[3px] bg-[var(--accent)]" style={{ width: `${r.coverage * 100}%`, "--i": i } as React.CSSProperties} /></div>
                   <div className="mt-1.5 truncate text-[11.5px] text-[var(--muted)]">{r.name}</div>
                 </li>
               ))}
@@ -70,7 +83,8 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
         )}
 
         {/* filters: text tabs, the active one marked by the accent line */}
-        <div className="mt-7 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-[var(--line)]" role="tablist" aria-label="Level">
+        <div ref={tabsRef} className="relative mt-7 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-[var(--line)]" role="tablist" aria-label="Level">
+          {ink && <span aria-hidden="true" className="tab-ink" style={{ left: ink.left, width: ink.width }} />}
           <Tab active={!diff} onClick={() => setDiff(null)}>All levels <span className="num text-[var(--muted)]">{solved}/{items.length}</span></Tab>
           {DIFFS.map((d) => {
             const all = items.filter((i) => i.difficulty === d);
@@ -95,13 +109,13 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
               <th className="py-2.5 font-medium">Track</th><th className="w-32 py-2.5 font-medium">Company</th><th className="w-44 py-2.5 font-medium">Result</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody key={`${diff}-${track}`} className="stagger">
             {loading && <tr><td colSpan={6} className="border-t border-[var(--line)] py-6 text-[var(--muted)]">Loading problems…</td></tr>}
             {!loading && !err && shown.length === 0 && <tr><td colSpan={6} className="border-t border-[var(--line)] py-6 text-[var(--muted)]">No problems match this level and track. Choose All levels to see every problem.</td></tr>}
-            {shown.map((p) => {
+            {shown.map((p, idx) => {
               const pr = prog[p.id];
               return (
-                <tr key={p.id} onClick={() => onOpen(p.id)} className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--hover)]">
+                <tr key={p.id} style={{ "--i": idx } as React.CSSProperties} onClick={() => onOpen(p.id)} className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--hover)]">
                   <td className="h-11 text-[13px]">{pr?.solved ? <span className="text-[var(--good)]">Solved</span> : pr?.attempts ? <span className="text-[var(--watch)]">Tried <span className="num">{pr.attempts}</span>×</span> : <span className="text-[var(--muted)]">Not started</span>}</td>
                   <td><button onClick={(e) => { e.stopPropagation(); onOpen(p.id); }} className="text-left font-semibold hover:underline">{p.title}</button><div className="text-[12px] text-[var(--muted)]">{p.pattern}</div></td>
                   <td className="text-[var(--ink-2)]"><span className="num text-[var(--muted)]">L{LEVEL[p.difficulty]}</span> {p.difficulty}</td>
@@ -121,7 +135,7 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
 function Tab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button role="tab" aria-selected={active} onClick={onClick}
-      className={`-mb-px pb-2 text-[13.5px] ${active ? "font-semibold text-[var(--ink)] shadow-[inset_0_-1px_0_var(--accent)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+      data-active={active} className={`-mb-px pb-2 text-[13.5px] transition-colors ${active ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
       {children}
     </button>
   );
