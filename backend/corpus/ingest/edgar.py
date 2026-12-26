@@ -33,12 +33,10 @@ def store_raw(session: Session, raw_dir: Path, source: str, url: str, body: byte
     existing = session.scalar(select(SourceRecord).where(SourceRecord.sha256 == digest))
     if existing:
         return existing
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    path = raw_dir / f"{digest}.json"
-    if not path.exists():
-        path.write_bytes(body)
+    from corpus.ingest.rawstore import get_store
+    path = get_store(raw_dir).put(digest, body)
     rec = SourceRecord(source=source, url=url, fetched_at=datetime.now(UTC), sha256=digest,
-                       accession=None, path=str(path))
+                       accession=None, path=path)
     session.add(rec)
     session.flush()
     return rec

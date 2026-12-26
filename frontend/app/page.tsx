@@ -5,10 +5,12 @@ import Companies from "@/components/Companies";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
+import SignIn from "@/components/SignIn";
 import ThemeToggle from "@/components/ThemeToggle";
 import Toolkit from "@/components/Toolkit";
 import WorkbookView from "@/components/WorkbookView";
 import { api, type Company } from "@/lib/api";
+import { authApi, SIGNED_OUT, type User } from "@/lib/http";
 
 type View = "problems" | "companies" | "workbook" | "picture" | "toolkit";
 
@@ -23,6 +25,21 @@ const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
 const ORDER: View[] = ["problems", "companies", "workbook", "picture", "toolkit"];
 
 export default function App() {
+  // undefined while checking the session, null when signed out
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    authApi.me().then((r) => setUser(r.user)).catch(() => setUser(null));
+    const out = () => { setUser(null); setNotice("Your session ended. Sign in again."); };
+    window.addEventListener(SIGNED_OUT, out);
+    return () => window.removeEventListener(SIGNED_OUT, out);
+  }, []);
+  if (user === undefined) return <div className="fixed inset-0 bg-[var(--bg)]" />;
+  if (user === null) return <SignIn notice={notice} onIn={(u) => { setNotice(null); setUser(u); }} />;
+  return <Shell user={user} onSignOut={async () => { await authApi.logout().catch(() => undefined); setNotice(null); setUser(null); }} />;
+}
+
+function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [view, setView] = useState<View>("problems");
   const [problem, setProblem] = useState<string | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -89,6 +106,10 @@ export default function App() {
         ))}
         <div className="mt-auto">
           {isCollapsed ? <ThemeToggle compact /> : <div className="rail-label"><ThemeToggle /></div>}
+          <div className="rail-label mt-3 flex items-center gap-2 px-2 text-[11.5px]">
+            <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]" title={user.email}>{user.email}{user.role === "admin" && <span className="text-[var(--muted)]"> · admin</span>}</span>
+            <button onClick={onSignOut} className="shrink-0 text-[var(--muted)] hover:text-[var(--ink)]">Sign out</button>
+          </div>
           <div className="rail-label mt-3 space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
             <p>Every number comes from a 10-K on SEC EDGAR. Fictional companies are labelled.</p>
             <p className="border-t border-[var(--line)] pt-2 text-[var(--ink-2)]">For learning only. Not investment advice.</p>
@@ -106,7 +127,7 @@ export default function App() {
           {view === "problems" && (problem
             ? <ProblemWorkspace key={problem} id={problem} onBack={closeProblem} onSolved={() => setTick((t) => t + 1)} />
             : <ProblemList onOpen={openProblem} tick={tick} />)}
-          {view === "companies" && <Companies tick={tick} onSolved={() => setTick((t) => t + 1)} />}
+          {view === "companies" && <Companies tick={tick} canLoad={user.role === "admin"} onSolved={() => setTick((t) => t + 1)} />}
           {view === "workbook" && <WorkbookView onCompanies={onCompanies} />}
           {view === "picture" && <Picture companies={companies} tick={tick} />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}

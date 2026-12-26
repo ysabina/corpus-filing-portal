@@ -12,6 +12,9 @@ class Settings:
     raw_dir: Path
     max_requests_per_second: float
     cors_origin: str
+    jwt_secret: str = ""
+    cookie_secure: bool = True
+    signup_code: str = ""
 
 
 def _db_url(url: str) -> str:
@@ -31,4 +34,7 @@ def get_settings() -> Settings:
         raw_dir=Path(os.environ.get("RAW_DIR", "../data/raw")),
         max_requests_per_second=float(os.environ.get("SEC_MAX_RPS", "8")),
         cors_origin=os.environ.get("CORS_ORIGIN", "http://localhost:3000"),
+        jwt_secret=os.environ.get("JWT_SECRET", ""),
+        cookie_secure=os.environ.get("COOKIE_SECURE", "1") != "0",
+        signup_code=os.environ.get("SIGNUP_CODE", ""),
     )

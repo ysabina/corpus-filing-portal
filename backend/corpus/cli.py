@@ -77,10 +77,30 @@ def preload(limit: int | None, only_sp500: bool = True) -> None:
     print(f"done: {ok} loaded, {failed} failed in {time.perf_counter() - t_all:.0f}s")
 
 
+def create_user_cmd(email: str, role: str) -> None:
+    """Create an account. The password is read from the terminal, never from arguments."""
+    import getpass
+
+    from corpus.auth.service import AuthError, create_user
+    create_all()
+    pw = getpass.getpass("Password (10+ characters): ")
+    if pw != getpass.getpass("Repeat password: "):
+        raise SystemExit("Passwords do not match")
+    with session_factory()() as s:
+        try:
+            u = create_user(s, email, pw, role)
+        except AuthError as e:
+            raise SystemExit(e.message) from None
+        s.commit()
+        print(f"created {u.role} {u.email}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="corpus")
-    ap.add_argument("command", choices=["ingest", "catalog-sync", "preload"])
+    ap.add_argument("command", choices=["ingest", "catalog-sync", "preload", "create-user"])
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--email")
+    ap.add_argument("--role", default="learner", choices=["learner", "admin"])
     args = ap.parse_args()
     if args.command == "ingest":
         ingest()
@@ -88,6 +108,10 @@ def main() -> None:
         catalog_sync()
     elif args.command == "preload":
         preload(args.limit)
+    elif args.command == "create-user":
+        if not args.email:
+            raise SystemExit("--email is required")
+        create_user_cmd(args.email, args.role)
 
 
 if __name__ == "__main__":

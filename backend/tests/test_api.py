@@ -6,8 +6,16 @@ from corpus.api.main import make_app
 from tests.conftest import TEST_DB
 
 
-def client(session):
-    return TestClient(make_app(TEST_DB))
+def client(session, role: str = "learner"):
+    from corpus.auth.service import create_user
+    c = TestClient(make_app(TEST_DB), headers={"X-Corpus": "1"})
+    email = f"{role}@test.dev"
+    from corpus.db import AppUser
+    if not session.query(AppUser).filter_by(email=email).first():
+        create_user(session, email, "correct horse battery", role)
+        session.commit()
+    assert c.post("/v1/auth/login", json={"email": email, "password": "correct horse battery"}).status_code == 200
+    return c
 
 
 def test_health_and_headers(session):

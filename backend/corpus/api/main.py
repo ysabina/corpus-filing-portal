@@ -1,5 +1,6 @@
 """FastAPI app. All routes under /v1. Typed errors with stable codes, no stack traces."""
 
+import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -13,6 +14,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from corpus.assistant.assistant import ask as assistant_ask
+from corpus.auth import service as auth
 from corpus.challenges import service as ch
 from corpus.challenges.picture import picture as company_picture
 from corpus.challenges.problems import BY_ID
@@ -41,8 +43,33 @@ def make_app(database_url: str | None = None) -> FastAPI:
     create_all(database_url)
     factory = session_factory(database_url)
 
-    app.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin],
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+    if len(settings.jwt_secret) < 32:
+        raise RuntimeError("JWT_SECRET must be set to at least 32 characters")  # fail closed, never run open
+
+    # Deny by default: every /v1 route needs a signed-in user except these.
+    PUBLIC = {"/v1/auth/login", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/register"}
+    ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
+
+    @app.middleware("http")
+    async def require_login(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/v1/") and request.method != "OPTIONS":
+            # CSRF: browsers cannot add this header cross-site without a CORS preflight we do not allow
+            if request.method == "POST" and request.headers.get("x-corpus") != "1":
+                return JSONResponse({"error": {"code": "csrf", "message": "Missing X-Corpus header"}}, 403)
+            if path not in PUBLIC:
+                tok = request.cookies.get("corpus_at") or request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+                try:
+                    claims = auth.decode_access(tok, settings.jwt_secret)
+                except auth.AuthError as e:
+                    return JSONResponse({"error": {"code": e.code, "message": e.message}}, 401)
+                if any(m == request.method and rx.match(path) for m, rx in ADMIN) and claims["role"] != "admin":
+                    return JSONResponse({"error": {"code": "forbidden", "message": "Admins only"}}, 403)
+                request.state.user = claims
+        return await call_next(request)
+
+    app.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin], allow_credentials=True,
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-Corpus"])
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -322,6 +349,70 @@ def make_app(database_url: str | None = None) -> FastAPI:
     def picture(cik: str, as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
         ent = entity(cik, s)
         return {"company": ent_json(ent), "as_of": as_of.isoformat(), **company_picture(s, ent.id, as_of), "notice": NOTICE}
+
+    # ------------------------------------------------------------ auth
+    class Login(BaseModel):
+        email: str = Field(min_length=3, max_length=254)
+        password: str = Field(min_length=1, max_length=200)
+
+    class Register(Login):
+        code: str = Field(min_length=1, max_length=200)
+
+    def set_session(resp: JSONResponse, u, refresh: str) -> JSONResponse:
+        kw = {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax", "path": "/"}
+        resp.set_cookie("corpus_at", auth.access_token(u, settings.jwt_secret), max_age=int(auth.ACCESS_TTL.total_seconds()), **kw)
+        resp.set_cookie("corpus_rt", refresh, max_age=int(auth.REFRESH_TTL.total_seconds()), **kw)
+        return resp
+
+    def me_json(u) -> dict:
+        return {"user": {"id": u.id, "email": u.email, "role": u.role}}
+
+    def auth_call(fn):
+        try:
+            return fn()
+        except auth.AuthError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    @app.post("/v1/auth/login")
+    def login(body: Login, s: Session = Depends(db)):
+        u = auth_call(lambda: auth.authenticate(s, body.email, body.password))
+        rt = auth.issue_refresh(s, u)
+        s.commit()
+        return set_session(JSONResponse(me_json(u)), u, rt)
+
+    @app.post("/v1/auth/register")
+    def register(body: Register, s: Session = Depends(db)):
+        import hmac
+        if not settings.signup_code or not hmac.compare_digest(body.code, settings.signup_code):
+            raise ApiError(403, "signup_closed", "Sign-up needs a valid invite code")
+        u = auth_call(lambda: auth.create_user(s, body.email, body.password, "learner"))
+        rt = auth.issue_refresh(s, u)
+        s.commit()
+        return set_session(JSONResponse(me_json(u)), u, rt)
+
+    @app.post("/v1/auth/refresh")
+    def refresh(request: Request, s: Session = Depends(db)):
+        u, rt = auth_call(lambda: auth.rotate_refresh(s, request.cookies.get("corpus_rt", "")))
+        s.commit()
+        return set_session(JSONResponse(me_json(u)), u, rt)
+
+    @app.post("/v1/auth/logout")
+    def logout(request: Request, s: Session = Depends(db)):
+        if tok := request.cookies.get("corpus_rt"):
+            auth.revoke_refresh(s, tok)
+            s.commit()
+        resp = JSONResponse({"ok": True})
+        for c in ("corpus_at", "corpus_rt"):
+            resp.delete_cookie(c, path="/")
+        return resp
+
+    @app.get("/v1/auth/me")
+    def me(request: Request, s: Session = Depends(db)):
+        from corpus.db import AppUser
+        u = s.get(AppUser, int(request.state.user["sub"]))
+        if u is None or u.disabled:
+            raise ApiError(401, "bad_token", "Not signed in")
+        return me_json(u)
 
     # ------------------------------------------------------------ catalogue and company workspace
     from corpus.catalog import universe as cat

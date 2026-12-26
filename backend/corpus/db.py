@@ -167,6 +167,35 @@ class MarketQuote(Base):
     __table_args__ = (Index("ix_quote_ticker_time", "ticker", "fetched_at"),)
 
 
+class AppUser(Base):
+    """A login. Passwords are stored only as argon2 hashes."""
+    __tablename__ = "app_user"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(String(10), default="learner")  # learner | admin
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    disabled: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class RefreshToken(Base):
+    """Refresh tokens are random, stored hashed, single use and rotated on every refresh."""
+    __tablename__ = "refresh_token"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class LoginAttempt(Base):
+    """Failed logins per email, for rate limiting that works across serverless instances."""
+    __tablename__ = "login_attempt"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 def session_factory(url: str | None = None) -> sessionmaker:
     return sessionmaker(bind=get_engine(url), expire_on_commit=False)
 

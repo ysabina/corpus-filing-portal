@@ -62,8 +62,8 @@ def normalise(session: Session, entity_id: int, rec: SourceRecord,
               cmap: ConceptMap | None = None) -> int:
     """Insert facts idempotently. Returns number of new rows."""
     cmap = cmap or load_concept_map()
-    with open(rec.path, "rb") as fh:
-        doc = json.load(fh)
+    from corpus.ingest.rawstore import read_record
+    doc = json.loads(read_record(rec.path, rec.sha256))
     parsed = parse_companyfacts(doc, cmap)
     if not parsed:
         return 0

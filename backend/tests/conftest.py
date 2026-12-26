@@ -1,5 +1,9 @@
 import os
 
+os.environ.setdefault("JWT_SECRET", "test-secret-" + "x" * 40)
+os.environ["COOKIE_SECURE"] = "0"  # TestClient talks plain http
+os.environ.setdefault("SIGNUP_CODE", "invite-123")
+
 import pytest
 from sqlalchemy import text
 

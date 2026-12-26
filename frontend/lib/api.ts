@@ -21,16 +21,10 @@ export type Statement = {
 export type Ratio = { key: string; label: string; formula: string; value: number | null; inputs: Record<string, number>; note: string; fmt: "pct" | "x" };
 export type Ratios = { periods: string[]; ratios: Record<string, Ratio[]>; notice: string };
 
-export class ApiError extends Error {
-  constructor(public code: string, message: string) { super(message); }
-}
+import { ApiError, request } from "./http";
+export { ApiError };
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, headers: { "Content-Type": "application/json" } });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(body?.error?.code ?? "network", body?.error?.message ?? `HTTP ${res.status}`);
-  return body as T;
-}
+const call = request;
 
 export const api = {
   companies: () => call<{ companies: Company[]; notice: string }>("/v1/companies"),

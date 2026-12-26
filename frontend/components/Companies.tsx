@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
-import { ApiError } from "@/lib/api";
+import { request } from "@/lib/http";
 import { LEVEL, loadProgress, progressKey } from "@/lib/problems";
 
 type Row = { cik: string; ticker: string; name: string; exchange: string | null; in_sp500: boolean; sector: string | null; industry: string | null; status: string; detail: string | null };
@@ -16,18 +16,13 @@ type Profile = {
   tree: { branches: { id: string; title: string; question: string }[]; nodes: TNode[]; edges: { from: string; to: string }[]; years: string[] } | null;
 };
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, headers: { "Content-Type": "application/json" } });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(body?.error?.code ?? "network", body?.error?.message ?? `HTTP ${res.status}`);
-  return body as T;
-}
+const call = request;
 
 const bn = (v: number | null | undefined) => (v === null || v === undefined ? "–" : Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : `${(v / 1e6).toFixed(0)}M`);
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`);
 type Tab = "sp500" | "all" | "loaded" | "movers";
 
-export default function Companies({ tick, onSolved }: { tick: number; onSolved: () => void }) {
+export default function Companies({ tick, onSolved, canLoad = false }: { tick: number; onSolved: () => void; canLoad?: boolean }) {
   const [tab, setTab] = useState<Tab>("sp500");
   const [q, setQ] = useState("");
   const [sector, setSector] = useState("");
@@ -118,14 +113,14 @@ export default function Companies({ tick, onSolved }: { tick: number; onSolved: 
         </ul>
       </aside>
       <section className="min-w-0 flex-1 overflow-y-auto">
-        {cik ? <Workspace key={cik} cik={cik} tick={tick} onOpen={setProblem} onLoaded={refresh} />
+        {cik ? <Workspace key={cik} cik={cik} canLoad={canLoad} tick={tick} onOpen={setProblem} onLoaded={refresh} />
           : <div className="grid h-full place-items-center p-8 text-center text-[13.5px] text-[var(--muted)]"><div><p className="font-semibold text-[var(--ink)]">Pick a company</p><p className="mt-1">Its price, filings and a tree of analyses open here.</p></div></div>}
       </section>
     </div>
   );
 }
 
-function Workspace({ cik, tick, onOpen, onLoaded }: { cik: string; tick: number; onOpen: (id: string) => void; onLoaded: () => void }) {
+function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canLoad: boolean; tick: number; onOpen: (id: string) => void; onLoaded: () => void }) {
   const [p, setP] = useState<Profile | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -188,8 +183,9 @@ function Workspace({ cik, tick, onOpen, onLoaded }: { cik: string; tick: number;
           ) : (
             <div className="text-[12.5px]">
               <p className="text-[var(--ink-2)]">Filings for this company are not in Corpus yet.</p>
+              {!canLoad ? <p className="mt-2 text-[var(--muted)]">An admin can load them.</p> :
               <button onClick={fetchFilings} disabled={loading} className="mt-3 h-8 rounded-md bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--bg)] disabled:opacity-60">
-                {loading ? "Fetching from SEC EDGAR" : "Load filings from SEC"}</button>
+                {loading ? "Fetching from SEC EDGAR" : "Load filings from SEC"}</button>}
             </div>
           )}
           {err && <p className="mt-2 text-[12px] text-[var(--bad)]">{err}</p>}

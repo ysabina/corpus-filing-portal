@@ -1,4 +1,4 @@
-import { ApiError } from "./api";
+import { request } from "./http";
 
 export type Coverage = number | null;
 export type PCompany = { cik: string; name: string; ticker: string | null; is_synthetic: boolean };
@@ -21,12 +21,7 @@ export type Interp = { shows: string; used_for: string; decision: string; health
 export type GradeRes = { solved: boolean; correct: number; total: number; results: { addr: string; label: string; correct: boolean; submitted: number | null; expected?: number; solution?: string }[]; interpretation?: Interp };
 export type AssistantRes = { answer: string; highlights: string[]; kind: string; provider: string; cached: boolean };
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { ...init, headers: { "Content-Type": "application/json" } });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(body?.error?.code ?? "network", body?.error?.message ?? `HTTP ${res.status}`);
-  return body as T;
-}
+const call = request;
 
 export const papi = {
   list: () => call<{ problems: ProblemMeta[]; data_ranking: { ticker: string; name: string; coverage: number }[] }>("/v1/problems"),
