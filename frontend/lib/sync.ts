@@ -12,6 +12,7 @@ const FIELDS: Record<string, Field> = {
   sims: { key: "corpus.sims.v1", json: true },
   interviews: { key: "corpus.interviews.v1", json: true },
   xp: { key: "corpus.me.xp", json: true },
+  episodes: { key: "corpus.episodes.v1", json: true },
 };
 const AT = "corpus.me.at";
 export const SYNC_EVENT = "corpus:me";

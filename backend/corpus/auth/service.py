@@ -45,7 +45,15 @@ def check_password_rules(pw: str) -> None:
         raise AuthError("weak_password", "Use at most 200 characters", 422)
 
 
-def create_user(s: Session, email: str, password: str, role: str = "learner") -> AppUser:
+def clean_name(name: str | None) -> str | None:
+    """A display name: printable, no markup characters, trimmed to 40. Empty becomes None."""
+    if not name:
+        return None
+    n = "".join(ch for ch in name if ch.isprintable() and ch not in "<>{}[]\\`").strip()[:40]
+    return " ".join(n.split()) or None
+
+
+def create_user(s: Session, email: str, password: str, role: str = "learner", name: str | None = None) -> AppUser:
     if role not in ROLES:
         raise AuthError("bad_role", f"Role must be one of {ROLES}", 422)
     email = norm_email(email)
@@ -54,7 +62,7 @@ def create_user(s: Session, email: str, password: str, role: str = "learner") ->
     check_password_rules(password)
     if s.scalar(select(AppUser).where(AppUser.email == email)):
         raise AuthError("email_taken", "An account with this email exists", 409)
-    u = AppUser(email=email, password_hash=_ph.hash(password), role=role, created_at=datetime.now(UTC))
+    u = AppUser(email=email, password_hash=_ph.hash(password), role=role, created_at=datetime.now(UTC), display_name=clean_name(name))
     s.add(u)
     s.flush()
     return u

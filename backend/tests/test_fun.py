@@ -136,3 +136,35 @@ def test_career_news_filters_hosts():
            {"content": {"title": "Bad link", "canonicalUrl": {"url": "javascript:alert(1)"}}}]
     out = for_tickers("t-test", ["TLT"], loader=lambda t: raw)
     assert [i["title"] for i in out] == ["Rates rally"] and out[0]["image"] == ""
+
+
+def test_episodes_are_well_formed():
+    from corpus.careers.catalog import CAREERS, CASES
+    from corpus.careers.episodes import TRAITS, season
+    from corpus.challenges.problems import BY_ID as PROBLEMS
+    for c in CAREERS:
+        eps = season(c.id)
+        assert eps and [e["n"] for e in eps] == list(range(1, len(eps) + 1))
+        for e in eps:
+            t = e["task"]
+            assert (t["kind"] == "case" and t["id"] in CASES) or (t["kind"] == "problem" and t["id"] in PROBLEMS)
+            cast = {m["id"] for m in e["cast"]}
+            assert e["title"] and e["beats"] and any("choice" in b for b in e["beats"])
+            for b in e["beats"]:
+                if "who" in b:
+                    assert b["who"] in cast
+                else:
+                    opts = b["choice"]["options"]
+                    assert 2 <= len(opts) <= 3
+                    for o in opts:
+                        assert -3 <= o["boss"] <= 3 and set(o["traits"]) <= set(TRAITS)
+                        assert all(-3 <= v <= 3 for v in o["traits"].values())
+            if e["event"]:
+                assert e["event"]["facts"] and all(s["url"].startswith("https://") for s in e["event"]["sources"])
+
+
+def test_display_name_is_cleaned():
+    from corpus.auth.service import clean_name
+    assert clean_name("  Sabina   Y <b> ") == "Sabina Y b"
+    assert clean_name("") is None and clean_name("<>") is None
+    assert len(clean_name("x" * 90)) == 40

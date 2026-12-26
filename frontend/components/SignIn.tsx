@@ -9,6 +9,7 @@ export default function SignIn({ onIn, onClose, notice }: { onIn: (u: User) => v
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [code, setCode] = useState("");
+  const [name, setNameV] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -16,7 +17,7 @@ export default function SignIn({ onIn, onClose, notice }: { onIn: (u: User) => v
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      const r = mode === "in" ? await authApi.login(email, pw) : await authApi.register(email, pw, code);
+      const r = mode === "in" ? await authApi.login(email, pw) : await authApi.register(email, pw, code, name);
       onIn(r.user);
     } catch (x) {
       setErr(x instanceof ApiError ? x.message : "Could not reach the server");
@@ -33,7 +34,12 @@ export default function SignIn({ onIn, onClose, notice }: { onIn: (u: User) => v
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 -mt-1 ml-auto h-7 w-7 rounded text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]">×</button>
           </div>
           <p className="mt-1 text-[12.5px] text-[var(--muted)]">{notice ?? "Optional. Solved problems follow you to any device. Without an account they stay in this browser."}</p>
-          <label className="mt-4 block text-[12.5px]">Email
+          {mode === "up" && (
+            <label className="mt-4 block text-[12.5px]">Your name
+              <input autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setNameV(e.target.value)} placeholder="Shown on your dashboard" className={field} />
+            </label>
+          )}
+          <label className={`${mode === "up" ? "mt-3" : "mt-4"} block text-[12.5px]`}>Email
             <input type="email" autoFocus autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
           </label>
           <label className="mt-3 block text-[12.5px]">Password

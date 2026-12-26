@@ -236,3 +236,14 @@ main { view-transition-name: page; }
 section[data-folded] > :not(:first-child) { display: none; }
 section[data-folded] { padding-bottom: .75rem; }
 @media (prefers-reduced-motion: reduce) { .fold-h::after { transition: none; } }
+
+/* episode player */
+.ep-fade { animation: bar-in .35s ease-out both; }
+.ep-box { animation: ep-box .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ep-box { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.ep-actor { transition: opacity .3s ease, transform .3s ease; opacity: .55; transform: translateY(6px); }
+.ep-actor.is-on { opacity: 1; transform: none; }
+.ep-chip { animation: lvl-in .4s cubic-bezier(.2,.8,.2,1) both; }
+.ep-card { transition: border-color .2s ease, box-shadow .2s ease; }
+.ep-card:hover { border-color: var(--line-strong); box-shadow: 0 6px 18px var(--shadow); }
+@media (prefers-reduced-motion: reduce) { .ep-fade, .ep-box, .ep-chip { animation: none; } .ep-actor { transition: none; } }

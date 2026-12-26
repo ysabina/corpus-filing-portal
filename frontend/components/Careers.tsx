@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
+import Season from "@/components/Episodes";
 import Interview from "@/components/Interview";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
@@ -13,13 +14,13 @@ import { rankOf, xpOf } from "@/lib/rank";
 
 const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-side", "Corporate", "Risk"];
 
-type Tab = "map" | "job" | "cases" | "interview";
+type Tab = "episodes" | "map" | "job" | "cases" | "interview";
 
 export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null }) {
   const [list, setList] = useState<CareerMeta[]>([]);
   const [sel, setSel] = useState<string | null>(initial ?? null);
   const [spec, setSpec] = useState<CareerSpec | null>(null);
-  const [tab, setTab] = useState<Tab>("map");
+  const [tab, setTab] = useState<Tab>("episodes");
   const [sim, setSim] = useState<CaseSpec | null>(null);
   const [mine, setMine] = useState<string | null>(null);
   useEffect(() => setMine(getCareer()), []);
@@ -57,10 +58,10 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
       {!side && <button onClick={() => setSide(true)} aria-label="Show careers list" title="Show careers list" className="hidden w-9 shrink-0 border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] md:block">»</button>}
       <aside aria-label="Careers" hidden={!side} className="panel-left hidden w-72 shrink-0 overflow-auto border-r border-[var(--line)] md:block">
         <div className="flex items-center justify-between px-5 pb-2 pt-6">
-          <h1 className="text-[20px] font-bold tracking-[-0.015em]">Careers</h1>
+          <h1 className="text-[20px] font-bold tracking-[-0.015em]">Episodes</h1>
           <button onClick={() => setSide(false)} aria-label="Hide careers list" title="Hide careers list" className="text-[var(--muted)] hover:text-[var(--ink)]">«</button>
         </div>
-        <p className="px-5 pb-3 text-[12.5px] text-[var(--muted)]">Roles that value things for a living.</p>
+        <p className="px-5 pb-3 text-[12.5px] text-[var(--muted)]">A finance career simulation. Pick a role and play its season.</p>
         {groups.map(([d, cs]) => (
           <section key={d} aria-label={d}>
             {(!mine || more) && <h2 className="px-5 pb-1 pt-3 text-[11.5px] font-semibold text-[var(--muted)]">{d}</h2>}
@@ -69,7 +70,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 const rr = readiness(c, prog, ivs[c.id]?.best);
                 return (
                   <li key={c.id}>
-                    <button onClick={() => { setSel(c.id); setTab("map"); }} aria-current={sel === c.id ? "true" : undefined}
+                    <button onClick={() => { setSel(c.id); setTab("episodes"); }} aria-current={sel === c.id ? "true" : undefined}
                       className={`flex w-full items-center gap-3 border-l-2 px-4 py-2 text-left ${sel === c.id ? "border-[var(--accent)] bg-[var(--hover)]" : "border-transparent hover:bg-[var(--hover)]"}`}>
                       <Avatar ch={c.character} rank={c.id === mine ? rank : 0} size={30} title={c.title} />
                       <span className="min-w-0 flex-1">
@@ -119,14 +120,18 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 </p>
               )}
               <div role="tablist" className="mt-5 flex gap-5 border-b border-[var(--line)]">
-                {(["map", "job", "cases", "interview"] as Tab[]).map((t) => (
+                {(["episodes", "map", "job", "cases", "interview"] as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
                     className={`-mb-px border-b-2 pb-2 text-[13.5px] ${tab === t ? "border-[var(--accent)] font-semibold" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>
-                    {t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
+                    {t === "episodes" ? "Episodes" : t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
                   </button>
                 ))}
               </div>
               <div className="pt-5">
+                {tab === "episodes" && (
+                  <Season career={spec} name={getName()} rank={mine === spec.id ? rank : 0} solved={solvedIds}
+                    onTask={(t) => { if (t.kind === "case") setSim(spec.cases.find((c) => c.id === t.id) ?? null); else setOpen(t.id); }} />
+                )}
                 {tab === "map" && r && (
                   <div className="rise">
                     <div className="mb-3 flex flex-wrap items-center gap-3">

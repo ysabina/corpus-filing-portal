@@ -6,9 +6,10 @@ import Avatar, { RankStrip } from "@/components/Avatar";
 import Logo from "@/components/Logo";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
 import { markRank, RANKS, rankOf, seenRank, xpOf } from "@/lib/rank";
+import { careerEp, eapi, status as epStatus, type Season as SeasonT } from "@/lib/episodes";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerNews } from "@/lib/careers";
-import { cachedGet } from "@/lib/http";
-import { getCareer, getName, getTodos, getXpLog, greeting, logXp, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
+import { authApi, cachedGet, type User } from "@/lib/http";
+import { getCareer, getTodos, getXpLog, greeting, logXp, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
 import { syncStatus } from "@/lib/sync";
 import { LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 
@@ -60,7 +61,7 @@ function xpHistory(prog: Record<string, Progress>, pmap: Map<string, ProblemMeta
   return out;
 }
 
-export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number; signedIn: boolean }) {
+export default function Dashboard({ go, tick, signedIn, account, onAccount }: { go: Go; tick: number; signedIn: boolean; account?: User | null; onAccount?: (u: User) => void }) {
   const [problems, setProblems] = useState<ProblemMeta[]>([]);
   const [careers, setCareers] = useState<CareerMeta[]>([]);
   const [news, setNews] = useState<News | null>(null);
@@ -74,6 +75,7 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const [meTick, setMeTick] = useState(0);
   const [desk, setDesk] = useState<CareerNews[] | null>(null);
   const [lvl, setLvl] = useState<number | null>(null);
+  const [season, setSeason] = useState<SeasonT | null>(null);
   const [fxOpen, setFxOpen] = useState(true);
   // every section folds from its title; the choice is kept in this browser
   const [folded, setFolded] = useState<Set<string>>(new Set());
@@ -87,7 +89,12 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
     window.addEventListener(ME_CHANGED, on); window.addEventListener("corpus:synced", on);
     return () => { window.removeEventListener(ME_CHANGED, on); window.removeEventListener("corpus:synced", on); };
   }, []);
-  useEffect(() => { setNameS(getName()); setTodosS(getTodos()); setMine(getCareer()); setEditing(!getName()); }, [meTick]);
+  // the greeting uses the account name; signed out it is just "Welcome"
+  useEffect(() => { setTodosS(getTodos()); setMine(getCareer()); }, [meTick]);
+  useEffect(() => { setNameS(account?.name ?? ""); setEditing(!!account && !account.name); }, [account]);
+  const saveName = async (n: string) => {
+    try { const r = await authApi.setName(n); onAccount?.(r.user); setName(n); setEditing(false); } catch { /* keep the form open */ }
+  };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const prog = useMemo(() => loadProgress(), [tick]);
@@ -109,6 +116,13 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const r = career ? readiness(career, prog, ivs[career.id]?.best) : null;
   const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best) : [];
   const next = career ? stops.find((s) => !s.done) : problems.find((p) => !solvedIds.has(p.id));
+  useEffect(() => { setSeason(null); if (mine) eapi.season(mine).then(setSeason).catch(() => undefined); }, [mine]);
+  const epNow = (() => {
+    if (!season) return null;
+    const st = epStatus(season.episodes, careerEp(season.career), solvedIds);
+    const k = st.findIndex((x) => !x.done && !x.locked);
+    return k < 0 ? null : { ep: season.episodes[k], watched: st[k].watched, done: st.filter((x) => x.done).length };
+  })();
   useEffect(() => { setDesk(null); if (mine) capi.news(mine).then((r) => setDesk(r.items)).catch(() => setDesk([])); }, [mine]);
 
   // level-up: celebrate once when the rank rises past the highest one shown before
@@ -160,7 +174,7 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
           {career && <span className="av-now"><Avatar ch={career.character} rank={rank.i} size={64} title={`You, ${rank.name}`} /></span>}
           <div className="min-w-0">
             {editing ? (
-              <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setName(draft); setEditing(false); } }} className="flex flex-wrap items-center gap-2">
+              <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) void saveName(draft.trim()); }} className="flex flex-wrap items-center gap-2">
                 <label htmlFor="nm" className="text-[22px] font-bold tracking-[-0.015em]">What should we call you?</label>
                 <input id="nm" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} placeholder="Your name"
                   className="h-9 w-48 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-[15px] outline-none focus:border-[var(--accent)]" />
@@ -168,8 +182,8 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
               </form>
             ) : (
               <h1 className="wave-in text-[28px] font-bold tracking-[-0.02em]">
-                {greeting()}, {name}.
-                <button onClick={() => { setDraft(name); setEditing(true); }} className="ml-2 align-middle text-[12px] font-normal text-[var(--muted)] hover:text-[var(--ink)]">Change name</button>
+                {account && name ? <>{greeting()}, {name}.</> : "Welcome."}
+                {account && <button onClick={() => { setDraft(name); setEditing(true); }} className="ml-2 align-middle text-[12px] font-normal text-[var(--muted)] hover:text-[var(--ink)]">Change name</button>}
               </h1>
             )}
             <p className="mt-1 text-[14px] text-[var(--ink-2)]">
@@ -208,6 +222,18 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
               <p className="mt-1 max-w-sm text-[13px] text-[var(--ink-2)]">Each rank unlocks a new look. {rank.next ? `${rank.next[0] - xp} XP to ${rank.next[1]}.` : "You have every look."}</p>
             </div>
             <RankStrip ch={career.character} rank={rank.i} />
+            {epNow && (
+              <button onClick={() => go("careers", career.id)} className="ep-card flex w-full items-center gap-4 overflow-hidden rounded-md border border-[var(--line)] text-left">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {epNow.ep.image && <img src={epNow.ep.image} alt="" className="h-20 w-36 shrink-0 object-cover" />}
+                <span className="min-w-0 flex-1 py-2">
+                  <span className="block text-[12px] text-[var(--term-cyan)]">{epNow.watched ? "Finish the task to unlock the next episode" : "Next episode"}, {epNow.done}/{season!.episodes.length} complete</span>
+                  <span className="block text-[15px] font-semibold">Episode {epNow.ep.n}: {epNow.ep.title}</span>
+                  <span className="block truncate text-[12.5px] text-[var(--ink-2)]">{epNow.ep.tagline}</span>
+                </span>
+                <span className="mr-4 shrink-0 rounded-md bg-[var(--accent)] px-3 py-1.5 text-[13px] font-semibold text-[var(--surface)]">{epNow.watched ? "Do the task" : "Play"}</span>
+              </button>
+            )}
           </section>
         )}
 

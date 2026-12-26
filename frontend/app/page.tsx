@@ -18,6 +18,7 @@ import WorkbookView from "@/components/WorkbookView";
 import { api, type Company } from "@/lib/api";
 import { syncState, SYNC_EVENT } from "@/lib/sync";
 import { authApi, SIGNED_OUT, type User } from "@/lib/http";
+import { getName, setName } from "@/lib/me";
 import { loadProgress, mergeProgress, PROGRESS_SAVED, replaceProgress, type Progress } from "@/lib/problems";
 
 type View = "dashboard" | "careers" | "own" | "problems" | "companies" | "workbook" | "picture" | "toolkit";
@@ -28,7 +29,7 @@ const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
   { id: "companies", label: "Companies", icon: <><path d="M3 17h14M5 17V7l5-3 5 3v10" /><path d="M8 10h1M11 10h1M8 13h1M11 13h1" /></> },
   { id: "workbook", label: "Workbook", icon: <><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 8h14M8 3v14" /></> },
   { id: "picture", label: "Company picture", icon: <path d="M3 16l4-5 3 3 4-6 3 4" /> },
-  { id: "careers", label: "Careers", icon: <><rect x="3" y="6" width="14" height="10" rx="1.5" /><path d="M7.5 6V4.5h5V6M3 10.5h14" /></> },
+  { id: "careers", label: "Episodes", icon: <><rect x="3" y="6" width="14" height="10" rx="1.5" /><path d="M7.5 6V4.5h5V6M3 10.5h14" /></> },
   { id: "own", label: "Your own", icon: <><path d="M4 16V4h8l4 4v8z" /><path d="M8 11h4M10 9v4" /></> },
   { id: "toolkit", label: "Toolkit", icon: <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5v7M6.5 10h7" /></> },
 ];
@@ -66,6 +67,9 @@ export default function App() {
     return () => window.removeEventListener(SIGNED_OUT, out);
   }, []);
 
+  // the account name is the name used everywhere (dashboard, MD messages)
+  useEffect(() => { if (user?.name && user.name !== getName()) setName(user.name); }, [user]);
+
   // personal settings (name, to-dos, career, scores) sync a moment after each change
   useEffect(() => {
     if (!user) return;
@@ -92,14 +96,14 @@ export default function App() {
   if (landing) return <Landing onEnter={enter} />;
   return (
     <>
-      <Shell user={user ?? null} tick={tick} setTick={setTick} onSignIn={() => setSignIn(null)}
+      <Shell user={user ?? null} onAccount={setUser} tick={tick} setTick={setTick} onSignIn={() => setSignIn(null)}
         onSignOut={async () => { await authApi.logout().catch(() => undefined); setUser(null); }} />
       {signIn !== false && <SignIn notice={signIn} onClose={() => setSignIn(false)} onIn={(u) => { setSignIn(false); setUser(u); }} />}
     </>
   );
 }
 
-function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
+function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: User | null; onAccount: (u: User) => void; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
   const [view, setView] = useState<View>("dashboard");
   const [careerSel, setCareerSel] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -214,7 +218,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
             ? <ProblemWorkspace key={`${picProblem.id}@${picProblem.cik}`} id={picProblem.id} cik={picProblem.cik} backLabel="Company picture"
                 onBack={() => { setDir("back"); setPicProblem(null); }} onSolved={() => setTick((t) => t + 1)} />
             : <Picture companies={companies} tick={tick} onOpen={(id, cik) => { setDir("fwd"); setPicProblem({ id, cik }); }} />)}
-          {view === "dashboard" && <Dashboard tick={tick} signedIn={!!user} go={(v, arg) => { go(v); if (v === "problems" && arg) setProblem(arg); if (v === "careers") setCareerSel(arg ?? null); }} />}
+          {view === "dashboard" && <Dashboard tick={tick} signedIn={!!user} account={user} onAccount={onAccount} go={(v, arg) => { go(v); if (v === "problems" && arg) setProblem(arg); if (v === "careers") setCareerSel(arg ?? null); }} />}
           {view === "careers" && <Careers tick={tick} setTick={setTick} signedIn={!!user} onSignIn={onSignIn} initial={careerSel} />}
           {view === "own" && <Own />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}

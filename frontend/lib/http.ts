@@ -26,11 +26,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export type User = { id: number; email: string; role: "learner" | "admin" };
+export type User = { id: number; email: string; role: "learner" | "admin"; name?: string | null };
 export const authApi = {
   me: () => request<{ user: User }>("/v1/auth/me"),
   login: (email: string, password: string) => request<{ user: User }>("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  register: (email: string, password: string, code: string) => request<{ user: User }>("/v1/auth/register", { method: "POST", body: JSON.stringify({ email, password, code }) }),
+  register: (email: string, password: string, code: string, name = "") => request<{ user: User }>("/v1/auth/register", { method: "POST", body: JSON.stringify({ email, password, code, name }) }),
+  setName: (name: string) => request<{ user: User }>("/v1/auth/me/name", { method: "POST", body: JSON.stringify({ name }) }),
   logout: () => request<{ ok: boolean }>("/v1/auth/logout", { method: "POST" }),
   refresh: () => request<{ user: User }>("/v1/auth/refresh", { method: "POST" }),
   progress: () => request<{ items: Record<string, never> }>("/v1/progress"),

@@ -188,6 +188,7 @@ class AppUser(Base):
     role: Mapped[str] = mapped_column(String(10), default="learner")  # learner | admin
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    display_name: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class RefreshToken(Base):
@@ -213,7 +214,8 @@ def session_factory(url: str | None = None) -> sessionmaker:
 
 
 # Additive column changes for tables that already exist. Never drops or rewrites data.
-_ADDITIVE = ["ALTER TABLE catalog_company ADD COLUMN IF NOT EXISTS website VARCHAR(255)"]
+_ADDITIVE = ["ALTER TABLE catalog_company ADD COLUMN IF NOT EXISTS website VARCHAR(255)",
+             "ALTER TABLE app_user ADD COLUMN IF NOT EXISTS display_name VARCHAR(40)"]
 
 
 def create_all(url: str | None = None) -> None:

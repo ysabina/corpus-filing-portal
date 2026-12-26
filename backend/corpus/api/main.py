@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief))$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief))$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -81,7 +81,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
     # Shared caches may keep public reference data that is the same for everyone; anything personal,
     # any write and any error is never stored.
     PUBLIC_CACHE = [(re.compile(r"^/v1/(careers(/[a-z-]+)?|catalog/tree-spec|toolkit|lessons)$"), 3600),
-                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/careers/[a-z-]+/news$"), 1800), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
+                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/careers/[a-z-]+/news$"), 1800), (re.compile(r"^/v1/careers/[a-z-]+/episodes$"), 1800), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
 
     def cache_policy(method: str, path: str, status: int) -> str:
         if method == "GET" and status == 200:
@@ -377,6 +377,10 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     class Register(Login):
         code: str = Field(min_length=1, max_length=200)
+        name: str = Field(default="", max_length=40)
+
+    class NameIn(BaseModel):
+        name: str = Field(min_length=1, max_length=40)
 
     def set_session(resp: JSONResponse, u, refresh: str) -> JSONResponse:
         kw = {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax", "path": "/"}
@@ -385,7 +389,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
         return resp
 
     def me_json(u) -> dict:
-        return {"user": {"id": u.id, "email": u.email, "role": u.role}}
+        return {"user": {"id": u.id, "email": u.email, "role": u.role, "name": u.display_name}}
 
     def auth_call(fn):
         try:
@@ -405,7 +409,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
         import hmac
         if not settings.signup_code or not hmac.compare_digest(body.code, settings.signup_code):
             raise ApiError(403, "signup_closed", "Sign-up needs a valid invite code")
-        u = auth_call(lambda: auth.create_user(s, body.email, body.password, "learner"))
+        u = auth_call(lambda: auth.create_user(s, body.email, body.password, "learner", body.name))
         rt = auth.issue_refresh(s, u)
         s.commit()
         return set_session(JSONResponse(me_json(u)), u, rt)
@@ -425,6 +429,19 @@ def make_app(database_url: str | None = None) -> FastAPI:
         for c in ("corpus_at", "corpus_rt"):
             resp.delete_cookie(c, path="/")
         return resp
+
+    @app.post("/v1/auth/me/name")
+    def set_name(body: NameIn, request: Request, s: Session = Depends(db)):
+        from corpus.db import AppUser
+        u = s.get(AppUser, int(request.state.user["sub"]))
+        if u is None or u.disabled:
+            raise ApiError(401, "bad_token", "Not signed in")
+        n = auth.clean_name(body.name)
+        if not n:
+            raise ApiError(422, "bad_name", "Enter a name")
+        u.display_name = n
+        s.commit()
+        return me_json(u)
 
     @app.get("/v1/auth/me")
     def me(request: Request, s: Session = Depends(db)):
@@ -596,6 +613,14 @@ def make_app(database_url: str | None = None) -> FastAPI:
             return debrief_mod.evaluate(s, int(request.state.user["sub"]), case_id, body.text, body.name)
         except debrief_mod.DebriefError as e:
             raise ApiError(e.status, e.code, e.message) from None
+
+    @app.get("/v1/careers/{cid}/episodes")
+    def career_episodes(cid: str):
+        from corpus.careers import episodes as eps
+        if cid not in careers.BY_ID:
+            raise ApiError(404, "career_not_found", f"No career {cid}")
+        return {"career": cid, "episodes": eps.season(cid), "traits": list(eps.TRAITS),
+                "notice": "Offices, people and numbers are FICTIONAL. Real-event cards state only facts from the cited sources."}
 
     @app.get("/v1/careers/{cid}/news")
     def career_news(cid: str):
