@@ -187,17 +187,17 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
       )}
 
       {mode === "watch" && beat && (
-        <div className="relative min-h-0 flex-1 overflow-hidden" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) next(); }}>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) next(); }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {ep.image && <img src={ep.image} alt="" className={`scene-img absolute inset-0 h-full w-full object-cover ${is3d ? "" : "opacity-70"}`} />}
           <div className={`absolute inset-0 bg-gradient-to-t ${is3d ? "from-[#0d1b22]/85 via-transparent" : "from-[#0d1b22] via-[#0d1b22]/40"} to-transparent`} />
           {/* cast on stage */}
-          <div className="absolute inset-x-0 bottom-[12.5rem] flex items-end justify-center gap-[6%] px-[6%]">
+          <div className={`relative flex min-h-0 flex-1 items-end justify-center gap-[6%] px-[6%] pt-4 ${"choice" in beat ? "is-choice" : ""}`}>
             <Actor n={0} beat={i} art={is3d ? "you" : undefined} ch={me} rank={rank} label={name || "You"} sub="You" active={!!(beat && "choice" in beat)} talking={false} />
             {ep.cast.map((c, k) => { const on = "who" in beat && beat.who === c.id; return <Actor key={c.id} n={k + 1} beat={i} art={is3d ? c.art : undefined} ch={c.look} rank={c.id === "boss" ? 5 : 2} label={c.name} sub={c.role} active={on} talking={on && typed < text.length} />; })}
           </div>
           {/* dialogue */}
-          <div className="absolute inset-x-0 bottom-0 px-4 pb-5 md:px-[10%]">
+          <div className="relative z-10 shrink-0 px-4 pb-5 pt-2 md:px-[10%]">
             <div key={i} className="ep-box rounded-lg border border-white/15 bg-[#0d1b22]/90 p-5 shadow-2xl backdrop-blur">
               {"who" in beat ? (<>
                 <p className="text-[12.5px] font-semibold text-[var(--term-cyan)]">{cast(beat.who)?.name}<span className="font-normal text-white/50">, {cast(beat.who)?.role}</span></p>

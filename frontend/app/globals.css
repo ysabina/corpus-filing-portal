@@ -261,3 +261,5 @@ section[data-folded] { padding-bottom: .75rem; }
 @keyframes vl-talk { 50% { transform: translateY(-3px) rotate(-1.2deg) scaleY(1.02); } }
 @keyframes vl-hop { 0% { transform: scale(1,1); } 30% { transform: translateY(-14px) scale(.96,1.05); } 60% { transform: scale(1.04,.96); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .vl, .vl-body, .vl-body.is-talk, .vl-hop { animation: none; } }
+.is-choice .vl-img { height: clamp(110px, 20vh, 200px); }
+.vl-img { transition: height .35s ease; max-height: 100%; }
