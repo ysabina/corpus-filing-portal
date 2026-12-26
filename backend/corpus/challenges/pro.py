@@ -648,3 +648,183 @@ PRO = [
     ("three-statement", "Link the three statements", "FP&A", "Model linking", p_three),
     ("beta", "Unlever and relever beta", "Valuation", "Capital structure", p_beta),
 ]
+
+
+# ---------- More desk and deal problems ----------
+
+def p_fra(_: Ctx) -> Built:
+    s1, s2 = _spots()[:2]
+    fwd = (1 + s2) ** 2 / (1 + s1) - 1
+    n, k = 50.0, 0.0560
+    pay = n * (k - fwd) / (1 + fwd) / (1 + s1)
+    b = SheetBuilder(2)
+    b.header("1x2 FRA (fictional), annual periods", ["Value"])
+    b.given("s1", "1-year spot", s1, "pct", source="From the bootstrap problem")
+    b.given("s2", "2-year spot", s2, "pct", source="From the bootstrap problem")
+    b.given("n", "Notional (millions)", n, "num", source=FIC)
+    b.given("k", "Dealer's FRA rate (you receive)", k, "pct", source=FIC)
+    b.blank()
+    b.header("Value", ["Value"])
+    b.target("f", "Fair 1-year rate, 1 year forward", fwd, "pct", "(1 + s2)^2 / (1 + s1) - 1", "=(1+{s2})^2/(1+{s1})-1")
+    b.target("v", "Value of receiving the dealer rate today (millions)", pay, "num", "N (K - F) / (1 + F), discounted one year at s1", "={n}*({k}-{f})/(1+{f})/(1+{s1})", bold=True, abs_tol=0.005)
+    return _done("Price a forward rate agreement", "Find the fair FRA rate from the spot curve and value a dealer's quote.",
+                 b, "An FRA locks in a future borrowing rate", "The fair FRA rate is the forward rate the curve already implies. Settlement is paid at the start of the period, so the rate difference is discounted by one period of the forward rate, then back to today.",
+                 [("Forward", "(1 + s_2)^2 / (1 + s_1) - 1"), ("FRA value", "N (K - F) / (1 + F) / (1 + s_1)")],
+                 f"The curve implies {fwd:.2%}; receiving {k:.2%} is worth {pay:.3f} million today.",
+                 "Rates desks quote and hedge FRAs and short-dated swaps from the forward curve.",
+                 "Receive when the quote is above fair, pay when below.", H("Quote above fair" if pay > 0 else "Quote below fair", "good" if pay > 0 else "watch"),
+                 ["The forward sits above the 1-year spot because the curve slopes up.", "One basis point on 50 million for a year is about 4,700 dollars."], [340, 120])
+
+
+def p_repo(_: Ctx) -> Built:
+    face, px0, px1, cpn, repo, days, hair = 20.0, 99.40, 99.85, 0.0475, 0.0435, 30, 0.02
+    cost = face * 1e6 * px0 / 100
+    fin = cost * (1 - hair)
+    accr = face * 1e6 * cpn * days / 360
+    intr = fin * repo * days / 360
+    pnl = face * 1e6 * (px1 - px0) / 100 + accr - intr
+    b = SheetBuilder(2)
+    b.header("Repo-financed bond position (fictional)", ["Value"])
+    b.given("f", "Face (millions)", face, "num", source=FIC)
+    b.given("p0", "Clean price today", px0, "num", source=FIC)
+    b.given("p1", "Clean price in 30 days", px1, "num", source=FIC)
+    b.given("c", "Coupon", cpn, "pct", source=FIC)
+    b.given("r", "Repo rate", repo, "pct", source=FIC)
+    b.given("d", "Days held (actual/360)", days, "num", source=FIC)
+    b.given("h", "Haircut", hair, "pct", source=FIC)
+    b.blank()
+    b.header("P&L in USD", ["Value"])
+    b.target("cost", "Purchase cost", cost, "num", "Face x 1m x price / 100", "={f}*1000000*{p0}/100", abs_tol=1)
+    b.target("fin", "Cash borrowed in repo", fin, "num", "Cost x (1 - haircut)", "={cost}*(1-{h})", abs_tol=1)
+    b.target("eq", "Your own cash needed", cost - fin, "num", "Cost - borrowed", "={cost}-{fin}", abs_tol=1)
+    b.target("acc", "Coupon accrued", accr, "num", "Face x 1m x coupon x days / 360", "={f}*1000000*{c}*{d}/360", abs_tol=1)
+    b.target("int", "Repo interest", intr, "num", "Borrowed x repo x days / 360", "={fin}*{r}*{d}/360", abs_tol=1)
+    b.target("pnl", "Total P&L", pnl, "num", "Price gain + accrual - repo interest", "={f}*1000000*({p1}-{p0})/100+{acc}-{int}", bold=True, abs_tol=1)
+    b.target("roe", "Return on your own cash (30 days)", pnl / (cost - fin), "pct", "P&L / own cash", "={pnl}/{eq}")
+    return _done("Repo financing P&L", "Buy a bond with borrowed cash, hold it 30 days, and work out the P&L and the return on your own money.",
+                 b, "Repo is how desks fund bonds", "In a repo you sell the bond and agree to buy it back, which is a secured loan. The haircut is the part you fund yourself, so leverage magnifies both the carry and the price move.",
+                 [("Repo interest", "Cash borrowed x rate x days / 360"), ("P&L", "Price change + accrued coupon - repo interest")],
+                 f"The trade makes {pnl:,.0f} dollars, a {pnl / (cost - fin):.1%} return on {cost - fin:,.0f} dollars of your own cash in a month.",
+                 "Government bond and basis traders live on repo funding.",
+                 "Positive carry helps, but leverage means a small price drop wipes out the month.", H("Leveraged carry", "watch"),
+                 ["The haircut sets leverage at about 50 times.", "Most of the P&L is the price move, not carry."], [320, 140])
+
+
+def p_breakeven(_: Ctx) -> Built:
+    nom, real, view = 0.0445, 0.0195, 0.0290
+    be = (1 + nom) / (1 + real) - 1
+    b = SheetBuilder(2)
+    b.header("10-year bonds (fictional)", ["Value"])
+    b.given("n", "Nominal treasury yield", nom, "pct", source=FIC)
+    b.given("r", "Inflation-linked (real) yield", real, "pct", source=FIC)
+    b.given("v", "Your inflation forecast", view, "pct", source=FIC)
+    b.blank()
+    b.header("Breakeven", ["Value"])
+    b.target("be", "Breakeven inflation", be, "pct", "(1 + nominal) / (1 + real) - 1", "=(1+{n})/(1+{r})-1", bold=True)
+    b.target("ap", "Approximate breakeven", nom - real, "pct", "Nominal - real", "={n}-{r}")
+    b.target("edge", "Your view minus breakeven", view - be, "pct", "Forecast - breakeven", "={v}-{be}")
+    return _done("Breakeven inflation", "Read the inflation rate the market prices between nominal and inflation-linked bonds.",
+                 b, "Two bonds, one inflation bet", "A nominal bond pays a fixed yield; an inflation-linked bond pays a real yield plus realised inflation. They earn the same if inflation equals the breakeven, by the Fisher relation.",
+                 [("Fisher", "(1 + nominal) = (1 + real)(1 + inflation)")],
+                 f"The market prices {be:.2%} inflation; your {view:.2%} forecast is {(view - be) * 10000:+.0f} bp away.",
+                 "Inflation and rates traders, and central banks, watch breakevens daily.",
+                 "If you expect more inflation than the breakeven, own the linker over the nominal.", H("Linker looks cheap" if view > be else "Nominal looks better", "info"),
+                 ["The simple difference understates breakeven slightly.", "Liquidity premia make linkers trade a little cheap."], [320, 120])
+
+
+def p_ev_bridge(_: Ctx) -> Built:
+    px, sh, debt, pref, nci, cash, ebitda = 54.0, 310.0, 4200.0, 300.0, 250.0, 1350.0, 2100.0
+    eq = px * sh
+    ev = eq + debt + pref + nci - cash
+    b = SheetBuilder(2)
+    b.header("Target (fictional, USD millions)", ["Value"])
+    b.given("px", "Share price", px, "num", source=FIC)
+    b.given("sh", "Diluted shares (millions)", sh, "num", source=FIC)
+    b.given("d", "Total debt", debt, "usd_m", source=FIC)
+    b.given("pf", "Preferred stock", pref, "usd_m", source=FIC)
+    b.given("nci", "Non-controlling interest", nci, "usd_m", source=FIC)
+    b.given("c", "Cash and equivalents", cash, "usd_m", source=FIC)
+    b.given("e", "EBITDA", ebitda, "usd_m", source=FIC)
+    b.blank()
+    b.header("Bridge", ["Value"])
+    b.target("eq", "Equity value", eq, "usd_m", "Price x diluted shares", "={px}*{sh}")
+    b.target("ev", "Enterprise value", ev, "usd_m", "Equity + debt + preferred + NCI - cash", "={eq}+{d}+{pf}+{nci}-{c}", bold=True)
+    b.target("m", "EV / EBITDA", ev / ebitda, "x", "EV / EBITDA", "={ev}/{e}", abs_tol=0.01)
+    return _done("Equity value to enterprise value", "Bridge from market cap to enterprise value, the number every multiple uses.",
+                 b, "EV is the price of the whole business", "Enterprise value is what you would pay for all the capital: equity plus every other claim, less the cash you get. It pairs with EBITDA because both belong to all capital providers.",
+                 [("EV bridge", "Equity + debt + preferred + NCI - cash")],
+                 f"Equity of {eq:,.0f} million becomes an EV of {ev:,.0f} million, {ev / ebitda:.2f}x EBITDA.",
+                 "Every comps table, pitch and merger model starts with this bridge.",
+                 "Use diluted shares and include every claim senior to common equity.", H(f"{ev / ebitda:.1f}x EBITDA", "info"),
+                 ["Leaving out NCI overstates the multiple's denominator match.", "Cash is netted because the buyer gets it."], [320, 120])
+
+
+def p_exchange(_: Ctx) -> Built:
+    pa, sha, pt, sht, prem = 80.0, 500.0, 36.0, 200.0, 0.30
+    offer = pt * (1 + prem)
+    ratio = offer / pa
+    new = ratio * sht
+    own_t = new / (sha + new)
+    b = SheetBuilder(2)
+    b.header("All-stock merger (fictional)", ["Value"])
+    b.given("pa", "Acquirer share price", pa, "num", source=FIC)
+    b.given("sa", "Acquirer shares (millions)", sha, "num", source=FIC)
+    b.given("pt", "Target share price", pt, "num", source=FIC)
+    b.given("st", "Target shares (millions)", sht, "num", source=FIC)
+    b.given("pr", "Offer premium", prem, "pct", source=FIC)
+    b.blank()
+    b.header("Terms", ["Value"])
+    b.target("op", "Offer price per target share", offer, "num", "Target price x (1 + premium)", "={pt}*(1+{pr})", abs_tol=0.01)
+    b.target("er", "Exchange ratio (acquirer shares per target share)", ratio, "num", "Offer price / acquirer price", "={op}/{pa}", abs_tol=0.0005)
+    b.target("ns", "New acquirer shares issued (millions)", new, "num", "Ratio x target shares", "={er}*{st}", abs_tol=0.05)
+    b.target("own", "Target holders' share of the combined company", own_t, "pct", "New shares / (acquirer shares + new)", "={ns}/({sa}+{ns})", bold=True)
+    return _done("Exchange ratio and ownership", "Set the exchange ratio for an all-stock deal and see who owns the combined company.",
+                 b, "Paying in shares hands over ownership", "In a stock deal the target's holders receive acquirer shares. The exchange ratio fixes how many, so it decides how the combined company is split.",
+                 [("Exchange ratio", "Offer price / acquirer price"), ("Ownership", "New shares / total shares")],
+                 f"At a 30% premium, target holders get {ratio:.4f} shares each and own {own_t:.1%} of the combined company.",
+                 "Boards negotiate the ratio and the pro forma ownership in every stock merger.",
+                 "A fixed ratio shares price risk; a fixed value protects the target.", H(f"{own_t:.0%} to target holders", "info"),
+                 ["The premium transfers ownership, not just cash value.", "A collar can cap how far the ratio moves."], [340, 120])
+
+
+DEALS = [("Rowan Foods / Fernhill", 3400.0, 310.0), ("Kestrel Brands / Lumen", 1900.0, 165.0), ("Cobalt Pantry / Arden", 5200.0, 455.0), ("Marlow Snacks / Ivy", 1250.0, 120.0)]
+
+
+def p_precedents(_: Ctx) -> Built:
+    ev = [d[1] for d in DEALS]
+    eb = [d[2] for d in DEALS]
+    m = [a / c for a, c in zip(ev, eb, strict=True)]
+    lo, hi = min(m), max(m)
+    srt = sorted(m)
+    med = (srt[1] + srt[2]) / 2
+    teb, nd, sh = 520.0, 900.0, 150.0
+    b = SheetBuilder(5)
+    b.header("Precedent deals (fictional, USD millions)", [d[0] for d in DEALS])
+    b.given("ev", "Deal enterprise value", ev, "usd_m", source=FIC)
+    b.given("eb", "Target LTM EBITDA", eb, "usd_m", source=FIC)
+    b.target("m", "EV / EBITDA paid", m, "x", "EV / EBITDA", "={ev}/{eb}", abs_tol=0.01)
+    b.blank()
+    b.header("Range for Evergreen Kitchens", ["Value"])
+    b.given("teb", "Target EBITDA", teb, "usd_m", source=FIC)
+    b.given("nd", "Net debt", nd, "usd_m", source=FIC)
+    b.given("sh", "Shares (millions)", sh, "num", source=FIC)
+    b.target("lo", "Low: value per share at the lowest multiple", (lo * teb - nd) / sh, "num", "(MIN x EBITDA - net debt) / shares", "=(MIN({m:B}:{m:E})*{teb}-{nd})/{sh}", abs_tol=0.05)
+    b.target("md", "Mid: at the median multiple", (med * teb - nd) / sh, "num", "MEDIAN is the mean of the middle two of four", "=((SUM({m:B}:{m:E})-MIN({m:B}:{m:E})-MAX({m:B}:{m:E}))/2*{teb}-{nd})/{sh}", bold=True, abs_tol=0.05)
+    b.target("hi", "High: at the highest multiple", (hi * teb - nd) / sh, "num", "(MAX x EBITDA - net debt) / shares", "=(MAX({m:B}:{m:E})*{teb}-{nd})/{sh}", abs_tol=0.05)
+    return _done("Precedent transactions", "Value a target from what buyers paid in four past deals, as a low, mid and high range.",
+                 b, "What control has cost before", "Precedent multiples include a control premium, so they usually sit above trading comps. Bankers show them as a range on the football field.",
+                 [("Implied value", "(Deal multiple x EBITDA - net debt) / shares")],
+                 f"Precedents imply {(lo * teb - nd) / sh:.2f} to {(hi * teb - nd) / sh:.2f} per share, with a median of {(med * teb - nd) / sh:.2f}.",
+                 "Fairness opinions and sell-side pitches always show a precedents bar.",
+                 "Compare the mid with the trading comps value to size the control premium.", H(f"Median {med:.1f}x", "info"),
+                 ["Multiples cluster between 10x and 11.5x.", "Older deals may reflect a different rate environment."], [300, 125, 125, 125, 125])
+
+
+PRO += [
+    ("fra", "Price a forward rate agreement", "Fixed income", "Forward pricing", p_fra),
+    ("repo", "Repo financing P&L", "Fixed income", "Funding and leverage", p_repo),
+    ("breakeven", "Breakeven inflation", "Fixed income", "Fisher relation", p_breakeven),
+    ("ev-bridge", "Equity value to enterprise value", "Banking", "Capital bridge", p_ev_bridge),
+    ("exchange-ratio", "Exchange ratio and ownership", "Banking", "Stock consideration", p_exchange),
+    ("precedents", "Precedent transactions", "Banking", "Control multiples", p_precedents),
+]

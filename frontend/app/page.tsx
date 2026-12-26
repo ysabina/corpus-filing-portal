@@ -216,7 +216,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
           {view === "own" && <Own />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
         </div>
-        <MarketStrip onOpen={(cik) => { setDir("fwd"); setOpenCik({ cik, n: Date.now() }); setView("companies"); }} />
+        {view === "dashboard" && <MarketStrip onOpen={(cik) => { setDir("fwd"); setOpenCik({ cik, n: Date.now() }); setView("companies"); }} />}
       </main>
     </div>
   );

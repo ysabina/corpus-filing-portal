@@ -1,5 +1,5 @@
 // What the learner tells us about themselves, kept in this browser only.
-export type Todo = { id: string; text: string; done: boolean; auto?: boolean };
+export type Todo = { id: string; text: string; done: boolean; auto?: boolean; career?: string; target?: string; kind?: string };
 const NAME = "corpus.me.name", TODO = "corpus.me.todos", CAREER = "corpus.me.career";
 export const ME_CHANGED = "corpus:me";
 const stampAt = (f: string) => { try { const a = JSON.parse(localStorage.getItem("corpus.me.at") ?? "{}"); a[f] = new Date().toISOString(); localStorage.setItem("corpus.me.at", JSON.stringify(a)); } catch { /* ignore */ } };

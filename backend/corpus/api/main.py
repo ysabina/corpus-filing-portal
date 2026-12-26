@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|me/state|interviews(/evaluate)?|cases/[^/]+/assistant)$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief))$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -81,7 +81,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
     # Shared caches may keep public reference data that is the same for everyone; anything personal,
     # any write and any error is never stored.
     PUBLIC_CACHE = [(re.compile(r"^/v1/(careers(/[a-z-]+)?|catalog/tree-spec|toolkit|lessons)$"), 3600),
-                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
+                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/careers/[a-z-]+/news$"), 1800), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
 
     def cache_policy(method: str, path: str, status: int) -> str:
         if method == "GET" and status == 200:
@@ -584,6 +584,28 @@ def make_app(database_url: str | None = None) -> FastAPI:
         except coach.CoachError as e:
             raise ApiError(e.status, e.code, e.message) from None
 
+    from corpus.careers import debrief as debrief_mod
+
+    class DebriefIn(BaseModel):
+        text: str = Field(min_length=1, max_length=3000)
+        name: str = Field(default="", max_length=40)
+
+    @app.post("/v1/cases/{case_id}/debrief")
+    def case_debrief(case_id: str, body: DebriefIn, request: Request, s: Session = Depends(db)):
+        try:
+            return debrief_mod.evaluate(s, int(request.state.user["sub"]), case_id, body.text, body.name)
+        except debrief_mod.DebriefError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    @app.get("/v1/careers/{cid}/news")
+    def career_news(cid: str):
+        from corpus.market import career_news as cn
+        c = careers.BY_ID.get(cid)
+        if not c:
+            raise ApiError(404, "career_not_found", f"No career {cid}")
+        return {"items": cn.for_tickers(cid, c.tickers), "tickers": c.tickers,
+                "source": "Yahoo Finance via yfinance, for personal study"}
+
     class OwnIn(BaseModel):
         inputs: dict[str, float | None] = Field(max_length=20)
         values: dict[str, float | None] = Field(default_factory=dict, max_length=40)
@@ -603,9 +625,12 @@ def make_app(database_url: str | None = None) -> FastAPI:
         return spec | {"grade": ch.grade(built, body.values, body.reveal)} if (body.values or body.reveal) else spec
 
     @app.get("/v1/news")
-    def news():
+    def news(s: Session = Depends(db)):
         try:
-            return news_mod.latest(fetcher())
+            out = news_mod.latest(fetcher())
+            ciks = {i["cik"] for i in out["items"]}
+            sites = {c.cik: c.website for c in s.scalars(select(CatalogCompany).where(CatalogCompany.cik.in_(ciks)))}
+            return out | {"items": [i | {"domain": cat.domain_of(sites.get(i["cik"]))} for i in out["items"]]}
         except Exception:
             raise ApiError(503, "news_unavailable", "Filing news is unavailable right now") from None
 

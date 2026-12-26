@@ -105,3 +105,34 @@ def test_state_sync_merges_safely(session):
     assert c.get("/v1/me/state").json()["fields"]["career"]["v"] == "credit-analyst"
     big = {"todos": {"v": [{"text": "x" * 1000}] * 100, "at": "2026-12-27"}}
     assert c.post("/v1/me/state", json={"fields": big}).status_code == 413
+
+
+def test_new_careers_meta_and_images():
+    from corpus.careers.catalog import CAREERS, IMAGES, SIM
+    from corpus.challenges.problems import BY_ID
+    assert len(CAREERS) == 12
+    for c in CAREERS:
+        assert c.department and c.offices and c.side_effects and c.tickers and c.character
+        assert all(p in BY_ID for p in c.skills)
+        for k in c.cases:
+            assert k.id in SIM and k.id in IMAGES and "{name}" in SIM[k.id]["messages"][0][1]
+            right, why = k.decide()
+            assert 0 <= right < len(k.options) and why
+
+
+def test_debrief_rubric_fallback():
+    from corpus.careers.debrief import _fallback
+    weak = _fallback("rt-fra", "I did it", "Sabina")
+    strong = _fallback("rt-fra", "I bootstrapped the one and two year spots from the par yields, found the fair FRA rate "
+                       "near five percent, valued the dealer quote and decided to receive the dealer's 5.60% because the numbers "
+                       "show the quote is above fair, using the forward rate and discounting", "Sabina")
+    assert weak["score"] <= 1 < strong["score"] and "Sabina" in strong["reply"]
+
+
+def test_career_news_filters_hosts():
+    from corpus.market.career_news import for_tickers
+    raw = [{"content": {"title": "Rates rally", "pubDate": "2026-12-20T10:00:00Z", "canonicalUrl": {"url": "https://finance.yahoo.com/a"},
+                        "thumbnail": {"resolutions": [{"width": 170, "url": "https://evil.example/x.jpg"}]}, "provider": {"displayName": "Reuters"}}},
+           {"content": {"title": "Bad link", "canonicalUrl": {"url": "javascript:alert(1)"}}}]
+    out = for_tickers("t-test", ["TLT"], loader=lambda t: raw)
+    assert [i["title"] for i in out] == ["Rates rally"] and out[0]["image"] == ""

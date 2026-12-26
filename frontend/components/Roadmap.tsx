@@ -4,12 +4,19 @@
 // the background stories walks from the last stop you finished to the next one, then waits there.
 
 import { useEffect, useMemo, useRef } from "react";
-import { GROUND, person } from "@/components/LineScene";
+import Avatar from "@/components/Avatar";
 import { run } from "@/lib/lineart/ink";
-import { caseKey, type CareerMeta } from "@/lib/careers";
+import { caseKey, type CareerMeta, type Character } from "@/lib/careers";
 import { LEVEL, type ProblemMeta, type Progress } from "@/lib/problems";
 
 export type Stop = { key: string; label: string; kind: "skill" | "case" | "interview"; done: boolean; target: string; level?: number };
+
+// Checkpoints group the trail into stages; each is cleared when all its stops are done.
+export const STAGES = ["Foundations", "Desk ready", "Live cases", "Final round"] as const;
+export const stageOf = (s: Stop) => (s.kind === "interview" ? 3 : s.kind === "case" ? 2 : (s.level ?? 1) >= 4 ? 1 : 0);
+export function stages(stops: Stop[]) {
+  return STAGES.map((name, i) => { const in_ = stops.filter((s) => stageOf(s) === i); return { name, total: in_.length, done: in_.filter((s) => s.done).length }; }).filter((g) => g.total);
+}
 
 export function stopsFor(c: CareerMeta, prog: Record<string, Progress>, problems: Map<string, ProblemMeta>, interview: number | undefined): Stop[] {
   const solved = new Set(Object.entries(prog).filter(([, p]) => p?.solved).map(([k]) => k.split("@")[0]));
@@ -40,7 +47,7 @@ const seg = (a: [number, number], b: [number, number]) => {
   return `M${a[0]} ${a[1]} C${a[0] + side * 90} ${a[1]} ${b[0] + side * 90} ${b[1]} ${b[0]} ${b[1]}`;
 };
 
-export default function Roadmap({ stops, onOpen, name }: { stops: Stop[]; onOpen: (s: Stop) => void; name?: string }) {
+export default function Roadmap({ stops, onOpen, name, ch, rank = 0 }: { stops: Stop[]; onOpen: (s: Stop) => void; name?: string; ch?: Character; rank?: number }) {
   const pts = useMemo(() => layout(stops.length), [stops.length]);
   const H = 95 + Math.ceil(stops.length / PER) * ROWH - 40;
   const here = Math.max(0, stops.findIndex((s) => !s.done) === -1 ? stops.length - 1 : stops.findIndex((s) => !s.done));
@@ -51,28 +58,19 @@ export default function Roadmap({ stops, onOpen, name }: { stops: Stop[]; onOpen
 
   useEffect(() => {
     const host = walkerRef.current; if (!host) return;
-    host.replaceChildren();
-    const inner = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    host.appendChild(inner);
-    const p = person(inner, { coat: "#5f8f96", hair: "bun", bag: true, scarf: "#b3412d" });
-    const S = 0.72;
     const from = Math.max(0, here - 1), path = here > 0 ? segRefs.current[here - 1] : null;
     const len = path?.getTotalLength() ?? 0;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let walked = reduce || !path ? 1 : 0, last: [number, number] = pts[from];
-    const placeAt = (x: number, y: number) => host.setAttribute("transform", `translate(${(x - 42 * S).toFixed(1)} ${(y + 2 - GROUND * S).toFixed(1)}) scale(${S})`);
-    let dir: 1 | -1 = 1;
+    let walked = reduce || !path ? 1 : 0;
+    const placeAt = (x: number, y: number, hop: number) => host.setAttribute("transform", `translate(${(x - 22).toFixed(1)} ${(y - 62 - hop).toFixed(1)})`);
     const frame = (t: number, dt: number) => {
-      let x: number, y: number, go = 0, wave = 0;
+      let x: number, y: number, hop = 0;
       if (walked < 1 && path) {
         walked = Math.min(1, walked + dt / 2.2);
         const q = path.getPointAtLength(len * (1 - (1 - walked) ** 2));
-        x = q.x; y = q.y; go = 1;
-        if (Math.abs(x - last[0]) > 0.3) dir = x > last[0] ? 1 : -1;
-      } else { [x, y] = pts[here]; wave = (t % 6) > 4.8 ? 1 : 0; }
-      last = [x, y];
-      p.update(t, dt, 0, dir, go, wave);
-      placeAt(x, y);
+        x = q.x; y = q.y; hop = Math.abs(Math.sin(t * 9)) * 5;
+      } else { [x, y] = pts[here] ?? pts[from]; hop = Math.max(0, Math.sin(t * 2.2)) * 2; }
+      placeAt(x, y, hop);
     };
     if (reduce) { frame(0, 1 / 60); return; }
     const stop = run(frame);
@@ -110,11 +108,26 @@ export default function Roadmap({ stops, onOpen, name }: { stops: Stop[]; onOpen
               </g>
             );
           })}
-          <g ref={walkerRef} aria-hidden="true" style={{ pointerEvents: "none" }} />
+          {stops.map((s, i) => {
+            if (i === 0 || stageOf(s) === stageOf(stops[i - 1])) return null;
+            const [x, y] = pts[i], [px, py] = pts[i - 1];
+            const cx = (x + px) / 2, cy = (y + py) / 2 - 8;
+            const cleared = stops.filter((t) => stageOf(t) === stageOf(stops[i - 1])).every((t) => t.done);
+            return (
+              <g key={`cp-${i}`} aria-label={`Checkpoint: ${STAGES[stageOf(stops[i - 1])]} ${cleared ? "cleared" : "not cleared"}`} role="img">
+                <path d={`M${cx} ${cy + 10} L${cx} ${cy - 22}`} stroke="var(--ink)" strokeWidth="1.6" />
+                <path d={`M${cx} ${cy - 22} L${cx + 16} ${cy - 17} L${cx} ${cy - 12} Z`} fill={cleared ? "var(--pos)" : "var(--surface)"} stroke="var(--ink)" strokeWidth="1.2" />
+                <text x={cx} y={cy - 28} textAnchor="middle" fontSize="10.5" fill="var(--muted)">{STAGES[stageOf(s)]}</text>
+              </g>
+            );
+          })}
+          <g ref={walkerRef} aria-hidden="true" style={{ pointerEvents: "none" }}>
+            {ch && <Avatar ch={ch} rank={rank} size={44} />}
+          </g>
         </svg>
       </div>
       <figcaption className="mt-2 text-[12.5px] text-[var(--muted)]">
-        {name ? `${name}, you are` : "You are"} at stop {Math.min(here + 1, stops.length)} of {stops.length}. Circles are skills, diamonds are cases, the flag is the interview.
+        {name ? `${name}, you are` : "You are"} at stop {Math.min(here + 1, stops.length)} of {stops.length}. Circles are skills, diamonds are cases, the flag is the interview. Checkpoints: {stages(stops).map((g) => `${g.name} ${g.done}/${g.total}`).join(", ")}.
       </figcaption>
     </figure>
   );

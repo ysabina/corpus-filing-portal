@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Avatar from "@/components/Avatar";
 import Interview from "@/components/Interview";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
@@ -8,6 +9,9 @@ import Simulation from "@/components/Simulation";
 import { getCareer, getName, setCareer } from "@/lib/me";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerSpec, type CaseSpec } from "@/lib/careers";
 import { LEVEL, loadProgress, papi, type ProblemMeta } from "@/lib/problems";
+import { rankOf, xpOf } from "@/lib/rank";
+
+const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-side", "Corporate", "Risk"];
 
 type Tab = "map" | "job" | "cases" | "interview";
 
@@ -22,6 +26,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   const [problems, setProblems] = useState<Map<string, ProblemMeta>>(new Map());
   const [open, setOpen] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     capi.list().then((r) => { setList(r.careers); setSel((s) => s ?? r.careers[0]?.id ?? null); })
@@ -39,46 +44,69 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   const sims = useMemo(() => loadSims(), [tick]);
   const solvedIds = useMemo(() => new Set(Object.entries(prog).filter(([, p]) => p?.solved).map(([k]) => k.split("@")[0])), [prog]);
 
-  if (sim && spec) return <Simulation k={sim} career={spec.title} problems={problems} signedIn={signedIn} onSignIn={onSignIn} onExit={() => { setSim(null); setTick((t) => t + 1); }} onSolved={() => setTick((t) => t + 1)} />;
+  if (sim && spec) return <Simulation k={sim} career={spec.title} problems={problems} signedIn={signedIn} onSignIn={onSignIn} onExit={() => { setSim(null); setTick((t) => t + 1); }} ch={spec.character} onSolved={() => setTick((t) => t + 1)} />;
   if (open) return <ProblemWorkspace key={open} id={open} onBack={() => setOpen(null)} onSolved={() => setTick((t) => t + 1)} backLabel={spec?.title ?? "Careers"} />;
 
+  const rank = rankOf(xpOf([...problems.values()], list, prog, sims)).i;
+  const shown = mine && !more ? list.filter((c) => c.id === mine) : list;
+  const groups = DEPTS.map((d) => [d, shown.filter((c) => c.department === d)] as const).filter(([, cs]) => cs.length);
   const r = spec ? readiness(spec, prog, ivs[spec.id]?.best) : null;
   return (
     <div className="flex h-full min-h-0">
       <aside aria-label="Careers" className="hidden w-72 shrink-0 overflow-auto border-r border-[var(--line)] md:block">
         <h1 className="px-5 pb-2 pt-6 text-[20px] font-bold tracking-[-0.015em]">Careers</h1>
         <p className="px-5 pb-3 text-[12.5px] text-[var(--muted)]">Roles that value things for a living.</p>
-        <ul>
-          {list.map((c) => {
-            const rr = readiness(c, prog, ivs[c.id]?.best);
-            return (
-              <li key={c.id}>
-                <button onClick={() => { setSel(c.id); setTab("map"); }} aria-current={sel === c.id ? "true" : undefined}
-                  className={`w-full border-l-2 px-5 py-2.5 text-left ${sel === c.id ? "border-[var(--accent)] bg-[var(--hover)]" : "border-transparent hover:bg-[var(--hover)]"}`}>
-                  <span className="block text-[13.5px] font-medium leading-snug">{c.title}</span>
-                  <span className="mt-1 flex items-center gap-2">
-                    <span className="meter w-20"><i style={{ width: `${Math.max(rr.score * 100, 2)}%` }} /></span>
-                    <span className="num text-[11.5px] text-[var(--muted)]">{Math.round(rr.score * 100)}%</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {groups.map(([d, cs]) => (
+          <section key={d} aria-label={d}>
+            {(!mine || more) && <h2 className="px-5 pb-1 pt-3 text-[11.5px] font-semibold text-[var(--muted)]">{d}</h2>}
+            <ul>
+              {cs.map((c) => {
+                const rr = readiness(c, prog, ivs[c.id]?.best);
+                return (
+                  <li key={c.id}>
+                    <button onClick={() => { setSel(c.id); setTab("map"); }} aria-current={sel === c.id ? "true" : undefined}
+                      className={`flex w-full items-center gap-3 border-l-2 px-4 py-2 text-left ${sel === c.id ? "border-[var(--accent)] bg-[var(--hover)]" : "border-transparent hover:bg-[var(--hover)]"}`}>
+                      <Avatar ch={c.character} rank={c.id === mine ? rank : 0} size={30} title={c.title} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-medium leading-snug">{c.title}{c.id === mine && <span className="ml-1.5 text-[11px] text-[var(--pos)]">Yours</span>}</span>
+                        <span className="mt-1 flex items-center gap-2">
+                          <span className="meter w-16"><i style={{ width: `${Math.max(rr.score * 100, 2)}%` }} /></span>
+                          <span className="num text-[11.5px] text-[var(--muted)]">{Math.round(rr.score * 100)}%</span>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        {mine && (
+          <button onClick={() => setMore((m) => !m)} aria-expanded={more}
+            className="mx-4 mt-3 h-8 w-[calc(100%-2rem)] rounded-md border border-[var(--line)] bg-[var(--hover)] text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">
+            {more ? "Show only my career" : `More careers (${list.length - 1})`}
+          </button>
+        )}
       </aside>
       <main className="min-w-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-4xl px-6 pb-12 pt-6 md:px-8">
           <label className="mb-4 block md:hidden">
             <span className="text-[12px] text-[var(--muted)]">Career</span>
             <select value={sel ?? ""} onChange={(e) => setSel(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-[14px]">
-              {list.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              {DEPTS.map((d) => <optgroup key={d} label={d}>{list.filter((c) => c.department === d).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</optgroup>)}
             </select>
           </label>
           {err && <p role="alert" className="text-[14px] text-[var(--neg)]">{err}</p>}
           {!spec ? <p className="text-[14px] text-[var(--muted)]">Loading…</p> : (
             <div key={spec.id} className="rise">
-              <p className="text-[13px] font-medium text-[var(--term-cyan)]">{spec.where}</p>
-              <h2 className="mt-1 text-[24px] font-bold tracking-[-0.015em]">{spec.title}</h2>
+              <div className="flex items-center gap-4">
+                <span className={mine === spec.id ? "av-now" : ""}><Avatar ch={spec.character} rank={mine === spec.id ? rank : 0} size={60} title={`${spec.title} character`} /></span>
+                <div>
+                  <p className="text-[13px] font-medium text-[var(--term-cyan)]">{spec.department}, {spec.where}</p>
+                  <h2 className="mt-1 text-[24px] font-bold tracking-[-0.015em]">{spec.title}</h2>
+                  <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">Offices: {spec.offices.join(", ")}</p>
+                </div>
+              </div>
               {r && (
                 <p className="mt-2 text-[14px] text-[var(--ink-2)]">
                   <span className="num text-[22px] font-bold text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}.
@@ -99,9 +127,9 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                     <div className="mb-3 flex flex-wrap items-center gap-3">
                       {mine === spec.id
                         ? <span className="text-[13px] text-[var(--pos)]">This is your chosen career. It shows on your dashboard.</span>
-                        : <button onClick={() => { setCareer(spec.id); setMine(spec.id); }} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">Make this my career</button>}
+                        : <button onClick={() => { setCareer(spec.id); setMine(spec.id); setMore(false); }} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">Make this my career</button>}
                     </div>
-                    <Roadmap name={getName()} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best)}
+                    <Roadmap name={getName()} ch={spec.character} rank={mine === spec.id ? rank : 0} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best)}
                       onOpen={(st) => st.kind === "skill" ? setOpen(st.target) : st.kind === "case" ? setSim(spec.cases.find((c) => c.id === st.target) ?? null) : setTab("interview")} />
                   </div>
                 )}
@@ -169,7 +197,15 @@ function Job({ spec, problems, solved, missing, onOpen, onCases }: { spec: Caree
 
 function CaseTile({ k, best, done, onStart }: { k: CaseSpec; best?: number; done: boolean; onStart: () => void }) {
   return (
-    <li className="case-tile flex flex-col rounded-md border border-[var(--line)] p-4">
+    <li className="case-tile flex flex-col overflow-hidden rounded-md border border-[var(--line)]">
+      {k.image && (
+        <figure className="relative m-0 aspect-[16/9] overflow-hidden bg-[var(--hover)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={k.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <figcaption className="absolute bottom-1.5 left-2 rounded-sm bg-black/55 px-1.5 py-px text-[10.5px] text-white">Illustration</figcaption>
+        </figure>
+      )}
+      <div className="flex flex-1 flex-col p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-[15px] font-semibold">{k.title}</h3>
         {best != null && <span className={`num text-[13px] ${best >= 70 ? "text-[var(--pos)]" : "text-[var(--term-amber)]"}`}>Best {best}</span>}
@@ -180,6 +216,7 @@ function CaseTile({ k, best, done, onStart }: { k: CaseSpec; best?: number; done
         <button onClick={onStart} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">{done ? "Run again" : "Start simulation"}</button>
         {done && <span className="text-[12px] text-[var(--pos)]">Solved</span>}
         <span className="ml-auto text-[11px] font-bold text-[var(--term-amber)]">FICTIONAL</span>
+      </div>
       </div>
     </li>
   );

@@ -3,9 +3,13 @@ import { stamp } from "./sync";
 import type { Progress } from "./problems";
 
 export type SimSpec = { md: string; minutes: number; scene: string; owns: string[]; messages: { at: number; text: string }[] };
-export type CaseSpec = { id: string; title: string; situation: string; steps: string[]; question: string; options: string[]; sim: SimSpec };
+export type CaseSpec = { id: string; title: string; situation: string; steps: string[]; question: string; options: string[]; sim: SimSpec; image: string };
+export type Character = { kind: string; hair: string; skin: number; accent: string };
+export type SideEffect = { label: string; up: boolean };
+export type CareerNews = { title: string; summary: string; date: string; provider: string; url: string; image: string; ticker: string };
+export type DebriefResult = { score: number; covered: string[]; missing: string[]; reply: string; why: string; scorer: string };
 export type QuestionSpec = { id: string; kind: "technical" | "market" | "behavioural"; text: string };
-export type CareerMeta = { id: string; title: string; where: string; nature: string; skills: string[]; cases: { id: string; title: string }[] };
+export type CareerMeta = { id: string; title: string; where: string; nature: string; skills: string[]; cases: { id: string; title: string; image: string }[]; department: string; offices: string[]; character: Character; side_effects: SideEffect[] };
 export type CareerSpec = Omit<CareerMeta, "cases"> & { day: string[]; deliverables: string[]; next_reading: string[]; cases: CaseSpec[]; questions: QuestionSpec[] };
 export type Decision = { correct: boolean; answer: number; explanation: string };
 export type AnswerEval = { id: string; score: number; covered: string[]; missing: string[]; feedback: string };
@@ -17,6 +21,9 @@ export const capi = {
   decide: (caseId: string, choice: number) => request<Decision>(`/v1/cases/${caseId}/decide`, { method: "POST", body: JSON.stringify({ choice }) }),
   coach: (caseId: string, question: string, name: string) =>
     request<{ answer: string; provider: string }>(`/v1/cases/${caseId}/assistant`, { method: "POST", body: JSON.stringify({ question, name }) }),
+  news: (id: string) => cachedGet<{ items: CareerNews[]; source: string }>(`/v1/careers/${id}/news`, 30 * 60_000),
+  debrief: (caseId: string, text: string, name: string) =>
+    request<DebriefResult>(`/v1/cases/${caseId}/debrief`, { method: "POST", body: JSON.stringify({ text, name }) }),
   evaluate: (career: string, answers: Record<string, string>) =>
     request<InterviewResult>("/v1/interviews/evaluate", { method: "POST", body: JSON.stringify({ career, answers }) }),
 };

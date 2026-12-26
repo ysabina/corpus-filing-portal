@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import LineScene from "@/components/LineScene";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
-import { capi, caseKey, saveSim, simScore, type CaseSpec, type Decision } from "@/lib/careers";
+import VoiceDebrief from "@/components/VoiceDebrief";
+import { capi, caseKey, saveSim, simScore, type CaseSpec, type Character, type Decision } from "@/lib/careers";
+import { hush, speak } from "@/lib/voice";
 import { getName } from "@/lib/me";
 import { loadProgress, saveProgress, type ProblemMeta } from "@/lib/problems";
 
@@ -12,8 +13,8 @@ type Mail = { text: string; from: string; you?: boolean };
 
 const mmss = (s: number) => `${s < 0 ? "-" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, "0")}`;
 
-export default function Simulation({ k, career, problems, signedIn, onSignIn, onExit, onSolved }: {
-  k: CaseSpec; career: string; problems: Map<string, ProblemMeta>; signedIn: boolean; onSignIn: () => void; onExit: () => void; onSolved: () => void;
+export default function Simulation({ k, career, problems, signedIn, onSignIn, onExit, onSolved, ch }: {
+  ch: Character; k: CaseSpec; career: string; problems: Map<string, ProblemMeta>; signedIn: boolean; onSignIn: () => void; onExit: () => void; onSolved: () => void;
 }) {
   const name = getName() || "there";
   const fill = (t: string) => t.replaceAll("{name}", name);
@@ -29,6 +30,8 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const inbox = useRef<HTMLOListElement>(null);
+  const [voice, setVoice] = useState(false);
+  const spoken = useRef(0);
 
   useEffect(() => {
     if (phase !== "work") return;
@@ -46,6 +49,14 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
     ...extra,
   ];
   useEffect(() => { inbox.current?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [mails.length]);
+  // read new MD messages aloud when voice is on
+  const mdMails = mails.filter((m) => m.from === k.sim.md);
+  useEffect(() => {
+    if (phase !== "work") return;
+    if (voice && mdMails.length > spoken.current) speak(mdMails[mdMails.length - 1].text, k.sim.md);
+    spoken.current = mdMails.length;
+  }, [mdMails.length, voice, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => hush(), []);
 
   async function ask() {
     if (!q.trim()) return;
@@ -77,7 +88,13 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
         <h1 className="mt-1 text-[26px] font-bold tracking-[-0.015em]">{k.title}</h1>
         <div className="mt-5 grid gap-8 md:grid-cols-[1.2fr_1fr]">
           <div>
-            <LineScene name={k.sim.scene} />
+            {k.image && (
+              <figure className="relative m-0 aspect-[16/9] overflow-hidden rounded-md bg-[var(--hover)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={k.image} alt="" className="scene-img h-full w-full object-cover" />
+                <figcaption className="absolute bottom-2 left-2 rounded-sm bg-black/55 px-1.5 py-px text-[11px] text-white">Illustration</figcaption>
+              </figure>
+            )}
             <p className="mt-4 text-[14.5px] leading-relaxed text-[var(--ink-2)]">
               <span className="mr-1.5 rounded-sm bg-[var(--term-amber)] px-1 py-px text-[10.5px] font-bold text-black">FICTIONAL</span>
               {k.situation.replace(/^FICTIONAL\.\s*/, "")}
@@ -93,6 +110,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
               {k.sim.owns.map((o, i) => <li key={o} className="flex gap-3"><span className="num w-4 shrink-0 text-[var(--muted)]">{i + 1}</span>{o}</li>)}
             </ol>
             <p className="mt-5 text-[13px] text-[var(--muted)]">Score = 50 for the right call + 30 × share of sheets solved + 20 × share of time left. The clock starts when you do.</p>
+            <label className="mt-4 flex items-center gap-2 text-[13px] text-[var(--ink-2)]"><input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} className="accent-[var(--accent)]" /> Hear {k.sim.md.split(" ")[0]}&apos;s messages out loud</label>
             <button onClick={() => setPhase("work")} className="lp-cta mt-4 h-10 rounded-md bg-[var(--accent)] px-5 text-[14px] font-semibold text-[var(--surface)]">Start the clock</button>
           </div>
         </div>
@@ -114,6 +132,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
           <p className="text-[12px] text-[var(--muted)]">From {k.sim.md}</p>
           <p className="mt-1 text-[14.5px] leading-relaxed">{res.correct ? `Thanks ${name}, that's the right call. ` : `${name}, that's not right. `}{res.explanation}</p>
         </div>
+        <VoiceDebrief k={k} name={name} ch={ch} signedIn={signedIn} onSignIn={onSignIn} />
         <div className="mt-6 flex gap-3">
           <button onClick={onExit} className="h-9 rounded-md bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--surface)]">Back to cases</button>
           <button onClick={restart} className="h-9 rounded-md border border-[var(--line)] px-4 text-[13.5px] hover:bg-[var(--hover)]">Run it again</button>
@@ -129,6 +148,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
         <button onClick={onExit} className="text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">Leave</button>
         <span className="text-[13.5px] font-semibold">{k.title}</span>
         <span className="text-[12.5px] text-[var(--muted)]">{career}</span>
+        <button onClick={() => { setVoice((v) => !v); hush(); }} aria-pressed={voice} className="text-[12.5px] text-[var(--muted)] hover:text-[var(--ink)]">{voice ? "Voice on" : "Voice off"}</button>
         <span role="timer" aria-label="Time left" className={`num ml-auto text-[20px] font-bold ${left <= 0 ? "text-[var(--neg)]" : urgent ? "sim-urgent text-[var(--term-amber)]" : ""}`}>{mmss(left)}</span>
         <span className="h-1 w-32 overflow-hidden rounded bg-[var(--line)]" aria-hidden="true"><i className="block h-full bg-[var(--accent)]" style={{ transform: `scaleX(${Math.max(0, left / total)})`, transformOrigin: "left", transition: "transform 1s linear" }} /></span>
       </div>

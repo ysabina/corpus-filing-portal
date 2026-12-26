@@ -2,17 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { capi, saveInterview, type CareerSpec, type InterviewResult } from "@/lib/careers";
-
-// Browser speech: SpeechRecognition turns the answer into text, speechSynthesis reads the question.
-// Both are built into Chrome, Edge and Safari; elsewhere the learner types instead.
-type Rec = { continuous: boolean; interimResults: boolean; lang: string; start: () => void; stop: () => void;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-  onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
-const getRec = (): (new () => Rec) | null => {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-};
+import { getRec, speak as say, type Rec } from "@/lib/voice";
 
 const LIMIT = 120; // seconds per answer, the usual video-interview length
 const KIND: Record<string, string> = { technical: "Technical", market: "Markets", behavioural: "Behavioural" };
@@ -34,9 +24,7 @@ export default function Interview({ career, signedIn, onSignIn, onDone }: { care
 
   const speak = (text: string) => {
     if (!voice || typeof window === "undefined" || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.rate = 1; u.lang = "en-US";
-    window.speechSynthesis.speak(u);
+    say(text, career.title);
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (q && !res) speak(q.text); }, [i, res]);

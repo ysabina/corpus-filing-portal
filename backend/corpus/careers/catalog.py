@@ -13,11 +13,16 @@ from corpus.challenges.pro import (
     PEERS,
     p_accretion,
     p_beta,
+    p_breakeven,
     p_carry,
     p_comps,
     p_dv01,
+    p_ev_bridge,
+    p_exchange,
     p_expected_loss,
+    p_fra,
     p_fx_forward,
+    p_precedents,
     p_sculpt,
     p_sotp,
     p_spread_pd,
@@ -66,6 +71,11 @@ class Career:
     cases: list[Case] = field(default_factory=list)
     questions: list[Question] = field(default_factory=list)
     next_reading: list[str] = field(default_factory=list)
+    department: str = ""
+    offices: list[str] = field(default_factory=list)
+    character: dict = field(default_factory=dict)
+    side_effects: list[dict] = field(default_factory=list)
+    tickers: list[str] = field(default_factory=list)
 
 
 def _swap_case() -> tuple[int, str]:
@@ -118,7 +128,8 @@ def _comps_case() -> tuple[int, str]:
 
 def _sotp_case() -> tuple[int, str]:
     d = _val(p_sotp, "Conglomerate discount")
-    return (0 if d > 0.15 else 1), f"The group trades at a {d:.1%} discount to its parts, wide enough to argue for a separation."
+    return (0 if d > 0.15 else 1), (f"The group trades at a {d:.1%} discount to its parts, wide enough to argue for a separation." if d > 0.15
+                                  else f"The group trades at a {d:.1%} discount to its parts, close to the usual 10 to 15% conglomerate discount, so the market prices it fairly.")
 
 
 def _sculpt_case() -> tuple[int, str]:
@@ -337,6 +348,146 @@ CAREERS: list[Career] = [
         ["Damodaran, Investment Valuation", "IVS valuation standards"]),
 ]
 
+
+def _fra_case() -> tuple[int, str]:
+    f = _val(p_fra, "Fair 1-year")
+    v = _val(p_fra, "Value of receiving")
+    return (0 if v > 0 else 1), f"The curve implies {f:.2%}. Receiving 5.60% is worth {v:+.3f} million today, so take the dealer's rate."
+
+
+def _inflation_case() -> tuple[int, str]:
+    be = _val(p_breakeven, "Breakeven inflation")
+    return (0 if 0.029 > be else 1), f"Breakeven is {be:.2%}. Your 2.90% forecast is higher, so the inflation-linked bond should outperform."
+
+
+def _precedent_case() -> tuple[int, str]:
+    m = _val(p_ev_bridge, "EV / EBITDA")
+    ms = sorted(t.expected for t in p_precedents(None).targets if t.label.startswith("EV / EBITDA"))
+    if not ms:
+        b = p_precedents(None)
+        ms = sorted(v for t in b.targets if t.label.startswith("EV / EBITDA paid") for v in (t.expected if isinstance(t.expected, list) else [t.expected]))
+    med = (ms[len(ms) // 2 - 1] + ms[len(ms) // 2]) / 2 if ms else 0
+    return (0 if m < med else 1), f"The target trades at {m:.2f}x EBITDA against a precedent median of {med:.2f}x, so there is room to pay a control premium."
+
+
+def _exchange_case() -> tuple[int, str]:
+    o = _val(p_exchange, "Target holders")
+    i = 0 if o < 0.20 else 1 if o <= 0.25 else 2
+    return i, f"At a 30% premium the target's holders receive {o:.1%} of the combined company."
+
+
+def _levfin_case() -> tuple[int, str]:
+    lev = (4200.0 - 1350.0) / 2100.0
+    i = 0 if lev < 2 else 1 if lev <= 3 else 2
+    return i, f"Net debt of 2,850 million over EBITDA of 2,100 million is {lev:.2f}x, leaving room for new debt."
+
+
+_RT = next(c for c in CAREERS if c.id == "rates-trader")
+_RT.skills += ["fra", "repo", "breakeven"]
+_RT.cases += [
+    Case("rt-fra", "A corporate wants to lock next year's rate", "FICTIONAL. A client asks you to quote a 1x2 FRA on 50 million. Another dealer shows 5.60% and the curve bootstraps from par yields of 4.0% and 4.5%.",
+         ["bootstrap", "fra"], "Against the dealer's 5.60%, what do you do?", ["Receive the dealer's 5.60%", "Pay the dealer's 5.60%", "Pass, it is fair"], _fra_case),
+    Case("rt-inflation", "Nominals or linkers before the CPI print", "FICTIONAL. The 10-year nominal yields 4.45%, the inflation-linked 10-year 1.95%, and the desk economist forecasts 2.90% inflation.",
+         ["breakeven"], "Which bond do you own?", ["The inflation-linked bond", "The nominal treasury"], _inflation_case)]
+_IB = next(c for c in CAREERS if c.id == "ib-analyst")
+_IB.skills += ["ev-bridge", "exchange-ratio", "precedents"]
+_IB.cases += [
+    Case("ib-precedents", "Is the target cheap against past deals?", "FICTIONAL. The target has 310 million shares at 54.00, 4.2 billion of debt, 300 million of preferred, 250 million of NCI and 1.35 billion of cash. EBITDA is 2.1 billion. Four comparable deals were done in the last three years.",
+         ["ev-bridge", "precedents"], "Where does the target trade against precedents?", ["Below them, there is room to pay a premium", "Above them, a bid looks expensive"], _precedent_case),
+    Case("ib-stock", "Structure an all-stock offer", "FICTIONAL. The acquirer trades at 80.00 with 500 million shares. The target trades at 36.00 with 200 million shares, and the board proposes a 30% premium paid in stock.",
+         ["exchange-ratio"], "How much of the combined company do target holders own?", ["Under 20%", "20% to 25%", "Over 25%"], _exchange_case)]
+
+_Q = Question
+CAREERS += [
+    Career(
+        "lev-fin", "Leveraged finance analyst", "Investment bank leveraged finance desk",
+        "You arrange loans and high-yield bonds for buyouts and riskier companies. You size how much debt a business can carry, structure the tranches and pitch them to investors.",
+        ["Update leverage and coverage for live deals.", "Build debt capacity cases with the deal team.", "Draft lender presentations.", "Track where similar loans priced this week."],
+        ["Debt capacity model", "Credit memo", "Lender presentation"],
+        ["debt-capacity", "credit-memo", "lbo", "ev-bridge", "expected-loss", "spread-pd"],
+        [Case("lf-lev", "How much leverage is already there?", "FICTIONAL. The target has 4.2 billion of debt, 1.35 billion of cash and EBITDA of 2.1 billion. A sponsor wants to add debt to fund a dividend.",
+              ["ev-bridge", "debt-capacity"], "What is current net leverage?", ["Under 2x", "2x to 3x", "Over 3x"], _levfin_case)],
+        [_Q("lf1", TECH, "How do you decide how much debt a company can take on?", ["leverage multiple of EBITDA", "interest coverage", "free cash flow to repay", "covenants", "comparable deals"]),
+         _Q("lf2", TECH, "What is the difference between a term loan and a high-yield bond?", ["secured versus unsecured", "floating versus fixed", "covenants", "prepayment and call protection"]),
+         _Q("lf3", TECH, "Walk me through a simple LBO.", ["purchase price and sources and uses", "debt paydown from cash flow", "exit multiple", "IRR and money multiple"]),
+         _Q("lf4", MKT, "How do higher rates affect leveraged buyouts?", ["higher interest cost", "lower debt capacity", "lower purchase prices", "more equity needed"]),
+         _Q("lf5", MKT, "What are credit spreads telling you today?", ["level versus history", "default expectations", "risk appetite", "supply and demand"]),
+         _Q("lf6", BEH, "Tell me about a time you had to be the sceptic in a group.", ["specific situation", "the concern raised", "evidence used", "outcome"])],
+        ["Moyer, Distressed Debt Analysis", "Leveraged loan market weekly reviews"]),
+    Career(
+        "restructuring", "Restructuring analyst", "Advisory boutique restructuring team",
+        "You advise companies or creditors when debt can no longer be paid as planned. You build liquidity forecasts, value the business and work out who recovers what.",
+        ["Update the 13-week cash flow.", "Model recoveries by tranche.", "Prepare creditor materials.", "Join negotiation calls."],
+        ["13-week cash flow", "Recovery waterfall", "Creditor presentation"],
+        ["cash-rollforward", "three-statement", "debt-capacity", "expected-loss", "ev-bridge", "dcf"],
+        [Case("rx-liquidity", "Will the company run out of cash?", "FICTIONAL. A stressed borrower opens the year with 150 million of cash. Creditors ask whether it can fund the year without drawing its revolver.",
+              ["three-statement"], "Does the company fund itself this year?", ["Yes, cash rises", "No, it needs a revolver draw"], _three_case)],
+        [_Q("rx1", TECH, "What is a 13-week cash flow and why does it matter?", ["weekly receipts and disbursements", "liquidity runway", "covenant headroom", "used by lenders"]),
+         _Q("rx2", TECH, "How does absolute priority work in a recovery?", ["seniority order", "secured before unsecured", "equity last", "value breaks somewhere"]),
+         _Q("rx3", TECH, "How would you value a distressed company?", ["enterprise value from DCF or multiples", "normalised EBITDA", "liquidation value", "compare with claims"]),
+         _Q("rx4", MKT, "Which sectors look stressed right now and why?", ["rates and refinancing walls", "falling demand", "high leverage", "evidence"]),
+         _Q("rx5", TECH, "What is the fulcrum security?", ["first class not fully repaid", "likely gets the equity", "drives negotiations"]),
+         _Q("rx6", BEH, "Tell me about a time you worked through a high-stakes deadline.", ["situation", "how they prioritised", "action", "result"])],
+        ["Moyer, Distressed Debt Analysis", "Court dockets of recent chapter 11 cases"]),
+    Career(
+        "market-risk", "Market risk analyst", "Bank risk management, independent of the desks",
+        "You measure and limit the risk the trading desks take. You run sensitivities like DV01, stress tests and VaR, challenge traders on their positions and report to senior management.",
+        ["Run overnight risk reports.", "Explain limit breaches with the desk.", "Design stress scenarios.", "Review new products."],
+        ["Daily risk report", "Stress test results", "Limit breach notes"],
+        ["bond-price", "duration", "dv01-hedge", "repo", "breakeven", "expected-loss"],
+        [Case("mr-hedge", "A desk's hedge looks wrong", "FICTIONAL. The rates desk bought 50 million of a 10-year bond (price 97.80, modified duration 7.9) and says it is hedged with 50 million of the 5-year (price 101.20, duration 4.3).",
+              ["dv01-hedge"], "What hedge should the desk hold?", ["50 million, the same face", "About 25 million", "About 89 million"], _hedge_case)],
+        [_Q("mr1", TECH, "What is VaR and what are its weaknesses?", ["loss not exceeded at a confidence level", "depends on history", "ignores tail size", "use stress tests too"]),
+         _Q("mr2", TECH, "What is DV01 and how do you aggregate it across a book?", ["dollar change per basis point", "bucket by tenor", "net longs and shorts", "curve risk"]),
+         _Q("mr3", TECH, "How would you design a stress test for a bond portfolio?", ["historical and hypothetical scenarios", "parallel and curve shocks", "spread widening", "liquidity"]),
+         _Q("mr4", MKT, "What market risk would worry you most this quarter?", ["clear risk", "transmission to positions", "probability and size", "mitigation"]),
+         _Q("mr5", TECH, "What is the difference between market and credit risk?", ["price moves versus default", "measurement differences", "overlap in counterparty risk"]),
+         _Q("mr6", BEH, "Tell me about a time you challenged someone more senior.", ["situation", "evidence", "how they communicated", "result"])],
+        ["Hull, Risk Management and Financial Institutions", "Basel FRTB overview"]),
+    Career(
+        "asset-management", "Portfolio analyst", "Asset manager equity team",
+        "You support portfolio managers by researching companies, building valuation models and checking how each idea changes portfolio risk.",
+        ["Read results and update models.", "Meet company management.", "Pitch ideas to the PM.", "Review portfolio exposures."],
+        ["Investment memo", "Valuation model", "Portfolio risk review"],
+        ["ddm", "comps", "sotp", "beta", "dupont", "wacc"],
+        [Case("am-sotp", "The PM asks about a conglomerate", "FICTIONAL. A three-division group trades at 32 dollars. Packaging, specialty chemicals and services each have clear listed peers.",
+              ["sotp"], "Should the fund buy it?", ["Buy: the parts are worth much more; a breakup unlocks value", "Hold: the market prices it fairly"], _sotp_case)],
+        [_Q("am1", TECH, "How would you value a stable dividend payer?", ["dividend discount model", "growth rate", "cost of equity", "sensitivity"]),
+         _Q("am2", TECH, "What drives return on equity?", ["DuPont", "margin", "asset turnover", "leverage"]),
+         _Q("am3", MKT, "Pitch me a stock.", ["thesis", "valuation", "catalyst", "risks", "what changes your mind"]),
+         _Q("am4", TECH, "What is beta and when is it misleading?", ["sensitivity to the market", "regression on returns", "changes with leverage", "short history problems"]),
+         _Q("am5", MKT, "How do rates affect equity valuations?", ["discount rate", "growth versus value", "earnings effect"]),
+         _Q("am6", BEH, "Tell me about an investment view you got wrong.", ["the view", "what happened", "what they learned", "process change"])],
+        ["Damodaran, Investment Valuation", "Fund manager letters"]),
+]
+
+_SE = {
+    "markets": [{"label": "Up at 5:30", "up": False}, {"label": "Caffeine on tap", "up": False}, {"label": "Reflexes like a hawk", "up": True}, {"label": "Home by 7", "up": True}],
+    "banking": [{"label": "4 hours of sleep", "up": False}, {"label": "OCD about formatting", "up": False}, {"label": "Weekend? What weekend", "up": False}, {"label": "Deal tombstones", "up": True}],
+    "research": [{"label": "Earnings season fog", "up": False}, {"label": "Reads 10-Ks for fun", "up": True}, {"label": "Strong opinions", "up": True}],
+    "buyside": [{"label": "Sunday IC prep", "up": False}, {"label": "Carry dreams", "up": True}, {"label": "Long hours, fewer fire drills", "up": True}],
+    "corporate": [{"label": "Month-end crunch", "up": False}, {"label": "Steady hours", "up": True}, {"label": "Knows the whole business", "up": True}],
+    "risk": [{"label": "Everyone's favourite sceptic", "up": False}, {"label": "Sees every desk", "up": True}, {"label": "Steady hours", "up": True}],
+    "advisory": [{"label": "Busy season", "up": False}, {"label": "Endless review notes", "up": False}, {"label": "Broad exposure", "up": True}],
+}
+META = {
+    "rates-trader": ("Markets", ["London", "New York", "Hong Kong"], "markets", ["TLT", "IEF", "EURUSD=X", "^TNX"], {"kind": "trader", "hair": "short", "skin": 2, "accent": "headset"}),
+    "credit-analyst": ("Markets", ["New York", "London"], "risk", ["HYG", "LQD", "JNK"], {"kind": "analyst", "hair": "bun", "skin": 3, "accent": "glasses"}),
+    "lev-fin": ("Investment Banking", ["New York", "London"], "banking", ["HYG", "BKLN", "KKR"], {"kind": "banker", "hair": "side", "skin": 1, "accent": "tie"}),
+    "ib-analyst": ("Investment Banking", ["New York", "London", "Hong Kong"], "banking", ["GS", "MS", "JPM", "LAZ", "EVR"], {"kind": "banker", "hair": "long", "skin": 1, "accent": "tie"}),
+    "restructuring": ("Advisory", ["New York", "London"], "advisory", ["PJT", "HLI", "MC"], {"kind": "advisor", "hair": "curly", "skin": 4, "accent": "folder"}),
+    "valuation-advisory": ("Advisory", ["London", "Hong Kong"], "advisory", ["SPY", "ACN"], {"kind": "advisor", "hair": "short", "skin": 3, "accent": "glasses"}),
+    "equity-research": ("Research", ["New York", "Hong Kong"], "research", ["SPY", "QQQ"], {"kind": "analyst", "hair": "long", "skin": 2, "accent": "glasses"}),
+    "private-equity": ("Buy-side", ["New York", "London"], "buyside", ["KKR", "BX", "APO"], {"kind": "investor", "hair": "side", "skin": 3, "accent": "vest"}),
+    "asset-management": ("Buy-side", ["London", "Hong Kong"], "buyside", ["BLK", "TROW", "SPY"], {"kind": "investor", "hair": "bun", "skin": 4, "accent": "glasses"}),
+    "project-finance": ("Corporate", ["London", "Hong Kong"], "corporate", ["NEE", "BEP", "ICLN"], {"kind": "engineer", "hair": "curly", "skin": 2, "accent": "hardhat"}),
+    "corp-dev-fpa": ("Corporate", ["New York", "Hong Kong"], "corporate", ["XLI", "SPY"], {"kind": "corporate", "hair": "short", "skin": 1, "accent": "lanyard"}),
+    "market-risk": ("Risk", ["London", "New York"], "risk", ["^VIX", "TLT", "SPY"], {"kind": "analyst", "hair": "curly", "skin": 1, "accent": "glasses"}),
+}
+for _c in CAREERS:
+    _d, _o, _s, _t, _ch = META[_c.id]
+    _c.department, _c.offices, _c.side_effects, _c.tickers, _c.character = _d, _o, _SE[_s], _t, _ch
+
 BY_ID = {c.id: c for c in CAREERS}
 CASES = {k.id: (c, k) for c in CAREERS for k in c.cases}
 QUESTIONS = {q.id: (c, q) for c in CAREERS for q in c.questions}
@@ -344,11 +495,12 @@ QUESTIONS = {q.id: (c, q) for c in CAREERS for q in c.questions}
 
 def public_career(c: Career, full: bool = True) -> dict:
     out = {"id": c.id, "title": c.title, "where": c.where, "nature": c.nature, "skills": c.skills,
-           "cases": [{"id": k.id, "title": k.title} for k in c.cases]}
+           "department": c.department, "offices": c.offices, "character": c.character, "side_effects": c.side_effects,
+           "cases": [{"id": k.id, "title": k.title, "image": IMAGES.get(k.id, "")} for k in c.cases]}
     if full:
         out |= {"day": c.day, "deliverables": c.deliverables, "next_reading": c.next_reading,
                 "cases": [{"id": k.id, "title": k.title, "situation": k.situation, "steps": k.steps,
-                           "question": k.question, "options": k.options, "sim": sim_for(k.id)} for k in c.cases],
+                           "question": k.question, "options": k.options, "sim": sim_for(k.id), "image": IMAGES.get(k.id, "")} for k in c.cases],
                 "questions": [{"id": q.id, "kind": q.kind, "text": q.text} for q in c.questions]}
     return out
 
@@ -415,3 +567,43 @@ def sim_for(case_id: str) -> dict:
     s = SIM.get(case_id, {})
     return {"md": s.get("md", "Your manager"), "minutes": s.get("minutes", 15), "scene": s.get("scene", "dcf"),
             "owns": s.get("owns", []), "messages": [{"at": m, "text": t} for m, t in s.get("messages", [])]}
+
+
+for _k, _v in {
+    "rt-fra": {"md": "Elena Marsh, MD Rates", "minutes": 10, "scene": "discount",
+               "owns": ["Bootstrap the 1- and 2-year spots", "Find the fair FRA rate", "Value the dealer's quote and decide"],
+               "messages": [(0, "{name}, Harbour Foods wants to lock next year's funding. Street shows 5.60. Fair?"), (7, "Client's on hold. Receive or pay?")]},
+    "rt-inflation": {"md": "Jonas Weber, Head of Inflation", "minutes": 8, "scene": "discount",
+                     "owns": ["Compute breakeven inflation", "Compare with the house forecast", "Pick nominals or linkers"],
+                     "messages": [(0, "{name}, CPI tomorrow. Economist says 2.9. What's priced?"), (5, "Need the trade before the close.")]},
+    "ib-precedents": {"md": "Daniel Cho, MD M&A", "minutes": 15, "scene": "dcf",
+                      "owns": ["Bridge equity value to EV", "Compute precedent multiples", "Place the target against them"],
+                      "messages": [(0, "{name}, client thinks the target is cheap. Show me EV and the precedents page."), (9, "Is there room for a premium?")]},
+    "ib-stock": {"md": "Daniel Cho, MD M&A", "minutes": 10, "scene": "lbo",
+                 "owns": ["Set the offer price and exchange ratio", "Count new shares issued", "Tell the board the ownership split"],
+                 "messages": [(0, "{name}, board wants to pay in stock. How much of us do they end up owning?"), (7, "Chair is asking for the split.")]},
+    "lf-lev": {"md": "Rachel Okafor, MD Leveraged Finance", "minutes": 8, "scene": "leverage",
+               "owns": ["Bridge to net debt", "Compute net leverage", "Advise on a dividend recap"],
+               "messages": [(0, "{name}, sponsor wants a dividend recap. Where's leverage today?"), (6, "Credit committee is asking.")]},
+    "rx-liquidity": {"md": "Victor Lang, MD Restructuring", "minutes": 15, "scene": "leverage",
+                     "owns": ["Link next year's statements", "Check the cash balance", "Tell creditors if a revolver draw is needed"],
+                     "messages": [(0, "{name}, lenders call at 4. Does the company make it through the year?"), (11, "One line for the creditors please.")]},
+    "mr-hedge": {"md": "Grace Lin, Head of Market Risk", "minutes": 8, "scene": "leverage",
+                 "owns": ["Compute DV01 on the desk's position", "Size the right hedge", "Write the breach note"],
+                 "messages": [(0, "{name}, rates desk says it's flat. Check the hedge before the risk committee."), (6, "Is it a breach or not?")]},
+    "am-sotp": {"md": "Oliver Grant, Portfolio Manager", "minutes": 12, "scene": "dcf",
+                "owns": ["Value each division", "Bridge to value per share", "Make the buy or hold call"],
+                "messages": [(0, "{name}, should we own this conglomerate? Give me a number."), (9, "Morning meeting in three.")]},
+}.items():
+    SIM[_k] = _v
+
+IMAGES = {"rt-swap": "swap-call", "rt-carry": "rates-desk", "rt-hedge": "rates-desk", "rt-fx": "fx-desk", "rt-fra": "swap-call",
+          "rt-inflation": "rates-desk", "cr-book": "credit-committee", "cr-bond": "credit-committee", "ib-merge": "mna-board",
+          "ib-premium": "mna-board", "ib-fair": "mna-board", "ib-precedents": "mna-board", "ib-stock": "mna-board", "er-sotp": "research",
+          "pe-ic": "pe-ic", "fp-var": "fpa", "pf-size": "solar", "va-rate": "valuation", "lf-lev": "credit-committee",
+          "rx-liquidity": "pe-ic", "mr-hedge": "rates-desk", "am-sotp": "research"}
+IMAGES = {k: f"/scenes/{v}.jpg" for k, v in IMAGES.items()}
+
+
+def sim_owns(case_id: str) -> list[str]:
+    return SIM.get(case_id, {}).get("owns", [])

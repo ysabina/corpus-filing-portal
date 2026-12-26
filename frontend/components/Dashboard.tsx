@@ -2,19 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Avatar, { RankStrip } from "@/components/Avatar";
+import Logo from "@/components/Logo";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
-import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta } from "@/lib/careers";
+import { markRank, RANKS, rankOf, seenRank, xpOf } from "@/lib/rank";
+import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerNews } from "@/lib/careers";
 import { cachedGet } from "@/lib/http";
 import { getCareer, getName, getTodos, getXpLog, greeting, logXp, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
 import { syncStatus } from "@/lib/sync";
 import { LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 
 type Go = (v: "problems" | "companies" | "workbook" | "picture" | "toolkit" | "careers" | "own", arg?: string) => void;
-type News = { items: { company: string; cik: string; accession: string; filed: string | null; items: { code: string; label: string }[]; url: string }[]; source: string };
-
-// XP = sum of solved problem levels x 10 + 25 per case + best simulation scores / 4. Ranks by XP.
-const RANKS: [number, string][] = [[0, "Intern"], [60, "Analyst"], [180, "Associate"], [360, "Vice president"], [600, "Director"], [900, "Managing director"]];
-const rankOf = (xp: number) => { let i = 0; RANKS.forEach(([t], k) => { if (xp >= t) i = k; }); return { i, name: RANKS[i][1], next: RANKS[i + 1] }; };
+type News = { items: { company: string; cik: string; accession: string; filed: string | null; items: { code: string; label: string }[]; url: string; domain?: string | null }[]; source: string };
 
 function streak(prog: Record<string, Progress>) {
   const days = new Set(Object.values(prog).map((p) => p?.solvedAt?.slice(0, 10)).filter(Boolean) as string[]);
@@ -73,6 +72,9 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const [todoText, setTodoText] = useState("");
   const [mine, setMine] = useState<string | null>(null);
   const [meTick, setMeTick] = useState(0);
+  const [desk, setDesk] = useState<CareerNews[] | null>(null);
+  const [lvl, setLvl] = useState<number | null>(null);
+  const [fxOpen, setFxOpen] = useState(true);
   useEffect(() => {
     papi.list().then((r) => setProblems(r.problems)).catch(() => undefined);
     capi.list().then((r) => setCareers(r.careers)).catch(() => undefined);
@@ -94,7 +96,7 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const solved = problems.filter((p) => solvedIds.has(p.id));
   const companies = new Set(Object.entries(prog).filter(([k, p]) => p?.solved && k.includes("@")).map(([k]) => k.split("@")[1])).size;
   const cases = careers.flatMap((c) => c.cases).filter((k) => solvedIds.has(caseKey(k.id))).length;
-  const xp = solved.reduce((a, p) => a + 10 * LEVEL[p.difficulty], 0) + 25 * cases + Math.round(Object.values(sims).reduce((a, b) => a + b, 0) / 4);
+  const xp = xpOf(problems, careers, prog, sims);
   const rank = rankOf(xp);
   useEffect(() => { if (problems.length && careers.length) logXp(xp); }, [xp, problems.length, careers.length]);
   const history = useMemo(() => xpHistory(prog, pmap, careers, getXpLog()), [prog, pmap, careers, xp]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -103,13 +105,43 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const r = career ? readiness(career, prog, ivs[career.id]?.best) : null;
   const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best) : [];
   const next = career ? stops.find((s) => !s.done) : problems.find((p) => !solvedIds.has(p.id));
+  useEffect(() => { setDesk(null); if (mine) capi.news(mine).then((r) => setDesk(r.items)).catch(() => setDesk([])); }, [mine]);
+
+  // level-up: celebrate once when the rank rises past the highest one shown before
+  useEffect(() => {
+    if (!problems.length || !careers.length) return;
+    const seen = seenRank();
+    if (seen >= 0 && rank.i > seen) setLvl(rank.i);
+    if (rank.i > seen) markRank(rank.i);
+  }, [rank.i, problems.length, careers.length]);
+  useEffect(() => { if (lvl == null) return; const t = setTimeout(() => setLvl(null), 6000); return () => clearTimeout(t); }, [lvl]);
+
+  // to-dos follow the chosen career: its next three roadmap stops are written into the list,
+  // ticked when solved, and other careers' automatic items are dropped
+  const stopSig = stops.map((s) => `${s.key}:${s.done ? 1 : 0}`).join(",");
+  useEffect(() => {
+    if (!career || !stops.length) return;
+    const cur = getTodos();
+    const mineAuto = cur.filter((t) => t.auto && t.career === career.id);
+    const doneKeys = new Set(stops.filter((s) => s.done).map((s) => s.key));
+    let out = cur.filter((t) => !t.auto || t.career === career.id).map((t) => (t.auto && t.target && doneKeys.has(t.target) && !t.done ? { ...t, done: true } : t));
+    const want = stops.filter((s) => !s.done).slice(0, 3);
+    for (const s of want) {
+      if (mineAuto.some((t) => t.target === s.key)) continue;
+      out.push({ id: `auto-${career.id}-${s.key}`, text: s.kind === "skill" ? `Solve ${s.label}` : s.kind === "case" ? `Run the ${s.label} simulation` : "Take the mock interview, aim for 70", done: false, auto: true, career: career.id, target: s.key, kind: s.kind });
+    }
+    // keep at most five finished automatic items
+    const doneAuto = out.filter((t) => t.auto && t.done);
+    if (doneAuto.length > 5) { const drop = new Set(doneAuto.slice(0, doneAuto.length - 5).map((t) => t.id)); out = out.filter((t) => !drop.has(t.id)); }
+    if (JSON.stringify(out) !== JSON.stringify(cur)) setTodos(out);
+  }, [career?.id, stopSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // suggested to-dos come from the roadmap; your own sit on top
   const suggested: Todo[] = career
-    ? stops.filter((s) => !s.done).slice(0, 3).map((s) => ({ id: `auto-${s.key}`, text: s.kind === "skill" ? `Solve ${s.label}` : s.kind === "case" ? `Run the ${s.label} simulation` : "Take the mock interview", done: false, auto: true }))
+    ? []
     : problems.filter((p) => !solvedIds.has(p.id)).slice(0, 3).map((p) => ({ id: `auto-${p.id}`, text: `Solve ${p.title}`, done: false, auto: true }));
   const openAuto = (t: Todo) => {
-    const key = t.id.slice(5);
+    const key = t.target ?? t.id.slice(5);
     const s = stops.find((x) => x.key === key);
     if (s?.kind === "case" || s?.kind === "interview") go("careers", career!.id); else go("problems", key);
   };
@@ -120,6 +152,8 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
       <div className="mx-auto max-w-6xl px-6 pb-12 pt-7 md:px-8">
         {/* welcome */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5">
+          <div className="flex min-w-0 items-center gap-4">
+          {career && <span className="av-now"><Avatar ch={career.character} rank={rank.i} size={64} title={`You, ${rank.name}`} /></span>}
           <div className="min-w-0">
             {editing ? (
               <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setName(draft); setEditing(false); } }} className="flex flex-wrap items-center gap-2">
@@ -138,6 +172,7 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
               {next ? <>Next stop: {"label" in next ? next.label : next.title}.</> : "Everything here is done. Take on another career."}
               {!signedIn && " Progress stays in this browser until you sign in."}
             </p>
+          </div>
           </div>
           <div className="flex items-center gap-6">
             <div className="text-right">
@@ -161,6 +196,16 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
             <div key={l as string}><dt className="text-[12.5px] text-[var(--muted)]">{l}</dt><dd className="mt-0.5"><span key={String(v)} className="num tick inline-block text-[28px] font-bold leading-none">{v}</span> <span className="text-[12.5px] text-[var(--muted)]">{of}</span></dd></div>
           ))}
         </dl>
+
+        {career && (
+          <section aria-labelledby="looks" className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] py-5">
+            <div>
+              <h2 id="looks" className="text-[15px] font-semibold">Your {career.title.split(" (")[0].toLowerCase()} career</h2>
+              <p className="mt-1 max-w-sm text-[13px] text-[var(--ink-2)]">Each rank unlocks a new look. {rank.next ? `${rank.next[0] - xp} XP to ${rank.next[1]}.` : "You have every look."}</p>
+            </div>
+            <RankStrip ch={career.character} rank={rank.i} />
+          </section>
+        )}
 
         <section aria-labelledby="hist" className="border-b border-[var(--line)] py-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -190,7 +235,7 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
             {career && r && <span className="text-[13px] text-[var(--ink-2)]"><span className="num font-bold text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}</span>}
           </div>
           {career
-            ? <div className="mt-3"><Roadmap name={name} stops={stops} onOpen={(s) => (s.kind === "skill" ? go("problems", s.target) : go("careers", career.id))} /></div>
+            ? <div className="mt-3"><Roadmap name={name} ch={career.character} rank={rank.i} stops={stops} onOpen={(s) => (s.kind === "skill" ? go("problems", s.target) : go("careers", career.id))} /></div>
             : <ul className="mt-3 flex flex-wrap gap-2">{careers.map((c) => <li key={c.id}><button onClick={() => go("careers", c.id)} className="h-8 rounded-md border border-[var(--line)] px-3 text-[13px] hover:border-[var(--accent)] hover:bg-[var(--hover)]">{c.title}</button></li>)}</ul>}
         </section>
 
@@ -208,7 +253,11 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
               {todos.map((t) => (
                 <li key={t.id} className="todo flex items-center gap-3 py-2">
                   <input type="checkbox" aria-label={t.text} checked={t.done} onChange={() => setTodos(todos.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} className="h-4 w-4 accent-[var(--accent)]" />
-                  <span className={`flex-1 text-[13.5px] ${t.done ? "text-[var(--muted)] line-through" : ""}`}>{t.text}</span>
+                  {t.auto && career ? (<>
+                    <Avatar ch={career.character} rank={rank.i} size={18} title={career.title} />
+                    <button onClick={() => openAuto(t)} className={`flex-1 text-left text-[13.5px] hover:underline ${t.done ? "text-[var(--muted)] line-through" : ""}`}>{t.text}</button>
+                    <span className="text-[11px] text-[var(--term-cyan)]">{career.title.split(" (")[0]}</span>
+                  </>) : <span className={`flex-1 text-[13.5px] ${t.done ? "text-[var(--muted)] line-through" : ""}`}>{t.text}</span>}
                   <button aria-label={`Remove ${t.text}`} onClick={() => setTodos(todos.filter((x) => x.id !== t.id))} className="text-[12px] text-[var(--muted)] hover:text-[var(--neg)]">Remove</button>
                 </li>
               ))}
@@ -223,6 +272,33 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
           </section>
 
           {/* news */}
+          <div className="space-y-8">
+          {career && (
+            <section aria-labelledby="desk">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="desk" className="text-[15px] font-semibold">{career.department} news</h2>
+                <span className="text-[12px] text-[var(--muted)]">Yahoo Finance, for personal study</span>
+              </div>
+              {desk == null ? <p className="mt-3 text-[13px] text-[var(--muted)]">Loading…</p> : !desk.length ? <p className="mt-3 text-[13px] text-[var(--muted)]">No headlines came back from Yahoo Finance right now.</p> : (
+                <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {desk.slice(0, 4).map((n) => (
+                    <li key={n.url} className="rise">
+                      <a href={n.url} target="_blank" rel="noreferrer noopener" className="group flex gap-3">
+                        {n.image
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-16 w-[85px] shrink-0 rounded-[4px] border border-[var(--line)] object-cover" />
+                          : <span aria-hidden="true" className="num grid h-16 w-[85px] shrink-0 place-items-center rounded-[4px] border border-[var(--line)] bg-[var(--hover)] text-[12px] text-[var(--muted)]">{n.ticker}</span>}
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 text-[13.5px] font-medium leading-snug group-hover:underline">{n.title}</span>
+                          <span className="mt-1 block text-[11.5px] text-[var(--muted)]">{n.provider}, <span className="num">{n.date.slice(0, 10)}</span></span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           <section aria-labelledby="news">
             <div className="flex items-baseline justify-between">
               <h2 id="news" className="text-[15px] font-semibold">Filing news</h2>
@@ -233,17 +309,19 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
                 {news.items.slice(0, 7).map((n) => (
                   <li key={n.accession} className="py-2">
                     <a href={n.url} target="_blank" rel="noreferrer noopener" className="group block">
-                      <span className="flex items-baseline gap-2">
+                      <span className="flex items-center gap-2">
+                        <Logo domain={n.domain} ticker={n.company} size={20} />
                         <span className="text-[13.5px] font-medium group-hover:underline">{n.company}</span>
                         <span className="num ml-auto shrink-0 text-[11.5px] text-[var(--muted)]">{n.filed}</span>
                       </span>
-                      <span className="mt-0.5 block text-[12.5px] text-[var(--ink-2)]">{n.items.map((i) => i.label).join(" · ") || "Current report"}</span>
+                      <span className="mt-0.5 block pl-7 text-[12.5px] text-[var(--ink-2)]">{n.items.map((i) => i.label).join(" · ") || "Current report"}</span>
                     </a>
                   </li>
                 ))}
               </ul>
             )}
           </section>
+          </div>
         </div>
 
         <section aria-labelledby="can" className="border-t border-[var(--line)] pt-6">
@@ -257,7 +335,34 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
             ))}
           </ul>
         </section>
-        <p className="mt-8 text-[12px] text-[var(--muted)]">XP = 10 × level per solved problem + 25 per case + best simulation scores ÷ 4. Educational only, not investment advice. Cases use fictional data.</p>
+        {lvl != null && career && (
+          <div role="status" className="lvl-toast fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-5 py-3 shadow-lg">
+            <Avatar ch={career.character} rank={lvl} size={52} />
+            <div><p className="text-[12px] text-[var(--term-cyan)]">Promoted</p><p className="text-[16px] font-bold">You are now {RANKS[lvl][1] === "Intern" ? "an" : "a"} {RANKS[lvl][1].toLowerCase()}</p><p className="text-[12px] text-[var(--muted)]">New look unlocked.</p></div>
+            <button onClick={() => setLvl(null)} aria-label="Close" className="ml-2 text-[var(--muted)] hover:text-[var(--ink)]">×</button>
+          </div>
+        )}
+        {career && career.side_effects.length > 0 && (
+          <aside aria-label="Side effects of this career" className="fixed bottom-14 right-4 z-30 w-60 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 shadow-md">
+            <button onClick={() => setFxOpen((o) => !o)} aria-expanded={fxOpen} className="flex w-full items-center justify-between text-[12.5px] font-semibold">
+              <span>Side effects, {rank.name.toLowerCase()}</span><span className="text-[var(--muted)]">{fxOpen ? "Hide" : "Show"}</span>
+            </button>
+            {fxOpen && (
+              <ul className="mt-2 space-y-1.5">
+                {career.side_effects.map((f, i) => {
+                  const level = f.up ? Math.min(5, 1 + rank.i) : Math.min(5, 2 + Math.floor(rank.i * 0.6));
+                  return (
+                    <li key={f.label} className="fx-chip" style={{ animationDelay: `${i * 80}ms` }}>
+                      <span className="flex items-center justify-between text-[12.5px]"><span>{f.label}</span><span className={`text-[11px] ${f.up ? "text-[var(--pos)]" : "text-[var(--term-amber)]"}`}>{f.up ? "Upside" : "Cost"}</span></span>
+                      <span className="meter mt-0.5 block"><i style={{ width: `${level * 20}%`, background: f.up ? "var(--pos)" : "var(--term-amber)" }} /></span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </aside>
+        )}
+        <p className="mt-8 text-[12px] text-[var(--muted)]">Side effects are playful and grow with rank. XP = 10 × level per solved problem + 25 per case + best simulation scores ÷ 4. Educational only, not investment advice. Cases use fictional data.</p>
       </div>
     </div>
   );
