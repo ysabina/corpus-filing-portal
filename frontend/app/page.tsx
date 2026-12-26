@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import Careers from "@/components/Careers";
 import Companies from "@/components/Companies";
 import Dashboard from "@/components/Dashboard";
+import Landing from "@/components/Landing";
 import MarketStrip from "@/components/MarketStrip";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
@@ -36,6 +37,10 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [signIn, setSignIn] = useState<string | null | false>(false);
   const [tick, setTick] = useState(0);
+  // the landing page shows on a bare visit, once per browser session; links with ?view= go straight in
+  const [landing, setLanding] = useState<boolean | null>(null);
+  useEffect(() => { setLanding(!window.location.search && sessionStorage.getItem("corpus.entered") !== "1"); }, []);
+  const enter = () => { sessionStorage.setItem("corpus.entered", "1"); setLanding(false); };
 
   // pull the account's progress, merge it with this browser's, and push the union back
   const sync = useCallback(async () => {
@@ -68,6 +73,8 @@ export default function App() {
     return () => { window.removeEventListener(PROGRESS_SAVED, save); clearInterval(t); };
   }, [user, sync]);
 
+  if (landing === null) return null;
+  if (landing) return <Landing onEnter={enter} />;
   return (
     <>
       <Shell user={user ?? null} tick={tick} setTick={setTick} onSignIn={() => setSignIn(null)}
