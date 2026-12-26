@@ -1,5 +1,6 @@
 """FastAPI app. All routes under /v1. Typed errors with stable codes, no stack traces."""
 
+import os
 import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
@@ -48,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress)$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|interviews(/evaluate)?)$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -516,6 +517,48 @@ def make_app(database_url: str | None = None) -> FastAPI:
         snap = {"years": [ctx.fy(d) for d in years],
                 "rows": [{"key": k, "label": lbl, "values": [(ctx.facts[(k, d)].value if (k, d) in ctx.facts else None) for d in years]} for k, lbl in keys]}
         return out | {"snapshot": snap, "tree": company_tree(s, ent, as_of, q is not None)}
+
+    # ------------------------------------------------------------ careers, cases and mock interviews
+    from corpus.careers import catalog as careers
+    from corpus.careers import interview as iv
+
+    class CaseAnswer(BaseModel):
+        choice: int = Field(ge=0, le=9)
+
+    class InterviewIn(BaseModel):
+        career: str = Field(max_length=40, pattern=r"^[a-z-]+$")
+        answers: dict[str, str] = Field(max_length=10)
+
+    @app.get("/v1/careers")
+    def careers_list():
+        return {"careers": [careers.public_career(c, full=False) for c in careers.CAREERS],
+                "model_scoring": bool(os.environ.get("PERPLEXITY_API_KEY"))}
+
+    @app.get("/v1/careers/{cid}")
+    def career_get(cid: str):
+        c = careers.BY_ID.get(cid)
+        if not c:
+            raise ApiError(404, "career_not_found", f"No career {cid}")
+        return careers.public_career(c)
+
+    @app.post("/v1/cases/{case_id}/decide")
+    def case_decide(case_id: str, a: CaseAnswer):
+        if case_id not in careers.CASES:
+            raise ApiError(404, "case_not_found", f"No case {case_id}")
+        return careers.decide(case_id, a.choice)
+
+    @app.post("/v1/interviews/evaluate")
+    def interview_eval(body: InterviewIn, request: Request, s: Session = Depends(db)):
+        if any(len(v) > 6000 for v in body.answers.values()):
+            raise ApiError(422, "answer_too_long", "Each answer must be under 6000 characters")
+        try:
+            return iv.evaluate(s, int(request.state.user["sub"]), body.career, body.answers)
+        except iv.InterviewError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    @app.get("/v1/interviews")
+    def interview_history(request: Request, s: Session = Depends(db)):
+        return {"runs": iv.history(s, int(request.state.user["sub"]))}
 
     return app
 

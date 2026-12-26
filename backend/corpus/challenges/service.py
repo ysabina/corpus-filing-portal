@@ -13,7 +13,7 @@ from corpus.learning.lessons import Missing, make_ctx
 from corpus.normalize.concept_map import load_concept_map
 from corpus.statements.selection import fiscal_year_ends, load_facts
 
-DIFF_ORDER = {"Easy": 0, "Medium": 1, "Hard": 2, "Expert": 3}
+DIFF_ORDER = {"Easy": 0, "Medium": 1, "Hard": 2, "Expert": 3, "Professional": 4}
 
 
 def data_scores(session: Session, as_of: date) -> list[tuple[Entity, int, int]]:

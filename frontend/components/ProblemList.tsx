@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { HEALTH_STYLE, LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 import { splitKey } from "@/lib/score";
 
-const DIFFS = ["Easy", "Medium", "Hard", "Expert"] as const;
+const DIFFS = ["Easy", "Medium", "Hard", "Expert", "Professional"] as const;
 const LEVEL_NOTE: Record<string, string> = {
   Easy: "the lowest coverage that still works",
   Medium: "the middle of the ladder",
   Hard: "the highest coverage",
   Expert: "full statements by design",
+  Professional: "fictional desk and deal problems",
 };
 
 export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => void; tick: number }) {

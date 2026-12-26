@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import Careers from "@/components/Careers";
 import Companies from "@/components/Companies";
+import Dashboard from "@/components/Dashboard";
 import MarketStrip from "@/components/MarketStrip";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
@@ -15,17 +17,19 @@ import { api, type Company } from "@/lib/api";
 import { authApi, SIGNED_OUT, type User } from "@/lib/http";
 import { loadProgress, mergeProgress, PROGRESS_SAVED, replaceProgress, type Progress } from "@/lib/problems";
 
-type View = "problems" | "companies" | "workbook" | "picture" | "toolkit";
+type View = "dashboard" | "careers" | "problems" | "companies" | "workbook" | "picture" | "toolkit";
 
 const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
+  { id: "dashboard", label: "Dashboard", icon: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></> },
   { id: "problems", label: "Problems", icon: <path d="M4 5h12M4 10h12M4 15h7" /> },
   { id: "companies", label: "Companies", icon: <><path d="M3 17h14M5 17V7l5-3 5 3v10" /><path d="M8 10h1M11 10h1M8 13h1M11 13h1" /></> },
   { id: "workbook", label: "Workbook", icon: <><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 8h14M8 3v14" /></> },
   { id: "picture", label: "Company picture", icon: <path d="M3 16l4-5 3 3 4-6 3 4" /> },
+  { id: "careers", label: "Careers", icon: <><rect x="3" y="6" width="14" height="10" rx="1.5" /><path d="M7.5 6V4.5h5V6M3 10.5h14" /></> },
   { id: "toolkit", label: "Toolkit", icon: <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5v7M6.5 10h7" /></> },
 ];
 
-const ORDER: View[] = ["problems", "companies", "workbook", "picture", "toolkit"];
+const ORDER: View[] = ["dashboard", "problems", "companies", "workbook", "picture", "careers", "toolkit"];
 
 export default function App() {
   // signing in is optional; undefined while checking, null when browsing without an account
@@ -74,7 +78,8 @@ export default function App() {
 }
 
 function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
-  const [view, setView] = useState<View>("problems");
+  const [view, setView] = useState<View>("dashboard");
+  const [careerSel, setCareerSel] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // a company opened from the market strip
   const [openCik, setOpenCik] = useState<{ cik: string; n: number } | null>(null);
@@ -184,6 +189,8 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
             ? <ProblemWorkspace key={`${picProblem.id}@${picProblem.cik}`} id={picProblem.id} cik={picProblem.cik} backLabel="Company picture"
                 onBack={() => { setDir("back"); setPicProblem(null); }} onSolved={() => setTick((t) => t + 1)} />
             : <Picture companies={companies} tick={tick} onOpen={(id, cik) => { setDir("fwd"); setPicProblem({ id, cik }); }} />)}
+          {view === "dashboard" && <Dashboard tick={tick} signedIn={!!user} go={(v, arg) => { go(v); if (v === "problems" && arg) setProblem(arg); if (v === "careers") setCareerSel(arg ?? null); }} />}
+          {view === "careers" && <Careers tick={tick} setTick={setTick} signedIn={!!user} onSignIn={onSignIn} initial={careerSel} />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
         </div>
         <MarketStrip onOpen={(cik) => { setDir("fwd"); setOpenCik({ cik, n: Date.now() }); setView("companies"); }} />

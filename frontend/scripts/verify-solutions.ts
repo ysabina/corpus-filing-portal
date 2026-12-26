@@ -8,7 +8,7 @@ const list = await (await fetch(`${API}/v1/problems`)).json();
 let bad = 0;
 for (const p of list.problems) {
   const spec = await (await fetch(`${API}/v1/problems/${p.id}`)).json();
-  const rev = await (await fetch(`${API}/v1/problems/${p.id}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as_of: today, values: {}, reveal: true }) })).json();
+  const rev = await (await fetch(`${API}/v1/problems/${p.id}/submit`, { method: "POST", headers: { "Content-Type": "application/json", "X-Corpus": "1" }, body: JSON.stringify({ as_of: today, values: {}, reveal: true }) })).json();
   const raw: Record<string, string> = {};
   for (const r of rev.results) raw[r.addr] = r.solution;
   const ev = new Evaluator({ raw: (_s, a) => raw[a], base: (_s, a) => { const c = spec.cells[a]; return c && c.kind === "given" ? c.v : undefined; } });
@@ -19,7 +19,7 @@ for (const p of list.problems) {
     if (!ok) { bad++; console.log("MISMATCH", p.id, r.addr, r.solution, JSON.stringify(v), r.expected); }
     if (typeof v === "number") values[r.addr] = v;
   }
-  const graded = await (await fetch(`${API}/v1/problems/${p.id}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as_of: today, values }) })).json();
+  const graded = await (await fetch(`${API}/v1/problems/${p.id}/submit`, { method: "POST", headers: { "Content-Type": "application/json", "X-Corpus": "1" }, body: JSON.stringify({ as_of: today, values }) })).json();
   console.log(`${graded.solved ? "ok " : "FAIL"} ${p.id.padEnd(18)} ${graded.correct}/${graded.total}`);
   if (!graded.solved) bad++;
 }

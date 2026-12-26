@@ -988,4 +988,12 @@ CATALOGUE: list[Spec] = [
     Spec("implied-project", "Implied project: rebuild and backtest", "Hard", "Project finance", "Implied program backtest",
          ("capex", "cfo", "revenue"), p_implied_project, unlocks="project-backtest", workspace_only=True),
 ]
+
+
+def _pro() -> list[Spec]:
+    from corpus.challenges.pro import PRO
+    return [Spec(i, t, "Professional", tr, pat, (), fn, True) for i, t, tr, pat, fn in PRO]
+
+
+CATALOGUE += _pro()
 BY_ID = {s.id: s for s in CATALOGUE}

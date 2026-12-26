@@ -223,3 +223,17 @@ def create_all(url: str | None = None) -> None:
     with eng.begin() as c:
         for stmt in _ADDITIVE:
             c.execute(text(stmt))
+
+
+class InterviewRun(Base):
+    """One evaluated mock interview. Stores scores and model cost so daily caps can be enforced.
+    Transcripts are not stored."""
+    __tablename__ = "interview_run"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
+    career: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    scorer: Mapped[str] = mapped_column(String(20))  # model | rubric
+    overall: Mapped[float] = mapped_column(Numeric(5, 2))
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    cost_usd: Mapped[float] = mapped_column(Numeric(10, 5), default=0)

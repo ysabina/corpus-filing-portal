@@ -138,3 +138,11 @@ main { view-transition-name: page; }
 .tape { animation: tape 60s linear infinite; }
 .tape:hover, .tape:focus-within { animation-play-state: paused; }
 @keyframes tape { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+
+/* careers and interview */
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+.rise { animation: rise .32s cubic-bezier(.2,.7,.2,1) both; }
+.meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: meterIn .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes meterIn { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@media (prefers-reduced-motion: reduce) { .rise, .meter > i { animation: none; } }

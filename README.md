@@ -128,3 +128,9 @@ uv run python -m corpus.cli create-user --email you@example.com --role admin    
 ```
 
 Learners can do everything except load new filings, which needs an admin. Solving a step on one company marks the same step done on every other company's tree (shown as "Done on AMD"), and the Your analysis page scores your work: score = sum of levels solved per company, L1 = 1 to L4 = 4, counting only problems solved on that company. Company logos come from each company's website icon (`uv run python -m corpus.cli backfill-domains` fills websites from Yahoo). To let others sign up, set `SIGNUP_CODE` and share the code. See `docs/decisions/0008-raw-storage-and-login.md`.
+
+## Careers and mock interviews
+
+The Dashboard shows progress across problems, companies, cases and interviews. Careers covers eight roles (rates and FX trading, credit, M&A, equity research, private equity, FP&A, project finance and valuation advisory), each with the job, the skills it tests, fictional simulation cases graded in code, and a spoken mock interview.
+
+Interview scoring uses the Perplexity Agent API when `PERPLEXITY_API_KEY` is set (see decision 0009), and falls back to a labelled rubric scorer otherwise. Scoring needs sign-in and is capped per user and per day.

@@ -1,0 +1,47 @@
+import { request } from "./http";
+import type { Progress } from "./problems";
+
+export type CaseSpec = { id: string; title: string; situation: string; steps: string[]; question: string; options: string[] };
+export type QuestionSpec = { id: string; kind: "technical" | "market" | "behavioural"; text: string };
+export type CareerMeta = { id: string; title: string; where: string; nature: string; skills: string[]; cases: { id: string; title: string }[] };
+export type CareerSpec = Omit<CareerMeta, "cases"> & { day: string[]; deliverables: string[]; next_reading: string[]; cases: CaseSpec[]; questions: QuestionSpec[] };
+export type Decision = { correct: boolean; answer: number; explanation: string };
+export type AnswerEval = { id: string; score: number; covered: string[]; missing: string[]; feedback: string };
+export type InterviewResult = { answers: AnswerEval[]; communication: number | null; summary: string; next_steps: string[]; scorer: "model" | "rubric"; overall: number; note: string | null; career: string };
+
+export const capi = {
+  list: () => request<{ careers: CareerMeta[]; model_scoring: boolean }>("/v1/careers"),
+  get: (id: string) => request<CareerSpec>(`/v1/careers/${id}`),
+  decide: (caseId: string, choice: number) => request<Decision>(`/v1/cases/${caseId}/decide`, { method: "POST", body: JSON.stringify({ choice }) }),
+  evaluate: (career: string, answers: Record<string, string>) =>
+    request<InterviewResult>("/v1/interviews/evaluate", { method: "POST", body: JSON.stringify({ career, answers }) }),
+};
+
+// Cases are saved with the problem progress under "case-<id>" so they sync with an account.
+export const caseKey = (id: string) => `case-${id}`;
+
+// Best interview score per career, kept in this browser.
+const IKEY = "corpus.interviews.v1";
+export const loadInterviews = (): Record<string, { best: number; last: number; at: string }> => {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(localStorage.getItem(IKEY) ?? "{}"); } catch { return {}; }
+};
+export const saveInterview = (career: string, overall: number) => {
+  const all = loadInterviews();
+  all[career] = { best: Math.max(all[career]?.best ?? 0, overall), last: overall, at: new Date().toISOString() };
+  localStorage.setItem(IKEY, JSON.stringify(all));
+};
+
+// Readiness = 50% x skills solved share + 25% x cases solved share + 25% x best interview score.
+// A problem solved on any company counts for its skill.
+export function readiness(c: CareerMeta, prog: Record<string, Progress>, interview: number | undefined) {
+  const solvedIds = new Set(Object.entries(prog).filter(([, p]) => p?.solved).map(([k]) => k.split("@")[0]));
+  const skills = c.skills.filter((s) => solvedIds.has(s)).length;
+  const cases = c.cases.filter((k) => solvedIds.has(caseKey(k.id))).length;
+  const iv = interview ?? 0;
+  const score = 0.5 * (skills / c.skills.length) + 0.25 * (cases / Math.max(c.cases.length, 1)) + 0.25 * (iv / 100);
+  return { score, skills, skillsTotal: c.skills.length, cases, casesTotal: c.cases.length, interview: interview ?? null,
+    missing: c.skills.filter((s) => !solvedIds.has(s)) };
+}
+
+export const readinessWord = (s: number) => (s >= 0.8 ? "Interview ready" : s >= 0.55 ? "Nearly there" : s >= 0.25 ? "Building" : "Starting out");

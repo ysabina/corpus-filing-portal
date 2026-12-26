@@ -84,7 +84,7 @@ def test_problems_flow(session):
     session.commit()
     c = client(session)
     lst = c.get("/v1/problems").json()["problems"]
-    assert [p["difficulty"] for p in lst][-1] == "Expert"
+    assert [p["difficulty"] for p in lst][-1] == "Professional"
     p = c.get("/v1/problems/lbo").json()
     assert p["company"]["is_synthetic"] and "expected" not in str(p["targets"]) and "solution" not in str(p)
     today = date.today().isoformat()
