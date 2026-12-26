@@ -4,7 +4,7 @@ import type { Character } from "./careers";
 import { cachedGet } from "./http";
 import { stamp } from "./sync";
 
-export type Cast = { id: string; name: string; role: string; look: Character; art?: string };
+export type Cast = { id: string; name: string; role: string; look: Character; art?: string; bio?: { about: string; cares: string; style: string; strength: string } };
 export type Option = { label: string; boss: number; traits: Record<string, number>; reply: string };
 export type Beat = { who: string; text: string } | { choice: { prompt: string; options: Option[] } };
 export type RealEvent = { label: string; date: string; facts: string[]; sources: { name: string; url: string }[] };

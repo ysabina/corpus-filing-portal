@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import Season from "@/components/Episodes";
+import Drills from "@/components/Drills";
 import Interview from "@/components/Interview";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
@@ -14,7 +15,7 @@ import { rankOf, xpOf } from "@/lib/rank";
 
 const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-side", "Corporate", "Risk"];
 
-type Tab = "episodes" | "map" | "job" | "cases" | "interview";
+type Tab = "episodes" | "drills" | "map" | "job" | "cases" | "interview";
 
 export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null }) {
   const [list, setList] = useState<CareerMeta[]>([]);
@@ -120,10 +121,10 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 </p>
               )}
               <div role="tablist" className="mt-5 flex gap-5 border-b border-[var(--line)]">
-                {(["episodes", "map", "job", "cases", "interview"] as Tab[]).map((t) => (
+                {(["episodes", "drills", "map", "job", "cases", "interview"] as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
                     className={`-mb-px border-b-2 pb-2 text-[13.5px] ${tab === t ? "border-[var(--accent)] font-semibold" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>
-                    {t === "episodes" ? "Episodes" : t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
+                    {t === "episodes" ? "Episodes" : t === "drills" ? "Skill drills" : t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
                   </button>
                 ))}
               </div>
@@ -145,6 +146,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 )}
                 {tab === "job" && r && <Job spec={spec} problems={problems} solved={solvedIds} missing={r.missing} onOpen={setOpen} onCases={() => setTab("cases")} />}
                 {tab === "cases" && <ul className="grid gap-4 md:grid-cols-2">{spec.cases.map((k) => <CaseTile key={k.id} k={k} best={sims[k.id]} done={!!prog[caseKey(k.id)]?.solved} onStart={() => setSim(k)} />)}</ul>}
+                {tab === "drills" && <Drills career={spec.id} signedIn={signedIn} onSignIn={onSignIn} />}
                 {tab === "interview" && <Interview career={spec} signedIn={signedIn} onSignIn={onSignIn} onDone={() => setTick((t) => t + 1)} />}
               </div>
             </div>

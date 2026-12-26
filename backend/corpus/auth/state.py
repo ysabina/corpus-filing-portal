@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from corpus.db import UserState
 
-LWW = {"name", "todos", "career", "custom", "episodes"}
+LWW = {"name", "todos", "career", "custom", "episodes", "drills"}
 MAX_MAPS = {"sims", "xp"}
 INTERVIEWS = "interviews"
 MAX_BYTES = 64_000

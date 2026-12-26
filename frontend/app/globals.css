@@ -263,3 +263,39 @@ section[data-folded] { padding-bottom: .75rem; }
 @media (prefers-reduced-motion: reduce) { .vl, .vl-body, .vl-body.is-talk, .vl-hop { animation: none; } }
 .is-choice .vl-img { height: clamp(110px, 20vh, 200px); }
 .vl-img { transition: height .35s ease; max-height: 100%; }
+
+/* Episode stage: one floating speaker, a speech bubble and pill choices */
+.fl-wrap { position: absolute; bottom: -2%; height: 92%; display: flex; align-items: flex-end; pointer-events: none; animation: fl-in .55s cubic-bezier(.2,.9,.3,1.1) both; transition: filter .3s ease; }
+.fl-wrap.is-left { left: 3%; --dx: -60px; }
+.fl-wrap.is-right { right: 3%; --dx: 60px; }
+.fl-wrap.is-dim { filter: brightness(.9); }
+.fl-float { height: 100%; display: flex; align-items: flex-end; animation: fl-bob 4s ease-in-out infinite; }
+.fl-float.is-talk { animation: fl-bob 4s ease-in-out infinite, fl-talk .34s ease-in-out infinite; }
+.fl-img { height: 100%; width: auto; max-width: 46vw; object-fit: contain; object-position: bottom; user-select: none; filter: drop-shadow(0 18px 30px rgba(0,0,0,.35)); }
+@keyframes fl-in { from { opacity: 0; transform: translateX(var(--dx)) scale(.96); } }
+@keyframes fl-bob { 50% { transform: translateY(-10px); } }
+@keyframes fl-talk { 50% { rotate: -0.8deg; scale: 1.008; } }
+.bub-wrap { position: absolute; top: 50%; transform: translateY(-50%); width: min(30rem, 46%); animation: bub-in .35s cubic-bezier(.2,.9,.3,1.2) both; }
+.bub-wrap.is-right { right: 5%; }
+.bub-wrap.is-left { left: 5%; }
+@keyframes bub-in { from { opacity: 0; transform: translateY(calc(-50% + 14px)) scale(.97); } }
+.bub-name { display: flex; width: fit-content; gap: .45rem; align-items: baseline; margin-bottom: .4rem; padding: .2rem .7rem; border-radius: 999px; background: #0d1b22cc; color: #fff; font-size: 13px; }
+.bub-name span { color: #ffffffa0; font-size: 12px; }
+.bub { position: relative; display: block; border-radius: 1.25rem; border: 3px solid #7fd1c4; background: #f3fbf8; color: #173a40; padding: 1rem 1.2rem; font-size: 18px; font-weight: 600; line-height: 1.45; box-shadow: 0 12px 30px rgba(0,0,0,.25); }
+.bub::after { content: ""; position: absolute; bottom: -14px; width: 24px; height: 24px; background: #f3fbf8; border-right: 3px solid #7fd1c4; border-bottom: 3px solid #7fd1c4; }
+.bub.tail-l::after { left: 26px; transform: rotate(45deg) skew(8deg, 8deg); }
+.bub.tail-r::after { right: 26px; transform: rotate(45deg) skew(8deg, 8deg); }
+.bub.thought { border-style: dashed; }
+.pill { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .75rem; border-radius: .9rem; border: 2px solid #5fbfb1; background: linear-gradient(#bff0e4, #8fdccb); color: #10343a; padding: .6rem 1rem; text-align: left; font-size: 15px; font-weight: 700; box-shadow: 0 4px 0 #4aa89a, 0 10px 20px rgba(0,0,0,.18); transition: transform .12s ease, box-shadow .12s ease, opacity .2s ease; }
+.pill:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 0 #4aa89a, 0 12px 22px rgba(0,0,0,.2); }
+.pill:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #4aa89a; }
+.pill.is-picked { background: linear-gradient(#ffffff, #d8f6ee); border-color: #2f8a8f; }
+.pill.is-off { opacity: .45; }
+.pill-arrow { font-size: 13px; color: #2f8a8f; }
+@media (max-width: 760px) {
+  .fl-wrap { height: 58%; }
+  .fl-img { max-width: 80vw; }
+  .bub-wrap, .bub-wrap.is-left, .bub-wrap.is-right { top: auto; bottom: 3%; left: 4%; right: 4%; width: auto; transform: none; animation: none; }
+  .prof { top: auto !important; bottom: 3%; transform: none !important; left: 4% !important; right: 4% !important; width: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) { .fl-wrap, .fl-float, .fl-float.is-talk, .bub-wrap { animation: none; } }

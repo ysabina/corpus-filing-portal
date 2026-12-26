@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import type { CareerSpec, Character } from "@/lib/careers";
-import { careerEp, eapi, finishWatch, standing, status, type Beat, type Episode, type Option, type Season as SeasonT } from "@/lib/episodes";
+import { careerEp, eapi, finishWatch, standing, status, type Beat, type Cast, type Episode, type Option, type Season as SeasonT } from "@/lib/episodes";
 import { hush, speak } from "@/lib/voice";
 
 const TRAIT_LABEL: Record<string, string> = { judgement: "Judgement", nerve: "Nerve", rapport: "Rapport", rigour: "Rigour" };
@@ -111,22 +111,26 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   const me: Character = career.character;
   const isLine = !!beat && "who" in beat;
   const text = beat && "who" in beat ? fill(beat.text) : "";
-  const is3d = ep.image.startsWith("/scenes3d/");
   const picked = beat && "choice" in beat ? picks[i] : undefined;
+  // first time someone speaks, introduce them with a profile card
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const speaker = beat && "who" in beat ? cast(beat.who) : undefined;
+  const profile = mode === "watch" && speaker && !seen.has(speaker.id) ? speaker : null;
 
   // typewriter for spoken lines in watch mode
   useEffect(() => {
-    if (mode !== "watch" || !isLine) return;
+    if (mode !== "watch" || !isLine || profile) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) { setTyped(text.length); return; }
     setTyped(0);
     const t = setInterval(() => setTyped((n) => { if (n >= text.length) { clearInterval(t); return n; } return n + 2; }), 22);
     return () => clearInterval(t);
-  }, [i, mode, isLine, text]);
+  }, [i, mode, isLine, text, profile]);
   useEffect(() => { if (voice && mode === "watch" && beat && "who" in beat) speak(text, cast(beat.who)?.name ?? ""); }, [i, voice, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => hush(), []);
 
   const next = () => {
+    if (profile) { setSeen((x) => new Set(x).add(profile.id)); return; }
     if (mode === "watch" && isLine && typed < text.length) { setTyped(text.length); return; }
     if (beat && "choice" in beat && picked === undefined) return;
     if (i + 1 >= ep.beats.length) { onFinish(picks); setMode("end"); hush(); return; }
@@ -135,7 +139,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if ((mode === "watch" || mode === "read") && (e.key === "Enter" || e.key === " ") && !(e.target as HTMLElement)?.closest?.("button")) { e.preventDefault(); next(); }
+      if ((mode === "watch" || mode === "read") && (e.key === "Enter" || e.key === " ") && (profile || !(e.target as HTMLElement)?.closest?.("button"))) { e.preventDefault(); next(); }
     };
     window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
   });
@@ -187,26 +191,9 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
       )}
 
       {mode === "watch" && beat && (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) next(); }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {ep.image && <img src={ep.image} alt="" className={`scene-img absolute inset-0 h-full w-full object-cover ${is3d ? "" : "opacity-70"}`} />}
-          <div className={`absolute inset-0 bg-gradient-to-t ${is3d ? "from-[#0d1b22]/85 via-transparent" : "from-[#0d1b22] via-[#0d1b22]/40"} to-transparent`} />
-          {/* cast on stage */}
-          <div className={`relative flex min-h-0 flex-1 items-end justify-center gap-[6%] px-[6%] pt-4 ${"choice" in beat ? "is-choice" : ""}`}>
-            <Actor n={0} beat={i} art={is3d ? "you" : undefined} ch={me} rank={rank} label={name || "You"} sub="You" active={!!(beat && "choice" in beat)} talking={false} />
-            {ep.cast.map((c, k) => { const on = "who" in beat && beat.who === c.id; return <Actor key={c.id} n={k + 1} beat={i} art={is3d ? c.art : undefined} ch={c.look} rank={c.id === "boss" ? 5 : 2} label={c.name} sub={c.role} active={on} talking={on && typed < text.length} />; })}
-          </div>
-          {/* dialogue */}
-          <div className="relative z-10 shrink-0 px-4 pb-5 pt-2 md:px-[10%]">
-            <div key={i} className="ep-box rounded-lg border border-white/15 bg-[#0d1b22]/90 p-5 shadow-2xl backdrop-blur">
-              {"who" in beat ? (<>
-                <p className="text-[12.5px] font-semibold text-[var(--term-cyan)]">{cast(beat.who)?.name}<span className="font-normal text-white/50">, {cast(beat.who)?.role}</span></p>
-                <p className="mt-1.5 min-h-[3.2em] text-[17px] leading-relaxed" aria-live="polite">{text.slice(0, typed)}<span className="sr-only">{text.slice(typed)}</span></p>
-                <p className="mt-2 text-right text-[11.5px] text-white/40">Click, Space or Enter to continue</p>
-              </>) : <Choice prompt={fill(beat.choice.prompt)} options={beat.choice.options} picked={picked} onPick={choose} fill={fill} onNext={next} />}
-            </div>
-          </div>
-        </div>
+        <Stage ep={ep} beat={beat} i={i} name={name} me={me} rank={rank} text={text} typed={typed} picked={picked}
+          profile={profile} onDismissProfile={() => { setSeen((x) => new Set(x).add(profile!.id)); }}
+          onNext={next} onPick={choose} fill={fill} cast={cast} />
       )}
 
       {mode === "read" && (
@@ -246,24 +233,87 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   );
 }
 
-function Actor({ ch, rank, label, sub, active, art, talking, n, beat }: { ch: Character; rank: number; label: string; sub: string; active: boolean; art?: string; talking: boolean; n: number; beat: number }) {
-  if (art) return (
-    <div className={`vl ${active ? "is-on" : ""}`} style={{ animationDelay: `${n * 140}ms` }}>
-      <div key={active ? beat : -1} className={active ? "vl-hop" : ""}>
-        <div className={`vl-body ${talking ? "is-talk" : ""}`} style={{ animationDelay: `${n * -0.9}s` }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/villagers/${art}.webp`} alt={label} draggable={false} className="vl-img" />
+function Stage({ ep, beat, i, name, me, rank, text, typed, picked, profile, onDismissProfile, onNext, onPick, fill, cast }: {
+  ep: Episode; beat: Beat; i: number; name: string; me: Character; rank: number; text: string; typed: number; picked?: number;
+  profile: Cast | null; onDismissProfile: () => void; onNext: () => void; onPick: (k: number) => void; fill: (t: string) => string; cast: (id: string) => Cast | undefined;
+}) {
+  const line = "who" in beat;
+  const who = line ? cast(beat.who) : undefined;
+  // the boss stands on the right, everyone else on the left, you on the left during choices
+  const right = !!who && (who.id === "boss" || (ep.cast.length > 2 && ep.cast.indexOf(who) % 2 === 1));
+  const art = line ? who?.art : "you";
+  const label = line ? who?.name ?? "" : name || "You";
+  const sub = line ? who?.role ?? "" : "You";
+  const opt = !line && picked !== undefined ? beat.choice.options[picked] : null;
+  return (
+    <div className="ep-stage relative min-h-0 flex-1 overflow-hidden" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) onNext(); }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {ep.image && <img src={ep.image} alt="" className="scene-img absolute inset-0 h-full w-full object-cover" />}
+      <div className="absolute inset-0 bg-[#0d1b22]/25" />
+
+      {/* the one person speaking, floating in */}
+      {art ? (
+        <div key={(line ? beat.who : "you") + (profile ? "-p" : "")} className={`fl-wrap ${right ? "is-right" : "is-left"} ${profile ? "is-dim" : ""}`}>
+          <div className={`fl-float ${line && typed < text.length ? "is-talk" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/villagers/${art}.webp`} alt={label} draggable={false} className="fl-img" />
+          </div>
         </div>
-      </div>
-      <span className="vl-shadow" aria-hidden />
-      <span className="mt-1 rounded bg-black/55 px-2 py-0.5 text-center text-[12px] leading-tight"><b>{label}</b><br /><span className="text-white/60">{sub}</span></span>
+      ) : (
+        <div className={`fl-wrap ${right ? "is-right" : "is-left"}`}><div className="fl-float"><Avatar ch={line ? who!.look : me} rank={rank} size={220} title={label} /></div></div>
+      )}
+
+      {/* speech bubble or choice */}
+      {!profile && (
+        <div key={i} className={`bub-wrap ${right ? "is-left" : "is-right"}`} onClick={(e) => e.stopPropagation()}>
+          <p className={`bub-name ${right ? "ml-auto" : ""}`}><b>{label}</b><span>{sub}</span></p>
+          {line ? (
+            <button type="button" onClick={onNext} className={`bub ${right ? "tail-r" : "tail-l"} w-full text-left`} aria-live="polite">
+              <span>{text.slice(0, typed)}</span><span className="sr-only">{text.slice(typed)}</span>
+              <span className="mt-2 block text-right text-[11.5px] font-normal text-[#2c5d66]/60">{typed < text.length ? "Click to skip" : "Click, Space or Enter"}</span>
+            </button>
+          ) : (
+            <div>
+              <div className="bub tail-l thought">{fill(beat.choice.prompt)}</div>
+              <div className="mt-3 grid gap-2">
+                {beat.choice.options.map((op, k) => (
+                  <button key={op.label} onClick={() => onPick(k)} disabled={picked !== undefined}
+                    className={`pill ${picked === k ? "is-picked" : picked !== undefined ? "is-off" : ""}`}>
+                    <span>{op.label}</span><span aria-hidden className="pill-arrow">&#9656;</span>
+                  </button>
+                ))}
+              </div>
+              {opt && (
+                <div className="ep-fade mt-3 rounded-2xl bg-[#0d1b22]/85 p-3.5 text-white shadow-xl backdrop-blur">
+                  <p className="text-[14.5px] leading-relaxed">{fill(opt.reply)}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5"><Chip v={opt.boss} label="with the boss" />{Object.entries(opt.traits).map(([k, v]) => <Chip key={k} v={v} label={TRAIT_LABEL[k] ?? k} />)}</div>
+                  <button onClick={onNext} className="pill mt-3 !w-auto px-5">Continue<span aria-hidden className="pill-arrow">&#9656;</span></button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {profile && <Profile c={profile} right={right} onDone={onDismissProfile} />}
     </div>
   );
+}
+
+function Profile({ c, right, onDone }: { c: Cast; right: boolean; onDone: () => void }) {
+  const rows: [string, string | undefined][] = [["About", c.bio?.about], ["Cares about", c.bio?.cares], ["Style", c.bio?.style], ["Known for", c.bio?.strength]];
   return (
-    <div className={`ep-actor flex flex-col items-center gap-1.5 ${active ? "is-on" : ""}`}>
-      <span className={active ? "av-now" : ""}><Avatar ch={ch} rank={rank} size={active ? 112 : 92} title={label} /></span>
-      <span className="rounded bg-black/50 px-2 py-0.5 text-center text-[12px] leading-tight"><b>{label}</b><br /><span className="text-white/60">{sub}</span></span>
-    </div>
+    <section aria-label={`Meet ${c.name}`} onClick={(e) => e.stopPropagation()}
+      className={`prof ep-fade absolute top-1/2 w-[min(25rem,calc(100%-2rem))] -translate-y-1/2 rounded-2xl bg-white p-5 text-[#173a40] shadow-2xl ${right ? "left-[6%]" : "right-[6%]"}`}>
+      <p className="text-[11.5px] font-bold tracking-[0.08em] text-[#2f8a8f]">NEW CHARACTER</p>
+      <h3 className="mt-1 text-[24px] font-bold leading-tight">{c.name}</h3>
+      <p className="text-[14px] text-[#173a40]/70">{c.role}</p>
+      <dl className="mt-3 space-y-2 text-[14px] leading-snug">
+        {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-[11.5px] font-semibold text-[#2f8a8f]">{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <p className="mt-3 text-[11px] text-[#173a40]/55"><span className="mr-1 rounded-sm bg-[var(--term-amber)] px-1 py-px text-[10px] font-bold text-black">FICTIONAL</span>A made-up person.</p>
+      <button onClick={onDone} autoFocus className="pill mt-4 !w-auto px-5">Continue<span aria-hidden className="pill-arrow">&#9656;</span></button>
+    </section>
   );
 }
 

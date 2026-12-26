@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief))$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief)|drills/[^/]+/write)$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -621,6 +621,44 @@ def make_app(database_url: str | None = None) -> FastAPI:
             raise ApiError(404, "career_not_found", f"No career {cid}")
         return {"career": cid, "episodes": eps.season(cid), "traits": list(eps.TRAITS),
                 "notice": "Offices, people and numbers are FICTIONAL. Real-event cards state only facts from the cited sources."}
+
+    from corpus.careers import drills as drills_mod
+
+    class DrillIn(BaseModel):
+        value: str | float | list[str] = Field(default="")
+
+    class DrillWrite(BaseModel):
+        text: str = Field(min_length=1, max_length=3000)
+
+    @app.get("/v1/careers/{cid}/drills")
+    def career_drills(cid: str):
+        if cid not in careers.BY_ID:
+            raise ApiError(404, "career_not_found", f"No career {cid}")
+        return {"career": cid, "skills": drills_mod.SKILLS, "drills": [drills_mod.public(d) for d in drills_mod.for_career(cid)],
+                "model_scoring": bool(os.environ.get("ANTHROPIC_API_KEY")),
+                "notice": "Situations, people and numbers are FICTIONAL."}
+
+    @app.post("/v1/drills/{did}/check")
+    def drill_check(did: str, body: DrillIn):
+        d = drills_mod.ALL.get(did)
+        if not d:
+            raise ApiError(404, "drill_not_found", f"No drill {did}")
+        if isinstance(body.value, list) and len(body.value) > 12:
+            raise ApiError(422, "bad_order", "Too many steps")
+        try:
+            return drills_mod.check(d, body.value)
+        except drills_mod.DrillError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    @app.post("/v1/drills/{did}/write")
+    def drill_write(did: str, body: DrillWrite, request: Request, s: Session = Depends(db)):
+        d = drills_mod.ALL.get(did)
+        if not d or d.kind != "write":
+            raise ApiError(404, "drill_not_found", f"No writing drill {did}")
+        try:
+            return drills_mod.score_write(s, int(request.state.user["sub"]), d, body.text)
+        except drills_mod.DrillError as e:
+            raise ApiError(e.status, e.code, e.message) from None
 
     @app.get("/v1/careers/{cid}/news")
     def career_news(cid: str):
