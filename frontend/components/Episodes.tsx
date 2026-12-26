@@ -5,6 +5,7 @@
 // ends with a graded task, and the next episode unlocks once that task is solved.
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Avatar from "@/components/Avatar";
 import type { CareerSpec, Character } from "@/lib/careers";
 import { careerEp, eapi, finishWatch, standing, status, type Beat, type Cast, type Episode, type Option, type Season as SeasonT } from "@/lib/episodes";
@@ -62,10 +63,10 @@ export default function Season({ career, name, rank, solved, onTask }: {
         <Standing st={st} traits={season.traits} />
       </div>
       <p className="mt-6 text-[12px] text-[var(--muted)]">{season.notice} Educational only, not investment advice.</p>
-      {open && <Player ep={open} career={career} name={name} rank={rank}
+      {open && typeof document !== "undefined" && createPortal(<Player ep={open} career={career} name={name} rank={rank}
         onClose={() => { hush(); setOpen(null); setSt(careerEp(career.id)); }}
         onFinish={(picks) => setSt(finishWatch(career.id, open, picks))}
-        onTask={() => { hush(); const t = open.task; setOpen(null); onTask(t); }} />}
+        onTask={() => { hush(); const t = open.task; setOpen(null); onTask(t); }} />, document.body)}
     </div>
   );
 }
@@ -127,7 +128,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
     return () => clearInterval(t);
   }, [i, mode, isLine, text, profile]);
   useEffect(() => { if (voice && mode === "watch" && beat && "who" in beat) speak(text, cast(beat.who)?.name ?? ""); }, [i, voice, mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => hush(), []);
+  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { hush(); document.body.style.overflow = o; }; }, []);
 
   const next = () => {
     if (profile) { setSeen((x) => new Set(x).add(profile.id)); return; }
@@ -152,7 +153,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   }, [picks, ep.beats]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Episode ${ep.n}: ${ep.title}`} className="ep-player fixed inset-0 z-50 flex flex-col bg-[#0d1b22] text-white">
+    <div role="dialog" aria-modal="true" aria-label={`Episode ${ep.n}: ${ep.title}`} className="ep-player fixed inset-0 z-[100] flex flex-col bg-[#0d1b22] text-white">
       {/* top bar */}
       <div className="flex items-center gap-4 px-5 py-3 text-[13px]">
         <span className="text-white/60">Episode {ep.n}</span>
