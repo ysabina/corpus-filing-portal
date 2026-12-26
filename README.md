@@ -2,6 +2,16 @@
 
 Builds clean financial statements from SEC filings, traces every number to its source, and shows them in a spreadsheet interface. Educational use only, not investment advice.
 
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Company workspace](docs/screenshot-companies.png) Company workspace: price, filings and the analysis tree | ![Company workspace, dark](docs/screenshot-companies-dark.png) The same page in dark mode |
+| ![Problem list](docs/screenshot-problems.png) Problems ranked by data coverage | ![Problem workspace](docs/screenshot-workspace.png) Solving a problem in the sheet |
+| ![Story](docs/screenshot-story.png) Line-art story behind a formula | ![Company picture](docs/screenshot-picture.png) Company picture |
+| ![Workbook](docs/screenshot-workbook.png) Workbook with traced figures | ![Collapsed menu](docs/screenshot-collapsed.png) Collapsed menu |
+
 ## What the pilot does
 - Ingests 10-K data from SEC EDGAR (`submissions` and `companyfacts`) for AAPL, MSFT, KO, WMT and NKE through an allow-listed, rate-limited fetcher. Raw responses are stored unchanged with SHA-256 hashes, and re-running ingestion adds no duplicates.
 - Normalises XBRL tags to canonical concepts with a versioned YAML map (`backend/corpus/normalize/concept_map.yaml`), keeps every restated version, and answers every query `as_of` a date.
