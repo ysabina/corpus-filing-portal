@@ -1,0 +1,83 @@
+from corpus.careers import catalog, coach
+from corpus.challenges import own
+from corpus.challenges.framework import check
+from corpus.market import news
+from tests.test_auth import PW, app_client, mk
+
+FEED = b"""<?xml version="1.0" encoding="ISO-8859-1" ?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<entry><title>8-K - IONIS PHARMACEUTICALS INC (0000874015) (Filer)</title>
+<link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/874015/x-index.htm"/>
+<summary type="html"> &lt;b&gt;Filed:&lt;/b&gt; 2026-12-23 &lt;b&gt;AccNo:&lt;/b&gt; 0001140361-26-049478 &lt;b&gt;Size:&lt;/b&gt; 152 KB
+&lt;br&gt;Item 1.01: Entry into a Material Definitive Agreement
+&lt;br&gt;Item 9.01: Financial Statements and Exhibits</summary></entry>
+<entry><title>8-K - IONIS PHARMACEUTICALS INC (0000874015) (Subject)</title>
+<link href="https://www.sec.gov/a"/><summary>x</summary></entry>
+<entry><title>8-K - Evil Corp (0000000001) (Filer)</title><link href="https://evil.example/x"/>
+<summary type="html">&lt;b&gt;AccNo:&lt;/b&gt; 1-2-3</summary></entry>
+</feed>"""
+
+
+def test_news_parse_keeps_filers_on_sec_only():
+    items = news.parse(FEED)
+    assert len(items) == 1
+    it = items[0]
+    assert it["company"] == "Ionis Pharmaceuticals Inc" and it["filed"] == "2026-12-23"
+    assert it["items"] == [{"code": "1.01", "label": "Entry into a Material Definitive Agreement"}]
+
+
+def test_news_is_cached():
+    calls = []
+
+    class F:
+        def get(self, url):
+            calls.append(url)
+            return FEED
+    news._cache.clear()
+    news.latest(F(), now=1000.0)
+    news.latest(F(), now=1500.0)
+    assert len(calls) == 1
+    news.latest(F(), now=1000.0 + news.TTL + 1)
+    assert len(calls) == 2
+
+
+def test_own_statement_builds_only_what_it_can():
+    b = own.build({"revenue": 500, "net_income": 55})
+    assert [t.label for t in b.targets] == ["Net margin"]
+    assert check(b.targets[0], 0.11)
+    for bad in ({}, {"revenue": 0, "net_income": 1}, {"revenue": 100}):
+        try:
+            own.build(bad)
+            raise AssertionError(bad)
+        except own.OwnError:
+            pass
+
+
+def test_own_statement_endpoint_grades():
+    c = app_client()
+    body = {"inputs": {"revenue": 500, "cogs": 300, "equity": 0, "net_income": 50}}
+    r = c.post("/v1/own/statement", json=body).json()
+    labels = [t["label"] for t in r["targets"]]
+    assert "Return on equity" not in labels  # zero equity: no division
+    gm = next(t for t in r["targets"] if t["label"] == "Gross margin")
+    g = c.post("/v1/own/statement", json=body | {"values": {gm["addr"]: 0.4}}).json()["grade"]
+    assert g["correct"] == 1
+    assert c.post("/v1/own/statement", json={"inputs": {"revenue": 1e20}}).status_code == 422
+
+
+def test_every_case_has_a_simulation():
+    for _cid, (_c, k) in catalog.CASES.items():
+        s = catalog.sim_for(k.id)
+        assert s["minutes"] > 0 and s["owns"] and s["messages"][0]["at"] == 0 and "{name}" in s["messages"][0]["text"]
+
+
+def test_case_assistant_needs_sign_in_and_caps(session, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(coach, "USER_DAILY", 1)
+    c = app_client()
+    assert c.post("/v1/cases/rt-hedge/assistant", json={"question": "how?"}).status_code == 401
+    mk(session)
+    c.post("/v1/auth/login", json={"email": "a@b.co", "password": PW})
+    r = c.post("/v1/cases/rt-hedge/assistant", json={"question": "how?", "name": "Sabina"})
+    assert r.status_code == 200 and r.json()["provider"] == "offline" and "DV01" in r.json()["answer"]
+    assert c.post("/v1/cases/rt-hedge/assistant", json={"question": "again"}).status_code == 429

@@ -1,7 +1,8 @@
 import { request } from "./http";
 import type { Progress } from "./problems";
 
-export type CaseSpec = { id: string; title: string; situation: string; steps: string[]; question: string; options: string[] };
+export type SimSpec = { md: string; minutes: number; scene: string; owns: string[]; messages: { at: number; text: string }[] };
+export type CaseSpec = { id: string; title: string; situation: string; steps: string[]; question: string; options: string[]; sim: SimSpec };
 export type QuestionSpec = { id: string; kind: "technical" | "market" | "behavioural"; text: string };
 export type CareerMeta = { id: string; title: string; where: string; nature: string; skills: string[]; cases: { id: string; title: string }[] };
 export type CareerSpec = Omit<CareerMeta, "cases"> & { day: string[]; deliverables: string[]; next_reading: string[]; cases: CaseSpec[]; questions: QuestionSpec[] };
@@ -13,6 +14,8 @@ export const capi = {
   list: () => request<{ careers: CareerMeta[]; model_scoring: boolean }>("/v1/careers"),
   get: (id: string) => request<CareerSpec>(`/v1/careers/${id}`),
   decide: (caseId: string, choice: number) => request<Decision>(`/v1/cases/${caseId}/decide`, { method: "POST", body: JSON.stringify({ choice }) }),
+  coach: (caseId: string, question: string, name: string) =>
+    request<{ answer: string; provider: string }>(`/v1/cases/${caseId}/assistant`, { method: "POST", body: JSON.stringify({ question, name }) }),
   evaluate: (career: string, answers: Record<string, string>) =>
     request<InterviewResult>("/v1/interviews/evaluate", { method: "POST", body: JSON.stringify({ career, answers }) }),
 };
@@ -45,3 +48,10 @@ export function readiness(c: CareerMeta, prog: Record<string, Progress>, intervi
 }
 
 export const readinessWord = (s: number) => (s >= 0.8 ? "Interview ready" : s >= 0.55 ? "Nearly there" : s >= 0.25 ? "Building" : "Starting out");
+
+// Simulation score = 50 for the right decision + 30 x share of sheets solved + 20 x share of time left.
+export const simScore = (correct: boolean, solvedShare: number, timeLeftShare: number) =>
+  Math.round(50 * (correct ? 1 : 0) + 30 * solvedShare + 20 * Math.max(0, timeLeftShare));
+const SKEY = "corpus.sims.v1";
+export const loadSims = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SKEY) ?? "{}"); } catch { return {}; } };
+export const saveSim = (id: string, score: number) => { const a = loadSims(); a[id] = Math.max(a[id] ?? 0, score); localStorage.setItem(SKEY, JSON.stringify(a)); };

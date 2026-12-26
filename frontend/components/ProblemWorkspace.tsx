@@ -14,7 +14,9 @@ import type { GridCell, Sheet } from "@/lib/sheets";
 
 type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached?: boolean };
 
-export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems" }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string }) {
+// A custom source lets other features (your own statement) reuse the workspace without the problem API.
+export type WorkspaceSource = { get: () => Promise<ProblemSpec>; submit: (values: Record<string, number | null>, reveal: boolean) => Promise<GradeRes> };
+export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource }) {
   const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
   const ctx = (s: ProblemSpec | null) => (cik ? { cik, quoteId: s?.quote?.quote_id ?? null } : undefined);
   const [spec, setSpec] = useState<ProblemSpec | null>(null);
@@ -96,7 +98,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const chatEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    papi.get(id, cik ? { cik } : undefined).then((s) => {
+    (source ? source.get() : papi.get(id, cik ? { cik } : undefined)).then((s) => {
       setSpec(s);
       setUser(loadCells(id, s.company.cik));
       const seen = localStorage.getItem(`corpus.bg.${id}`);
@@ -104,7 +106,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       const first = parseAddr(s.targets[0]?.addr ?? "B2");
       if (first) setSel({ r: first.row, c: first.col, r2: first.row, c2: first.col });
     }).catch((e) => setErr(e instanceof ApiError ? e.message : "Could not load the problem"));
-  }, [id, cik]);
+  }, [id, cik]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (spec) saveCells(id, spec.company.cik, user); }, [user, spec, id]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, thinking]);
@@ -173,7 +175,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const submit = async (reveal = false) => {
     if (!spec) return;
     try {
-      const g = await papi.submit(spec.id, spec.as_of, values, reveal, ctx(spec));
+      const g = source ? await source.submit(values, reveal) : await papi.submit(spec.id, spec.as_of, values, reveal, ctx(spec));
+      if (source) { setGrade(g); setShowResult(true); if (g.solved) onSolved(); return; }
       const pk = progressKey(spec.id, cik);
       setGrade(g); setShowResult(true);
       const prog = saveProgress(pk, { attempts: 1 + ((JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[pk]?.attempts) ?? 0), ...(reveal ? { revealed: true } : {}),
@@ -190,6 +193,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     setQ(""); setThinking(true); setAskOpen(true);
     const started = Date.now();
     try {
+      if (source) throw new ApiError("offline", "The assistant works on catalogue problems. Use the formulas box for this sheet.");
       const r = await papi.ask(spec.id, spec.as_of, question, focus, values, ctx(spec));
       await new Promise((res) => setTimeout(res, Math.max(0, 650 - (Date.now() - started))));
       setMsgs((m) => [...m, { role: "assistant", text: r.answer, provider: r.provider, cached: r.cached }]);

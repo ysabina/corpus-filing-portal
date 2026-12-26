@@ -348,7 +348,7 @@ def public_career(c: Career, full: bool = True) -> dict:
     if full:
         out |= {"day": c.day, "deliverables": c.deliverables, "next_reading": c.next_reading,
                 "cases": [{"id": k.id, "title": k.title, "situation": k.situation, "steps": k.steps,
-                           "question": k.question, "options": k.options} for k in c.cases],
+                           "question": k.question, "options": k.options, "sim": sim_for(k.id)} for k in c.cases],
                 "questions": [{"id": q.id, "kind": q.kind, "text": q.text} for q in c.questions]}
     return out
 
@@ -360,3 +360,58 @@ def decide(case_id: str, choice: int) -> dict:
 
 
 __all__ = ["CAREERS", "BY_ID", "CASES", "QUESTIONS", "PEERS", "decide", "public_career"]
+
+
+# Simulation details: who you report to, how long you have, what you own, and the messages that
+# arrive while you work. {name} is the learner's chosen name. The scene picks a line-art story.
+SIM: dict[str, dict] = {
+    "rt-swap": {"md": "Elena Marsh, MD Rates", "minutes": 15, "scene": "discount",
+                "owns": ["Bootstrap today's curve from the par yields", "Value the client's swap", "Tell sales who pays to unwind"],
+                "messages": [(0, "{name}, Harbour Foods wants out of their 3y receiver. Need a number before their treasurer calls back."),
+                             (5, "Sales is pinging. Curve done yet?"), (11, "Two minutes, {name}. Just give me direction and size.")]},
+    "rt-carry": {"md": "Elena Marsh, MD Rates", "minutes": 10, "scene": "discount",
+                 "owns": ["Compute carry and roll-down on the 5-year", "Find the break-even sell-off", "Recommend: put it on or not"],
+                 "messages": [(0, "{name}, I think we sell off 25bp this year. Does buying 5s on repo still work?"), (7, "Risk meeting in three. Yes or no?")]},
+    "rt-fx": {"md": "Jonas Weber, Head of G10 FX", "minutes": 8, "scene": "discount",
+              "owns": ["Price the six-month forward from parity", "Compare with the dealer quote", "Decide whether to trade"],
+              "messages": [(0, "{name}, dealer is showing 1.0960 for 6m. Feels off. Check it."), (5, "Quote expires soon. What do we do?")]},
+    "rt-hedge": {"md": "Elena Marsh, MD Rates", "minutes": 6, "scene": "leverage",
+                 "owns": ["Compute DV01 on the new 10-year position", "Size the 5-year hedge", "Execute before payrolls"],
+                 "messages": [(0, "{name}, you just bought 50mm 10s. Payrolls in six minutes. Hedge it."), (4, "Ninety seconds. How much 5s?")]},
+    "cr-book": {"md": "Priya Nair, Head of Credit", "minutes": 12, "scene": "leverage",
+                "owns": ["Compute expected loss for each loan", "Rank loans by loss spread", "Pick the loan to reprice"],
+                "messages": [(0, "{name}, pricing committee at 3pm. Which name needs the biggest spread bump?"), (9, "Committee is sitting down. Name?")]},
+    "cr-bond": {"md": "Priya Nair, Head of Credit", "minutes": 8, "scene": "leverage",
+                "owns": ["Compute the spread over treasuries", "Back out the implied default rate", "Compare with history and call it"],
+                "messages": [(0, "{name}, PM wants to know if this 5y bond is cheap. Quick view?")]},
+    "ib-merge": {"md": "Daniel Cho, MD M&A", "minutes": 15, "scene": "lbo",
+                 "owns": ["Build pro forma net income and shares", "Compute accretion or dilution", "Draft the one-line answer for the board"],
+                 "messages": [(0, "{name}, board call tonight. They'll ask if it's accretive. I need the page."), (8, "How's the pro forma looking?"), (13, "Sending the deck in two. Accretive or not?")]},
+    "ib-premium": {"md": "Daniel Cho, MD M&A", "minutes": 12, "scene": "lbo",
+                   "owns": ["Value the synergies after costs", "Compare with the premium", "Advise on the bid"],
+                   "messages": [(0, "{name}, client wants to go higher. Are synergies there to pay for it?")]},
+    "ib-fair": {"md": "Daniel Cho, MD M&A", "minutes": 10, "scene": "dcf",
+                "owns": ["Compute peer multiples", "Value the target from comps", "Judge the 24.00 offer"],
+                "messages": [(0, "{name}, fairness committee needs a comps cross-check on Evergreen."), (7, "Is 24 inside the range?")]},
+    "er-sotp": {"md": "Sofia Ruiz, Head of Research", "minutes": 15, "scene": "dcf",
+                "owns": ["Value each division at its peer multiple", "Bridge to value per share", "Write the rating"],
+                "messages": [(0, "{name}, initiation goes out tomorrow. What's our call?"), (10, "Editors need the rating line.")]},
+    "pe-ic": {"md": "Marcus Hale, Partner", "minutes": 15, "scene": "lbo",
+              "owns": ["Link the three statements for next year", "Check the cash balance", "Flag any revolver need for IC"],
+              "messages": [(0, "{name}, IC at 9. Make sure the model ties before anyone sees it."), (11, "Does it fund itself or not?")]},
+    "fp-var": {"md": "Laura Kim, CFO", "minutes": 10, "scene": "margin",
+               "owns": ["Split the margin miss into price, volume and cost", "Find the main driver", "Give the CFO the story"],
+               "messages": [(0, "{name}, revenue beat but margin missed. CEO will ask why. One line please."), (7, "Walking into the review now.")]},
+    "pf-size": {"md": "Tomás Silva, Director Infrastructure", "minutes": 15, "scene": "waterfall",
+                "owns": ["Sculpt debt service to 1.35x", "Size the debt and gearing", "Tell the sponsor if 65% works"],
+                "messages": [(0, "{name}, sponsor assumed 65% debt on the solar farm. Lenders want 1.35x. Does it hold?"), (12, "Sponsor call in three.")]},
+    "va-rate": {"md": "Hannah Becker, Partner Valuation", "minutes": 12, "scene": "wacc",
+                "owns": ["Unlever peer betas", "Relever at 40% D/E and build WACC", "Pick the range to defend to the auditor"],
+                "messages": [(0, "{name}, auditor is challenging our discount rate. Rebuild it from peers."), (9, "Which range are we defending?")]},
+}
+
+
+def sim_for(case_id: str) -> dict:
+    s = SIM.get(case_id, {})
+    return {"md": s.get("md", "Your manager"), "minutes": s.get("minutes", 15), "scene": s.get("scene", "dcf"),
+            "owns": s.get("owns", []), "messages": [{"at": m, "text": t} for m, t in s.get("messages", [])]}

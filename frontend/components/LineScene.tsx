@@ -36,12 +36,13 @@ export const STORIES: Record<string, Story> = {
 export function storyFor(key: string): Story { return STORIES[key] ?? STORIES.dcf; }
 
 const WALK = gait({ kind: "walk" });
-const W = 480, H = 200, GROUND = 168, SCALE = 1.0, STOP = 300;
+export const GROUND = 168;
+const W = 480, H = 200, SCALE = 1.0, STOP = 300;
 
 function lerpP(a: Vec, b: Vec, t: number): Vec { t = clamp(t, 0, 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 
 interface PersonOpts { coat: string; hair: "bowler" | "bun" | "cap"; bag: boolean; scarf?: string }
-function person(parent: Element, o: PersonOpts) {
+export function person(parent: Element, o: PersonOpts) {
   const g = el("g", {}, parent);
   const farArm = limb(g, 3.6);
   const legs = [limb(g, 4.2), limb(g, 4.2)];

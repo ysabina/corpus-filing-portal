@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|interviews(/evaluate)?)$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|interviews(/evaluate)?|cases/[^/]+/assistant)$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -555,6 +555,46 @@ def make_app(database_url: str | None = None) -> FastAPI:
             return iv.evaluate(s, int(request.state.user["sub"]), body.career, body.answers)
         except iv.InterviewError as e:
             raise ApiError(e.status, e.code, e.message) from None
+
+    from corpus.careers import coach
+    from corpus.challenges import own
+    from corpus.market import news as news_mod
+
+    class CoachIn(BaseModel):
+        question: str = Field(min_length=1, max_length=600)
+        name: str = Field(default="", max_length=40)
+
+    @app.post("/v1/cases/{case_id}/assistant")
+    def case_assistant(case_id: str, body: CoachIn, request: Request, s: Session = Depends(db)):
+        try:
+            return coach.ask(s, int(request.state.user["sub"]), case_id, body.question, body.name)
+        except coach.CoachError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    class OwnIn(BaseModel):
+        inputs: dict[str, float | None] = Field(max_length=20)
+        values: dict[str, float | None] = Field(default_factory=dict, max_length=40)
+        reveal: bool = False
+
+    @app.post("/v1/own/statement")
+    def own_statement(body: OwnIn):
+        if any(v is not None and (abs(v) > 1e13 or v != v) for v in body.inputs.values()):
+            raise ApiError(422, "bad_input", "Numbers must be finite and below 10 trillion")
+        try:
+            built = own.build({k: v for k, v in body.inputs.items() if v is not None})
+        except own.OwnError as e:
+            raise ApiError(422, "own_incomplete", str(e)) from None
+        spec = {"title": built.title, "brief": built.brief, "cells": built.cells, "col_widths": built.col_widths,
+                "targets": [{"addr": t.addr, "label": t.label, "fmt": t.fmt, "hint": t.hint} for t in built.targets],
+                "background": built.background, "reference": built.reference, "fields": own.FIELDS}
+        return spec | {"grade": ch.grade(built, body.values, body.reveal)} if (body.values or body.reveal) else spec
+
+    @app.get("/v1/news")
+    def news():
+        try:
+            return news_mod.latest(fetcher())
+        except Exception:
+            raise ApiError(503, "news_unavailable", "Filing news is unavailable right now") from None
 
     @app.get("/v1/interviews")
     def interview_history(request: Request, s: Session = Depends(db)):

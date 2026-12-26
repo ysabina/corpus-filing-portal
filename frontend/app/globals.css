@@ -176,3 +176,26 @@ main { view-transition-name: page; }
   .lp-rise { opacity: 1; transform: none; transition: none; }
   .lp-feat::before { transform: none; transition: none; }
 }
+
+/* roadmap */
+.rm-stop { cursor: pointer; outline: none; }
+.rm-stop:hover .rm-label, .rm-stop:focus-visible .rm-label { text-decoration: underline; }
+.rm-stop:focus-visible circle, .rm-stop:focus-visible rect { stroke-width: 4; }
+@keyframes rmPulse { 0% { transform: scale(.8); opacity: .9 } 100% { transform: scale(1.5); opacity: 0 } }
+.rm-pulse { transform-box: fill-box; transform-origin: center; animation: rmPulse 1.8s cubic-bezier(.2,0,0,1) infinite; }
+@media (prefers-reduced-motion: reduce) { .rm-pulse { animation: none; } }
+
+/* simulation */
+.sim-mail { border-left: 2px solid var(--term-amber); padding: 8px 12px; background: var(--surface); border-radius: 0 6px 6px 0; }
+.sim-msg { padding: 8px 12px; border-radius: 6px; animation: rise .32s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes simPulse { 50% { opacity: .55 } }
+.sim-urgent { animation: simPulse 1s steps(2) infinite; }
+@media (prefers-reduced-motion: reduce) { .sim-msg, .sim-urgent { animation: none; } }
+
+/* dashboard */
+@keyframes waveIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.wave-in { animation: waveIn .5s cubic-bezier(.2,0,0,1) both; }
+.todo { animation: rise .25s cubic-bezier(.2,.7,.2,1) both; }
+.case-tile { transition: border-color .15s ease-out; }
+.case-tile:hover { border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .wave-in, .todo { animation: none; } }

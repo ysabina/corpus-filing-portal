@@ -1,121 +1,210 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { capi, caseKey, loadInterviews, readiness, readinessWord, type CareerMeta } from "@/lib/careers";
-import { LEVEL, loadProgress, papi, type ProblemMeta } from "@/lib/problems";
+import Roadmap, { stopsFor } from "@/components/Roadmap";
+import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta } from "@/lib/careers";
+import { request } from "@/lib/http";
+import { getCareer, getName, getTodos, greeting, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
+import { LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 
-type Go = (v: "problems" | "companies" | "workbook" | "picture" | "toolkit" | "careers", arg?: string) => void;
+type Go = (v: "problems" | "companies" | "workbook" | "picture" | "toolkit" | "careers" | "own", arg?: string) => void;
+type News = { items: { company: string; cik: string; accession: string; filed: string | null; items: { code: string; label: string }[]; url: string }[]; source: string };
+
+// XP = sum of solved problem levels x 10 + 25 per case + best simulation scores / 4. Ranks by XP.
+const RANKS: [number, string][] = [[0, "Intern"], [60, "Analyst"], [180, "Associate"], [360, "Vice president"], [600, "Director"], [900, "Managing director"]];
+const rankOf = (xp: number) => { let i = 0; RANKS.forEach(([t], k) => { if (xp >= t) i = k; }); return { i, name: RANKS[i][1], next: RANKS[i + 1] }; };
+
+function streak(prog: Record<string, Progress>) {
+  const days = new Set(Object.values(prog).map((p) => p?.solvedAt?.slice(0, 10)).filter(Boolean) as string[]);
+  let n = 0; const d = new Date();
+  if (!days.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
+  while (days.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 
 const FEATURES: { id: Parameters<Go>[0]; title: string; text: string }[] = [
-  { id: "problems", title: "Problems", text: "Five levels, from margins on real filings to professional desk and deal problems. Every answer is checked in code." },
-  { id: "companies", title: "Companies", text: "Every SEC filer. Open one, read its description and work its analysis tree; levels you solve carry over." },
-  { id: "workbook", title: "Workbook", text: "A spreadsheet on real statements. Click cells to build formulas, like Excel." },
-  { id: "picture", title: "Company picture", text: "Charts that unlock as you solve each problem for a company." },
-  { id: "toolkit", title: "Toolkit", text: "Calculators for NPV, IRR, WACC and more, each showing its formula." },
-  { id: "careers", title: "Careers", text: "Eight finance roles: what the job is, simulation cases and a spoken mock interview." },
+  { id: "problems", title: "Problems", text: "34 graded sheets on five levels, from margins to swaps." },
+  { id: "companies", title: "Companies", text: "Any SEC filer, with an analysis tree that carries your levels." },
+  { id: "careers", title: "Careers", text: "Roadmaps, timed simulations with an MD, and a spoken interview." },
+  { id: "own", title: "Your own", text: "Analyse your own statement or write a problem for yourself." },
+  { id: "workbook", title: "Workbook", text: "An Excel-like sheet on real statements." },
+  { id: "toolkit", title: "Toolkit", text: "NPV, IRR, WACC and more, each with its formula." },
 ];
 
 export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number; signedIn: boolean }) {
   const [problems, setProblems] = useState<ProblemMeta[]>([]);
   const [careers, setCareers] = useState<CareerMeta[]>([]);
-  const [err, setErr] = useState(false);
+  const [news, setNews] = useState<News | null>(null);
+  const [newsErr, setNewsErr] = useState(false);
+  const [name, setNameS] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [todos, setTodosS] = useState<Todo[]>([]);
+  const [todoText, setTodoText] = useState("");
+  const [mine, setMine] = useState<string | null>(null);
+  const [meTick, setMeTick] = useState(0);
   useEffect(() => {
-    papi.list().then((r) => setProblems(r.problems)).catch(() => setErr(true));
-    capi.list().then((r) => setCareers(r.careers)).catch(() => setErr(true));
+    papi.list().then((r) => setProblems(r.problems)).catch(() => undefined);
+    capi.list().then((r) => setCareers(r.careers)).catch(() => undefined);
+    request<News>("/v1/news").then(setNews).catch(() => setNewsErr(true));
+    const on = () => setMeTick((t) => t + 1);
+    window.addEventListener(ME_CHANGED, on);
+    return () => window.removeEventListener(ME_CHANGED, on);
   }, []);
+  useEffect(() => { setNameS(getName()); setTodosS(getTodos()); setMine(getCareer()); setEditing(!getName()); }, [meTick]);
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const prog = useMemo(() => loadProgress(), [tick]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ivs = useMemo(() => loadInterviews(), [tick]);
-
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sims = useMemo(() => loadSims(), [tick]);
+  const pmap = useMemo(() => new Map(problems.map((p) => [p.id, p])), [problems]);
   const solvedIds = new Set(Object.entries(prog).filter(([, p]) => p?.solved).map(([k]) => k.split("@")[0]));
   const solved = problems.filter((p) => solvedIds.has(p.id));
   const companies = new Set(Object.entries(prog).filter(([k, p]) => p?.solved && k.includes("@")).map(([k]) => k.split("@")[1])).size;
   const cases = careers.flatMap((c) => c.cases).filter((k) => solvedIds.has(caseKey(k.id))).length;
-  const casesTotal = careers.reduce((a, c) => a + c.cases.length, 0);
-  const interviews = Object.keys(ivs).length;
-  const byLevel = [1, 2, 3, 4, 5].map((l) => ({ l, n: problems.filter((p) => LEVEL[p.difficulty] === l).length, s: solved.filter((p) => LEVEL[p.difficulty] === l).length }));
-  const ranked = careers.map((c) => ({ c, r: readiness(c, prog, ivs[c.id]?.best) })).sort((a, b) => b.r.score - a.r.score);
-  const next = problems.find((p) => !solvedIds.has(p.id));
-  const top = ranked[0];
+  const xp = solved.reduce((a, p) => a + 10 * LEVEL[p.difficulty], 0) + 25 * cases + Math.round(Object.values(sims).reduce((a, b) => a + b, 0) / 4);
+  const rank = rankOf(xp);
+  const st = streak(prog);
+  const career = careers.find((c) => c.id === mine) ?? null;
+  const r = career ? readiness(career, prog, ivs[career.id]?.best) : null;
+  const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best) : [];
+  const next = career ? stops.find((s) => !s.done) : problems.find((p) => !solvedIds.has(p.id));
 
-  const kpis = [
-    { label: "Problems solved", value: `${solved.length}`, of: `of ${problems.length}` },
-    { label: "Companies analysed", value: `${companies}`, of: "in the catalogue" },
-    { label: "Cases solved", value: `${cases}`, of: `of ${casesTotal}` },
-    { label: "Interviews taken", value: `${interviews}`, of: `of ${careers.length} roles` },
-  ];
+  // suggested to-dos come from the roadmap; your own sit on top
+  const suggested: Todo[] = career
+    ? stops.filter((s) => !s.done).slice(0, 3).map((s) => ({ id: `auto-${s.key}`, text: s.kind === "skill" ? `Solve ${s.label}` : s.kind === "case" ? `Run the ${s.label} simulation` : "Take the mock interview", done: false, auto: true }))
+    : problems.filter((p) => !solvedIds.has(p.id)).slice(0, 3).map((p) => ({ id: `auto-${p.id}`, text: `Solve ${p.title}`, done: false, auto: true }));
+  const openAuto = (t: Todo) => {
+    const key = t.id.slice(5);
+    const s = stops.find((x) => x.key === key);
+    if (s?.kind === "case" || s?.kind === "interview") go("careers", career!.id); else go("problems", key);
+  };
+  const addTodo = () => { if (!todoText.trim()) return; setTodos([{ id: `t${Date.now()}`, text: todoText.trim().slice(0, 120), done: false }, ...todos]); setTodoText(""); };
 
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto max-w-6xl px-6 pb-12 pt-7 md:px-8">
+        {/* welcome */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5">
-          <div>
-            <h1 className="text-[24px] font-bold tracking-[-0.015em]">Dashboard</h1>
+          <div className="min-w-0">
+            {editing ? (
+              <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setName(draft); setEditing(false); } }} className="flex flex-wrap items-center gap-2">
+                <label htmlFor="nm" className="text-[22px] font-bold tracking-[-0.015em]">What should we call you?</label>
+                <input id="nm" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} placeholder="Your name"
+                  className="h-9 w-48 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-[15px] outline-none focus:border-[var(--accent)]" />
+                <button className="h-9 rounded-md bg-[var(--accent)] px-3 text-[13.5px] font-semibold text-[var(--surface)]">Save</button>
+              </form>
+            ) : (
+              <h1 className="wave-in text-[28px] font-bold tracking-[-0.02em]">
+                {greeting()}, {name}.
+                <button onClick={() => { setDraft(name); setEditing(true); }} className="ml-2 align-middle text-[12px] font-normal text-[var(--muted)] hover:text-[var(--ink)]">Change name</button>
+              </h1>
+            )}
             <p className="mt-1 text-[14px] text-[var(--ink-2)]">
-              {err ? "Some data did not load because the API is not answering." : next ? <>Next up: {next.title}.</> : "Every problem is solved."}
-              {!signedIn && " Progress is kept in this browser until you sign in."}
+              {next ? <>Next stop: {"label" in next ? next.label : next.title}.</> : "Everything here is done. Take on another career."}
+              {!signedIn && " Progress stays in this browser until you sign in."}
             </p>
           </div>
-          {next && <button onClick={() => go("problems", next.id)} className="h-9 rounded-md bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">Open next problem</button>}
+          <div className="flex items-center gap-6">
+            <div className="text-right">
+              <p className="text-[12px] text-[var(--muted)]">Rank</p>
+              <p className="text-[17px] font-bold text-[var(--term-amber)]">{rank.name}</p>
+            </div>
+            <div className="w-40">
+              <p className="flex justify-between text-[12px] text-[var(--muted)]"><span><span key={xp} className="num tick inline-block text-[var(--ink)]">{xp}</span> XP</span>{rank.next && <span className="num">{rank.next[0]}</span>}</p>
+              <span className="meter mt-1 block"><i style={{ width: `${rank.next ? Math.max(2, ((xp - RANKS[rank.i][0]) / (rank.next[0] - RANKS[rank.i][0])) * 100) : 100}%` }} /></span>
+              <p className="mt-1 text-[11.5px] text-[var(--muted)]">{rank.next ? `${rank.next[0] - xp} XP to ${rank.next[1]}` : "Top rank"}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[12px] text-[var(--muted)]">Streak</p>
+              <p className="text-[17px] font-bold"><span className="num">{st}</span> day{st === 1 ? "" : "s"}</p>
+            </div>
+          </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-5 border-b border-[var(--line)] py-6 md:grid-cols-4">
-          {kpis.map((k) => (
-            <div key={k.label}>
-              <dt className="text-[12.5px] text-[var(--muted)]">{k.label}</dt>
-              <dd className="mt-0.5"><span key={k.value} className="num tick inline-block text-[30px] font-bold leading-none">{k.value}</span> <span className="text-[12.5px] text-[var(--muted)]">{k.of}</span></dd>
-            </div>
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-b border-[var(--line)] py-5 md:grid-cols-4">
+          {[["Problems solved", solved.length, `of ${problems.length}`], ["Companies analysed", companies, "in the catalogue"], ["Cases solved", cases, `of ${careers.reduce((a, c) => a + c.cases.length, 0)}`], ["Interviews taken", Object.keys(ivs).length, `of ${careers.length} roles`]].map(([l, v, of]) => (
+            <div key={l as string}><dt className="text-[12.5px] text-[var(--muted)]">{l}</dt><dd className="mt-0.5"><span key={String(v)} className="num tick inline-block text-[28px] font-bold leading-none">{v}</span> <span className="text-[12.5px] text-[var(--muted)]">{of}</span></dd></div>
           ))}
         </dl>
 
-        <div className="grid gap-10 py-6 lg:grid-cols-[1fr_1fr]">
-          <section aria-labelledby="lv">
-            <h2 id="lv" className="text-[15px] font-semibold">Progress by level</h2>
-            <ul className="mt-3 space-y-2.5">
-              {byLevel.map(({ l, n, s }) => (
-                <li key={l} className="grid grid-cols-[2.5rem_1fr_3.5rem] items-center gap-3 text-[13px]">
-                  <span className="num text-[var(--muted)]">L{l}</span>
-                  <span className="meter"><i style={{ width: `${n ? Math.max((s / n) * 100, 1) : 0}%` }} /></span>
-                  <span className="num text-right">{s}/{n}</span>
+        {/* career map */}
+        <section aria-labelledby="road" className="border-b border-[var(--line)] py-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="road" className="text-[15px] font-semibold">{career ? <>Your road to {career.title}</> : "Pick a career to get your roadmap"}</h2>
+            {career && r && <span className="text-[13px] text-[var(--ink-2)]"><span className="num font-bold text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}</span>}
+          </div>
+          {career
+            ? <div className="mt-3"><Roadmap name={name} stops={stops} onOpen={(s) => (s.kind === "skill" ? go("problems", s.target) : go("careers", career.id))} /></div>
+            : <ul className="mt-3 flex flex-wrap gap-2">{careers.map((c) => <li key={c.id}><button onClick={() => go("careers", c.id)} className="h-8 rounded-md border border-[var(--line)] px-3 text-[13px] hover:border-[var(--accent)] hover:bg-[var(--hover)]">{c.title}</button></li>)}</ul>}
+        </section>
+
+        <div className="grid gap-10 py-6 lg:grid-cols-[1fr_1.2fr]">
+          {/* to-dos */}
+          <section aria-labelledby="todo">
+            <h2 id="todo" className="text-[15px] font-semibold">To do</h2>
+            <form onSubmit={(e) => { e.preventDefault(); addTodo(); }} className="mt-3 flex gap-2">
+              <label htmlFor="td" className="sr-only">New to-do</label>
+              <input id="td" value={todoText} onChange={(e) => setTodoText(e.target.value)} maxLength={120} placeholder="Add your own, like 'Read Apple's 10-K'"
+                className="h-9 flex-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-[13.5px] outline-none focus:border-[var(--accent)]" />
+              <button className="h-9 rounded-md border border-[var(--line)] px-3 text-[13.5px] hover:bg-[var(--hover)]">Add</button>
+            </form>
+            <ul className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {todos.map((t) => (
+                <li key={t.id} className="todo flex items-center gap-3 py-2">
+                  <input type="checkbox" aria-label={t.text} checked={t.done} onChange={() => setTodos(todos.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} className="h-4 w-4 accent-[var(--accent)]" />
+                  <span className={`flex-1 text-[13.5px] ${t.done ? "text-[var(--muted)] line-through" : ""}`}>{t.text}</span>
+                  <button aria-label={`Remove ${t.text}`} onClick={() => setTodos(todos.filter((x) => x.id !== t.id))} className="text-[12px] text-[var(--muted)] hover:text-[var(--neg)]">Remove</button>
+                </li>
+              ))}
+              {suggested.map((t) => (
+                <li key={t.id} className="flex items-center gap-3 py-2">
+                  <span className="w-4 text-center text-[var(--term-cyan)]" aria-hidden="true">›</span>
+                  <button onClick={() => openAuto(t)} className="flex-1 text-left text-[13.5px] hover:underline">{t.text}</button>
+                  <span className="text-[11.5px] text-[var(--muted)]">Suggested</span>
                 </li>
               ))}
             </ul>
           </section>
-          <section aria-labelledby="cr">
+
+          {/* news */}
+          <section aria-labelledby="news">
             <div className="flex items-baseline justify-between">
-              <h2 id="cr" className="text-[15px] font-semibold">Career readiness</h2>
-              <button onClick={() => go("careers")} className="text-[12.5px] text-[var(--muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline">All careers</button>
+              <h2 id="news" className="text-[15px] font-semibold">Filing news</h2>
+              <span className="text-[12px] text-[var(--muted)]">Latest 8-K reports, SEC EDGAR</span>
             </div>
-            <ul className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
-              {ranked.map(({ c, r }) => (
-                <li key={c.id}>
-                  <button onClick={() => go("careers", c.id)} className="grid w-full grid-cols-[1fr_5rem_3rem] items-center gap-3 py-2 text-left text-[13.5px] hover:bg-[var(--hover)]">
-                    <span>{c.title}</span>
-                    <span className="meter"><i style={{ width: `${Math.max(r.score * 100, 1)}%` }} /></span>
-                    <span className="num text-right">{Math.round(r.score * 100)}%</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {top && <p className="mt-2 text-[12.5px] text-[var(--muted)]">Closest: {top.c.title}, {readinessWord(top.r.score).toLowerCase()}. Readiness = 50% skills + 25% cases + 25% interview.</p>}
+            {newsErr ? <p className="mt-3 text-[13px] text-[var(--muted)]">Filing news is unavailable right now.</p> : !news ? <p className="mt-3 text-[13px] text-[var(--muted)]">Loading…</p> : (
+              <ul className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+                {news.items.slice(0, 7).map((n) => (
+                  <li key={n.accession} className="py-2">
+                    <a href={n.url} target="_blank" rel="noreferrer noopener" className="group block">
+                      <span className="flex items-baseline gap-2">
+                        <span className="text-[13.5px] font-medium group-hover:underline">{n.company}</span>
+                        <span className="num ml-auto shrink-0 text-[11.5px] text-[var(--muted)]">{n.filed}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[12.5px] text-[var(--ink-2)]">{n.items.map((i) => i.label).join(" · ") || "Current report"}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
 
         <section aria-labelledby="can" className="border-t border-[var(--line)] pt-6">
           <h2 id="can" className="text-[15px] font-semibold">What you can do here</h2>
-          <ul className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
-              <li key={f.id}>
-                <button onClick={() => go(f.id)} className="group text-left">
-                  <span className="text-[14px] font-semibold group-hover:text-[var(--accent)]">{f.title}</span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-[var(--ink-2)]">{f.text}</span>
-                </button>
-              </li>
+              <li key={f.id}><button onClick={() => go(f.id)} className="group text-left">
+                <span className="text-[14px] font-semibold group-hover:text-[var(--accent)]">{f.title}</span>
+                <span className="mt-0.5 block text-[13px] leading-relaxed text-[var(--ink-2)]">{f.text}</span>
+              </button></li>
             ))}
           </ul>
         </section>
-        <p className="mt-8 text-[12px] text-[var(--muted)]">Educational only. Forecasts and cases are not investment advice. Cases use fictional data.</p>
+        <p className="mt-8 text-[12px] text-[var(--muted)]">XP = 10 × level per solved problem + 25 per case + best simulation scores ÷ 4. Educational only, not investment advice. Cases use fictional data.</p>
       </div>
     </div>
   );

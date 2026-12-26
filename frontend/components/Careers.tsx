@@ -3,16 +3,22 @@
 import { useEffect, useMemo, useState } from "react";
 import Interview from "@/components/Interview";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
-import { capi, caseKey, loadInterviews, readiness, readinessWord, type CareerMeta, type CareerSpec, type CaseSpec, type Decision } from "@/lib/careers";
-import { LEVEL, loadProgress, papi, saveProgress, type ProblemMeta } from "@/lib/problems";
+import Roadmap, { stopsFor } from "@/components/Roadmap";
+import Simulation from "@/components/Simulation";
+import { getCareer, getName, setCareer } from "@/lib/me";
+import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerSpec, type CaseSpec } from "@/lib/careers";
+import { LEVEL, loadProgress, papi, type ProblemMeta } from "@/lib/problems";
 
-type Tab = "job" | "cases" | "interview";
+type Tab = "map" | "job" | "cases" | "interview";
 
 export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null }) {
   const [list, setList] = useState<CareerMeta[]>([]);
   const [sel, setSel] = useState<string | null>(initial ?? null);
   const [spec, setSpec] = useState<CareerSpec | null>(null);
-  const [tab, setTab] = useState<Tab>("job");
+  const [tab, setTab] = useState<Tab>("map");
+  const [sim, setSim] = useState<CaseSpec | null>(null);
+  const [mine, setMine] = useState<string | null>(null);
+  useEffect(() => setMine(getCareer()), []);
   const [problems, setProblems] = useState<Map<string, ProblemMeta>>(new Map());
   const [open, setOpen] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -29,8 +35,11 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   const prog = useMemo(() => loadProgress(), [tick, open]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ivs = useMemo(() => loadInterviews(), [tick]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sims = useMemo(() => loadSims(), [tick]);
   const solvedIds = useMemo(() => new Set(Object.entries(prog).filter(([, p]) => p?.solved).map(([k]) => k.split("@")[0])), [prog]);
 
+  if (sim && spec) return <Simulation k={sim} career={spec.title} problems={problems} signedIn={signedIn} onSignIn={onSignIn} onExit={() => { setSim(null); setTick((t) => t + 1); }} onSolved={() => setTick((t) => t + 1)} />;
   if (open) return <ProblemWorkspace key={open} id={open} onBack={() => setOpen(null)} onSolved={() => setTick((t) => t + 1)} backLabel={spec?.title ?? "Careers"} />;
 
   const r = spec ? readiness(spec, prog, ivs[spec.id]?.best) : null;
@@ -44,7 +53,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
             const rr = readiness(c, prog, ivs[c.id]?.best);
             return (
               <li key={c.id}>
-                <button onClick={() => { setSel(c.id); setTab("job"); }} aria-current={sel === c.id ? "true" : undefined}
+                <button onClick={() => { setSel(c.id); setTab("map"); }} aria-current={sel === c.id ? "true" : undefined}
                   className={`w-full border-l-2 px-5 py-2.5 text-left ${sel === c.id ? "border-[var(--accent)] bg-[var(--hover)]" : "border-transparent hover:bg-[var(--hover)]"}`}>
                   <span className="block text-[13.5px] font-medium leading-snug">{c.title}</span>
                   <span className="mt-1 flex items-center gap-2">
@@ -77,16 +86,27 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 </p>
               )}
               <div role="tablist" className="mt-5 flex gap-5 border-b border-[var(--line)]">
-                {(["job", "cases", "interview"] as Tab[]).map((t) => (
+                {(["map", "job", "cases", "interview"] as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
                     className={`-mb-px border-b-2 pb-2 text-[13.5px] ${tab === t ? "border-[var(--accent)] font-semibold" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>
-                    {t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
+                    {t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
                   </button>
                 ))}
               </div>
               <div className="pt-5">
+                {tab === "map" && r && (
+                  <div className="rise">
+                    <div className="mb-3 flex flex-wrap items-center gap-3">
+                      {mine === spec.id
+                        ? <span className="text-[13px] text-[var(--pos)]">This is your chosen career. It shows on your dashboard.</span>
+                        : <button onClick={() => { setCareer(spec.id); setMine(spec.id); }} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">Make this my career</button>}
+                    </div>
+                    <Roadmap name={getName()} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best)}
+                      onOpen={(st) => st.kind === "skill" ? setOpen(st.target) : st.kind === "case" ? setSim(spec.cases.find((c) => c.id === st.target) ?? null) : setTab("interview")} />
+                  </div>
+                )}
                 {tab === "job" && r && <Job spec={spec} problems={problems} solved={solvedIds} missing={r.missing} onOpen={setOpen} onCases={() => setTab("cases")} />}
-                {tab === "cases" && <div className="space-y-8">{spec.cases.map((k) => <CaseCard key={k.id} k={k} problems={problems} solved={solvedIds} onOpen={setOpen} onSolved={() => setTick((t) => t + 1)} done={!!prog[caseKey(k.id)]?.solved} />)}</div>}
+                {tab === "cases" && <ul className="grid gap-4 md:grid-cols-2">{spec.cases.map((k) => <CaseTile key={k.id} k={k} best={sims[k.id]} done={!!prog[caseKey(k.id)]?.solved} onStart={() => setSim(k)} />)}</ul>}
                 {tab === "interview" && <Interview career={spec} signedIn={signedIn} onSignIn={onSignIn} onDone={() => setTick((t) => t + 1)} />}
               </div>
             </div>
@@ -147,52 +167,20 @@ function Job({ spec, problems, solved, missing, onOpen, onCases }: { spec: Caree
   );
 }
 
-function CaseCard({ k, problems, solved, onOpen, onSolved, done }: { k: CaseSpec; problems: Map<string, ProblemMeta>; solved: Set<string>; onOpen: (id: string) => void; onSolved: () => void; done: boolean }) {
-  const [choice, setChoice] = useState<number | null>(null);
-  const [res, setRes] = useState<Decision | null>(null);
-  const [busy, setBusy] = useState(false);
-  const ready = k.steps.every((s) => solved.has(s));
-  async function decide() {
-    if (choice == null) return;
-    setBusy(true);
-    try {
-      const d = await capi.decide(k.id, choice); setRes(d);
-      if (d.correct) { saveProgress(caseKey(k.id), { solved: true, solvedAt: new Date().toISOString() }); onSolved(); }
-    } finally { setBusy(false); }
-  }
+function CaseTile({ k, best, done, onStart }: { k: CaseSpec; best?: number; done: boolean; onStart: () => void }) {
   return (
-    <article aria-labelledby={`c-${k.id}`}>
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h3 id={`c-${k.id}`} className="text-[15px] font-semibold">{k.title}</h3>
-        {done && <span className="text-[12px] font-medium text-[var(--pos)]">Solved</span>}
+    <li className="case-tile flex flex-col rounded-md border border-[var(--line)] p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[15px] font-semibold">{k.title}</h3>
+        {best != null && <span className={`num text-[13px] ${best >= 70 ? "text-[var(--pos)]" : "text-[var(--term-amber)]"}`}>Best {best}</span>}
       </div>
-      <p className="mt-1.5 max-w-3xl text-[14px] leading-relaxed text-[var(--ink-2)]">
-        <span className="mr-1.5 rounded-sm bg-[var(--term-amber)] px-1 py-px text-[10.5px] font-bold text-black">FICTIONAL</span>
-        {k.situation.replace(/^FICTIONAL\.\s*/, "")}
-      </p>
-      <p className="mt-3 text-[12.5px] text-[var(--muted)]">Work it in the sheet first:</p>
-      <ul className="mt-1 flex flex-wrap gap-2">
-        {k.steps.map((s) => (
-          <li key={s}><button onClick={() => onOpen(s)} className="h-8 rounded-md border border-[var(--line)] px-3 text-[13px] hover:bg-[var(--hover)]">
-            <span className={solved.has(s) ? "text-[var(--pos)]" : "text-[var(--muted)]"}>{solved.has(s) ? "Solved" : "Open"}</span> {problems.get(s)?.title ?? s}
-          </button></li>
-        ))}
-      </ul>
-      <fieldset className="mt-4">
-        <legend className="text-[14px] font-medium">{k.question}</legend>
-        <div className="mt-2 space-y-1.5">
-          {k.options.map((o, i) => (
-            <label key={o} className={`flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-[14px] ${res && i === res.answer ? "border-[var(--pos)]" : res && i === choice && !res.correct ? "border-[var(--neg)]" : "border-[var(--line)] hover:bg-[var(--hover)]"}`}>
-              <input type="radio" name={k.id} checked={choice === i} onChange={() => { setChoice(i); setRes(null); }} /> {o}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button onClick={decide} disabled={choice == null || busy} className="h-9 rounded-md bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)] disabled:opacity-40">Submit decision</button>
-        {!ready && <span className="text-[12.5px] text-[var(--muted)]">Solving the sheets first makes this a calculation, not a guess.</span>}
+      <p className="mt-1 text-[12.5px] text-[var(--term-cyan)]">{k.sim.minutes} minutes with {k.sim.md}</p>
+      <p className="mt-2 line-clamp-3 flex-1 text-[13.5px] leading-relaxed text-[var(--ink-2)]">{k.situation.replace(/^FICTIONAL\.\s*/, "")}</p>
+      <div className="mt-3 flex items-center gap-3">
+        <button onClick={onStart} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">{done ? "Run again" : "Start simulation"}</button>
+        {done && <span className="text-[12px] text-[var(--pos)]">Solved</span>}
+        <span className="ml-auto text-[11px] font-bold text-[var(--term-amber)]">FICTIONAL</span>
       </div>
-      {res && <p role="status" className={`rise mt-3 max-w-3xl text-[14px] ${res.correct ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>{res.correct ? "Right. " : "Not quite. "}<span className="text-[var(--ink-2)]">{res.explanation}</span></p>}
-    </article>
+    </li>
   );
 }

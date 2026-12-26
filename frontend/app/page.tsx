@@ -6,6 +6,7 @@ import Careers from "@/components/Careers";
 import Companies from "@/components/Companies";
 import Dashboard from "@/components/Dashboard";
 import Landing from "@/components/Landing";
+import Own from "@/components/Own";
 import MarketStrip from "@/components/MarketStrip";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
@@ -18,7 +19,7 @@ import { api, type Company } from "@/lib/api";
 import { authApi, SIGNED_OUT, type User } from "@/lib/http";
 import { loadProgress, mergeProgress, PROGRESS_SAVED, replaceProgress, type Progress } from "@/lib/problems";
 
-type View = "dashboard" | "careers" | "problems" | "companies" | "workbook" | "picture" | "toolkit";
+type View = "dashboard" | "careers" | "own" | "problems" | "companies" | "workbook" | "picture" | "toolkit";
 
 const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
   { id: "dashboard", label: "Dashboard", icon: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></> },
@@ -27,10 +28,11 @@ const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
   { id: "workbook", label: "Workbook", icon: <><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 8h14M8 3v14" /></> },
   { id: "picture", label: "Company picture", icon: <path d="M3 16l4-5 3 3 4-6 3 4" /> },
   { id: "careers", label: "Careers", icon: <><rect x="3" y="6" width="14" height="10" rx="1.5" /><path d="M7.5 6V4.5h5V6M3 10.5h14" /></> },
+  { id: "own", label: "Your own", icon: <><path d="M4 16V4h8l4 4v8z" /><path d="M8 11h4M10 9v4" /></> },
   { id: "toolkit", label: "Toolkit", icon: <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5v7M6.5 10h7" /></> },
 ];
 
-const ORDER: View[] = ["dashboard", "problems", "companies", "workbook", "picture", "careers", "toolkit"];
+const ORDER: View[] = ["dashboard", "problems", "companies", "workbook", "picture", "careers", "own", "toolkit"];
 
 export default function App() {
   // signing in is optional; undefined while checking, null when browsing without an account
@@ -198,6 +200,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
             : <Picture companies={companies} tick={tick} onOpen={(id, cik) => { setDir("fwd"); setPicProblem({ id, cik }); }} />)}
           {view === "dashboard" && <Dashboard tick={tick} signedIn={!!user} go={(v, arg) => { go(v); if (v === "problems" && arg) setProblem(arg); if (v === "careers") setCareerSel(arg ?? null); }} />}
           {view === "careers" && <Careers tick={tick} setTick={setTick} signedIn={!!user} onSignIn={onSignIn} initial={careerSel} />}
+          {view === "own" && <Own />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
         </div>
         <MarketStrip onOpen={(cik) => { setDir("fwd"); setOpenCik({ cik, n: Date.now() }); setView("companies"); }} />
