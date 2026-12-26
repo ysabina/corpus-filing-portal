@@ -43,7 +43,7 @@ const CHARTS: ChartDef[] = [
     } },
 ];
 
-export default function Picture({ companies, tick }: { companies: Company[]; tick: number }) {
+export default function Picture({ companies, tick, onOpen }: { companies: Company[]; tick: number; onOpen: (problemId: string, cik: string) => void }) {
   const real = companies.filter((c) => !c.is_synthetic);
   const [cik, setCik] = useState<string>("");
   const [pic, setPic] = useState<Pic | null>(null);
@@ -61,7 +61,9 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
     setProg(p);
   }, [tick]);
 
-  const unlockedKeys = new Set(Object.entries(prog).filter(([, v]) => v.solved).map(([k]) => KEY_OF[k]).filter(Boolean));
+  // a problem solved anywhere (guided or on any company) opens its chart
+  const unlockedKeys = new Set(Object.entries(prog).filter(([, v]) => v.solved).map(([k]) => KEY_OF[k.split("@")[0]]).filter(Boolean));
+  const problemFor = (chartKey: string) => Object.keys(KEY_OF).find((pid) => KEY_OF[pid] === chartKey);
   const done = CHARTS.filter((c) => unlockedKeys.has(c.key)).length;
   const log = Object.entries(prog).filter(([, v]) => v.solved && v.interpretation);
 
@@ -82,7 +84,7 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
         <div className="stagger mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {CHARTS.map((c, ci) => {
             const open = unlockedKeys.has(c.key);
-            const isNew = open && [...fresh].some((k) => KEY_OF[k] === c.key);
+            const isNew = open && [...fresh].some((k) => KEY_OF[k.split("@")[0]] === c.key);
             const chart = pic ? c.render(pic.rows, pic) : null;
             return (
               <div key={c.key} style={{ "--i": ci * 2 } as React.CSSProperties} className={`relative overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 ${isNew ? "unlock" : ""}`}>
@@ -92,10 +94,18 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
                 </div>
                 {!open && (
                   <div className="absolute inset-0 grid place-items-center">
-                    <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-center">
-                      <div className="text-[13px] font-semibold">Locked</div>
-                      <div className="text-[12.5px] text-[var(--ink-2)]">Solve “{c.problem}” to open it</div>
-                    </div>
+                    {problemFor(c.key) && cik ? (
+                      <button onClick={() => onOpen(problemFor(c.key)!, cik)}
+                        className="group rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-center transition-[border-color,transform] duration-200 hover:-translate-y-px hover:border-[var(--accent)]">
+                        <div className="text-[13px] font-semibold">Locked</div>
+                        <div className="text-[12.5px] text-[var(--ink-2)]">Solve <span className="text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-2 group-hover:decoration-[var(--accent)]">{c.problem}</span> to open it <span aria-hidden="true">→</span></div>
+                      </button>
+                    ) : (
+                      <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-center">
+                        <div className="text-[13px] font-semibold">Locked</div>
+                        <div className="text-[12.5px] text-[var(--ink-2)]">Solve “{c.problem}” to open it</div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

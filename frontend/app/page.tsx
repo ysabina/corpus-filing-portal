@@ -74,6 +74,8 @@ export default function App() {
 function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
   const [view, setView] = useState<View>("problems");
   const [problem, setProblem] = useState<string | null>(null);
+  // a problem opened from the company picture, on that picture's company
+  const [picProblem, setPicProblem] = useState<{ id: string; cik: string } | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   // null until read from storage, so the rail does not animate from the wrong width on load
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
@@ -108,13 +110,14 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
     setDir(ORDER.indexOf(v) >= ORDER.indexOf(view) ? "fwd" : "back");
     setView(v);
     if (v === "problems") setProblem(null);
+    if (v === "picture") setPicProblem(null);
   };
   const openProblem = (id: string) => { setDir("fwd"); setProblem(id); };
   const closeProblem = () => { setDir("back"); setProblem(null); };
 
   const onCompanies = useCallback((c: Company[]) => setCompanies(c), []);
   const isCollapsed = collapsed === true;
-  const pageKey = view === "problems" && problem ? `p:${problem}` : view;
+  const pageKey = view === "problems" && problem ? `p:${problem}` : view === "picture" && picProblem ? `pp:${picProblem.id}` : view;
 
   return (
     <div className="fixed inset-0 flex">
@@ -168,7 +171,10 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
             : <ProblemList onOpen={openProblem} tick={tick} />)}
           {view === "companies" && <Companies tick={tick} canLoad={user?.role === "admin"} onSolved={() => setTick((t) => t + 1)} />}
           {view === "workbook" && <WorkbookView onCompanies={onCompanies} />}
-          {view === "picture" && <Picture companies={companies} tick={tick} />}
+          {view === "picture" && (picProblem
+            ? <ProblemWorkspace key={`${picProblem.id}@${picProblem.cik}`} id={picProblem.id} cik={picProblem.cik} backLabel="Company picture"
+                onBack={() => { setDir("back"); setPicProblem(null); }} onSolved={() => setTick((t) => t + 1)} />
+            : <Picture companies={companies} tick={tick} onOpen={(id, cik) => { setDir("fwd"); setPicProblem({ id, cik }); }} />)}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
         </div>
       </main>
