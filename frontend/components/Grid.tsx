@@ -276,7 +276,7 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditT
                 spellCheck={false} autoComplete="off"
                 onKeyDown={(e) => { e.stopPropagation(); if (onPointKey(e)) return; if (e.key === "Enter") commit(true); if (e.key === "Escape") cancel(); if (e.key === "Tab") { e.preventDefault(); commit(false); } }}
                 onBlur={() => commit(false)} onMouseDown={(e) => e.stopPropagation()}
-                className="absolute inset-0 z-30 border-2 border-[var(--accent)] bg-[var(--surface)] px-1.5 text-left font-mono text-[12px] outline-none" />
+                className="absolute inset-0 z-30 border border-[var(--accent)] bg-[var(--surface)] px-1.5 text-left font-mono text-[12px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" />
             )}
           </div>
         );

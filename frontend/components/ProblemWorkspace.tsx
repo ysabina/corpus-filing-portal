@@ -335,9 +335,9 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                   <button key={p} onClick={() => ask(p)} className="h-7 rounded-md border border-[var(--line)] px-2 text-[12px] hover:border-[var(--line-strong)] hover:text-[var(--ink)]">{p}</button>
                 ))}
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); void ask(q); }} className="flex items-center gap-2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1 focus-within:border-[var(--accent)]">
+              <form onSubmit={(e) => { e.preventDefault(); void ask(q); }} className="flex items-center gap-2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1">
                 <label htmlFor="ask-q" className="sr-only">Question about cell {selAddr}</label>
-                <input id="ask-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Ask about ${selAddr}`} className="h-7 flex-1 bg-transparent focus:outline-none" maxLength={500} />
+                <input id="ask-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Ask about ${selAddr}`} className="h-7 flex-1 rounded bg-transparent px-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]" maxLength={500} />
                 <button className="h-7 rounded-md bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--surface)]">Ask</button>
               </form>
             </div>
@@ -436,7 +436,7 @@ function Points({ text }: { text: string }) {
     <ul className="stagger mt-3 space-y-2 text-[14px] leading-relaxed">
       {parts.map((t, i) => (
         <li key={i} style={{ "--i": i * 3 } as React.CSSProperties} className="flex gap-2.5">
-          <span aria-hidden="true" className="mt-[9px] h-[5px] w-[5px] shrink-0 bg-[var(--accent)]" />
+          <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 bg-[var(--accent)]" />
           <span>{t}</span>
         </li>
       ))}

@@ -20,3 +20,11 @@ Accepted: rail width animation (user asked for a collapsible menu), load-status 
 - record.js --check: the saved wiring predates the level-tab removal, so it was not rerun.
 - Performance: not profiled.
 - Screen reader pass: not run; status icons and the strip carry labels.
+
+## Follow-up 18:55: remaining five fixed, detector at 0
+- focus-removed (cell editor, question box): both now draw a 2px :focus-visible outline; the question box's frame no longer stands in for it.
+- animate-layout (menu): width now changes in one step inside a View Transition, so the browser slides snapshots instead of laying out each frame. Reduced motion skips it. Checked: collapse 208 to 56px through one transition, "[" expands, no width transition left.
+- status-dot (catalogue): replaced with words for the exceptions only ("not loaded", "!" for failed); loaded rows carry no mark, so the list is not a column of identical icons.
+- off-grid-spacing (background bullets): mt-2 and 6px, on the scale.
+- Point-mode checks rerun: 10 of 10 pass.
+Still not run: fresh-context reviewer, screen reader pass, profiling.

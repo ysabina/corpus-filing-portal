@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import Companies from "@/components/Companies";
 import MarketStrip from "@/components/MarketStrip";
 import Picture from "@/components/Picture";
@@ -97,7 +98,12 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
     api.companies().then((r) => setCompanies(r.companies)).catch(() => undefined);
   }, []);
 
-  const toggleRail = useCallback(() => setCollapsed((c) => { const n = !c; localStorage.setItem("corpus.rail.collapsed", n ? "1" : "0"); return n; }), []);
+  const toggleRail = useCallback(() => {
+    const flip = () => flushSync(() => setCollapsed((c) => { const n = !c; localStorage.setItem("corpus.rail.collapsed", n ? "1" : "0"); return n; }));
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !reduce) doc.startViewTransition(flip); else flip();
+  }, []);
   useEffect(() => {
     // "[" toggles the menu, like most work apps; ignored while typing in a field or a cell
     const onKey = (e: KeyboardEvent) => {
@@ -125,7 +131,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
   return (
     <div className="fixed inset-0 flex">
       <nav aria-label="Main" data-collapsed={isCollapsed}
-        className={`rail flex shrink-0 flex-col overflow-hidden border-r border-[var(--line)] bg-[var(--rail)] py-4 ${collapsed === null ? "" : "rail-anim"} ${isCollapsed ? "w-14 px-2" : "w-52 px-3"}`}>
+        className={`rail flex shrink-0 flex-col overflow-hidden border-r border-[var(--line)] bg-[var(--rail)] py-4 ${isCollapsed ? "w-14 px-2" : "w-52 px-3"}`}>
         <div className="mb-7 flex h-9 items-center gap-2.5 px-1.5">
           <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M3 5.5h18M12 5.5V20" /><path d="M5.5 10h4M5.5 13.5h3M14.5 10h4M14.5 13.5h4M14.5 17h2.5" strokeWidth="1.2" />

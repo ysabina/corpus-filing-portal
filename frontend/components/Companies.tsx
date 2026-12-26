@@ -113,8 +113,7 @@ export default function Companies({ tick, onSolved, canLoad = false, openCik }: 
                   <Logo domain={r.domain} ticker={r.ticker} />
                   <span className="num w-14 shrink-0 font-semibold text-[var(--term-amber)]">{r.ticker}</span>
                   <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{r.name}</span>
-                  <span aria-label={r.status} title={r.status === "loaded" ? "Filings loaded" : r.status === "failed" ? r.detail ?? "Load failed" : "Not loaded yet"}
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${r.status === "loaded" ? "bg-[var(--accent)]" : r.status === "failed" ? "bg-[var(--bad)]" : "border border-[var(--muted)]"}`} />
+                  <LoadMark status={r.status} detail={r.detail} />
                 </button>
               </li>))}
           {note && <li className="p-3 text-[12.5px] text-[var(--muted)]">{note}</li>}
@@ -371,4 +370,11 @@ function Overview({ tick, onPick }: { tick: number; onPick: (cik: string) => voi
       )}
     </div>
   );
+}
+
+// load state in words, shown only for the exceptions; most rows are loaded and carry no mark
+function LoadMark({ status, detail }: { status: string; detail: string | null }) {
+  if (status === "loaded") return <span className="sr-only">Filings loaded</span>;
+  if (status === "failed") return <span className="num shrink-0 text-[11px] font-semibold text-[var(--bad)]" title={detail ?? "Load failed"}>! <span className="sr-only">Load failed</span></span>;
+  return <span className="shrink-0 text-[11px] text-[var(--muted)]">not loaded</span>;
 }

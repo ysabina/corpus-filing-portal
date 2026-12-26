@@ -106,7 +106,12 @@ html, body, nav, main, button, input, select { transition: background-color .2s 
 
 /* ---- motion: each kind of change has its own move ---- */
 /* menu: width eases, labels fade out before the rail narrows */
-.rail-anim { transition: width .28s cubic-bezier(.2,.7,.2,1), padding .28s cubic-bezier(.2,.7,.2,1); }
+/* the menu's width changes in one step; the browser's view transition slides snapshots of the
+   menu and the page between the two layouts, so nothing is laid out again frame by frame */
+.rail { view-transition-name: rail; }
+main { view-transition-name: page; }
+::view-transition-group(rail), ::view-transition-group(page) { animation-duration: .28s; animation-timing-function: cubic-bezier(.2,.7,.2,1); }
+::view-transition-old(page), ::view-transition-new(page) { height: 100%; object-fit: none; object-position: left top; }
 .rail .rail-label { transition: opacity .18s ease; }
 .rail[data-collapsed="true"] .rail-label { opacity: 0; pointer-events: none; width: 0; overflow: hidden; }
 /* pages: slide the way you went; a first load rises */
