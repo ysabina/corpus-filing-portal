@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|interviews(/evaluate)?|cases/[^/]+/assistant)$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me|progress|me/state|interviews(/evaluate)?|cases/[^/]+/assistant)$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -78,12 +78,25 @@ def make_app(database_url: str | None = None) -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin], allow_credentials=True,
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-Corpus"])
 
+    # Shared caches may keep public reference data that is the same for everyone; anything personal,
+    # any write and any error is never stored.
+    PUBLIC_CACHE = [(re.compile(r"^/v1/(careers(/[a-z-]+)?|catalog/tree-spec|toolkit|lessons)$"), 3600),
+                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
+
+    def cache_policy(method: str, path: str, status: int) -> str:
+        if method == "GET" and status == 200:
+            for rx, ttl in PUBLIC_CACHE:
+                if rx.match(path):
+                    return f"public, max-age={min(ttl, 300)}, s-maxage={ttl}, stale-while-revalidate={ttl}"
+        return "no-store"
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         resp = await call_next(request)
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
         resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        resp.headers["Cache-Control"] = cache_policy(request.method, request.url.path, resp.status_code)
         return resp
 
     @app.exception_handler(ApiError)
@@ -595,6 +608,22 @@ def make_app(database_url: str | None = None) -> FastAPI:
             return news_mod.latest(fetcher())
         except Exception:
             raise ApiError(503, "news_unavailable", "Filing news is unavailable right now") from None
+
+    from corpus.auth import state as ustate
+
+    class StateIn(BaseModel):
+        fields: dict[str, dict] = Field(max_length=20)
+
+    @app.get("/v1/me/state")
+    def state_get(request: Request, s: Session = Depends(db)):
+        return {"fields": ustate.load(s, int(request.state.user["sub"]))}
+
+    @app.post("/v1/me/state")
+    def state_save(body: StateIn, request: Request, s: Session = Depends(db)):
+        try:
+            return {"fields": ustate.save(s, int(request.state.user["sub"]), body.fields)}
+        except ValueError as e:
+            raise ApiError(413, "state_too_large", str(e)) from None
 
     @app.get("/v1/interviews")
     def interview_history(request: Request, s: Session = Depends(db)):

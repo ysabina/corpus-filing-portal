@@ -16,6 +16,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Toolkit from "@/components/Toolkit";
 import WorkbookView from "@/components/WorkbookView";
 import { api, type Company } from "@/lib/api";
+import { syncState, SYNC_EVENT } from "@/lib/sync";
 import { authApi, SIGNED_OUT, type User } from "@/lib/http";
 import { loadProgress, mergeProgress, PROGRESS_SAVED, replaceProgress, type Progress } from "@/lib/problems";
 
@@ -64,6 +65,18 @@ export default function App() {
     window.addEventListener(SIGNED_OUT, out);
     return () => window.removeEventListener(SIGNED_OUT, out);
   }, []);
+
+  // personal settings (name, to-dos, career, scores) sync a moment after each change
+  useEffect(() => {
+    if (!user) return;
+    void syncState().then(() => setTick((t) => t + 1));
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = () => { clearTimeout(t); t = setTimeout(() => void syncState(), 1500); };
+    const synced = () => setTick((x) => x + 1);
+    window.addEventListener(SYNC_EVENT, on);
+    window.addEventListener("corpus:synced", synced);
+    return () => { clearTimeout(t); window.removeEventListener(SYNC_EVENT, on); window.removeEventListener("corpus:synced", synced); };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;

@@ -9,6 +9,7 @@ import Tex from "@/components/Tex";
 import Modal from "@/components/Modal";
 import { ApiError, filingUrl } from "@/lib/api";
 import { display, Evaluator, isErr, parseAddr, toAddr, type Val } from "@/lib/formula";
+import { useHistory, useUndoKeys } from "@/lib/undo";
 import { fmtSpec, HEALTH_STYLE, LEVEL, loadCells, papi, progressKey, saveCells, saveProgress, type GradeRes, type ProblemSpec } from "@/lib/problems";
 import type { GridCell, Sheet } from "@/lib/sheets";
 
@@ -21,7 +22,9 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const ctx = (s: ProblemSpec | null) => (cik ? { cik, quoteId: s?.quote?.quote_id ?? null } : undefined);
   const [spec, setSpec] = useState<ProblemSpec | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [user, setUser] = useState<Record<string, string>>({});
+  const hist = useHistory<Record<string, string>>({});
+  const user = hist.value, setUser = hist.set;
+  useUndoKeys(hist.undo, hist.redo);
   const [sel, setSel] = useState<Selection>({ r: 0, c: 1, r2: 0, c2: 1 });
   const [bgIdx, setBgIdx] = useState<number | null>(null);
   const [animTab, setAnimTab] = useState<"story" | "diagram">("story");
@@ -100,7 +103,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   useEffect(() => {
     (source ? source.get() : papi.get(id, cik ? { cik } : undefined)).then((s) => {
       setSpec(s);
-      setUser(loadCells(id, s.company.cik));
+      hist.reset(loadCells(id, s.company.cik));
       const seen = localStorage.getItem(`corpus.bg.${id}`);
       if (!seen) { setBgIdx(0); localStorage.setItem(`corpus.bg.${id}`, "1"); }
       const first = parseAddr(s.targets[0]?.addr ?? "B2");
@@ -170,7 +173,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
 
   const editable = useCallback((r: number, c: number) => { const k = spec?.cells[toAddr(c, r)]?.kind; return !k || k === "target"; }, [spec]);
   const rawOf = useCallback((r: number, c: number) => user[toAddr(c, r)], [user]);
-  const onEditAt = useCallback((r: number, c: number, text: string) => { setUser((u) => ({ ...u, [toAddr(c, r)]: text })); setGrade(null); }, []);
+  const onEditAt = useCallback((r: number, c: number, text: string) => { setUser((u) => ({ ...u, [toAddr(c, r)]: text })); setGrade(null); }, [setUser]);
 
   const submit = async (reveal = false) => {
     if (!spec) return;
@@ -229,6 +232,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         <div className="ml-auto flex items-center gap-2">
           <Pill onClick={() => setBgIdx(0)}>Background</Pill>
           <Pill onClick={() => setAskOpen((o) => !o)} active={askOpen}>Assistant</Pill>
+          <Pill onClick={() => { hist.undo(); setGrade(null); }} disabled={!hist.canUndo} title="Undo (Cmd or Ctrl+Z)">Undo</Pill>
+          <Pill onClick={() => { hist.redo(); setGrade(null); }} disabled={!hist.canRedo} title="Redo (Shift+Cmd or Ctrl+Z)">Redo</Pill>
           <Pill onClick={() => { setUser({}); setGrade(null); }}>Clear my cells</Pill>
           <Pill onClick={() => submit(true)}>Show solution</Pill>
           <button onClick={() => submit(false)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">
@@ -424,8 +429,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   );
 }
 
-function Pill({ children, onClick, active }: { children: React.ReactNode; onClick: () => void; active?: boolean }) {
-  return <button onClick={onClick} aria-pressed={active} className={`h-8 px-2 text-[13px] ${active ? "font-semibold text-[var(--ink)] sel-line" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{children}</button>;
+function Pill({ children, onClick, active, disabled, title }: { children: React.ReactNode; onClick: () => void; active?: boolean; disabled?: boolean; title?: string }) {
+  return <button onClick={onClick} aria-pressed={active} disabled={disabled} title={title} className={`h-8 px-2 text-[13px] disabled:opacity-35 ${active ? "font-semibold text-[var(--ink)] sel-line" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{children}</button>;
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {

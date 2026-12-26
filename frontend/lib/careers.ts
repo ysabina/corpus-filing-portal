@@ -1,4 +1,5 @@
-import { request } from "./http";
+import { cachedGet, request } from "./http";
+import { stamp } from "./sync";
 import type { Progress } from "./problems";
 
 export type SimSpec = { md: string; minutes: number; scene: string; owns: string[]; messages: { at: number; text: string }[] };
@@ -11,8 +12,8 @@ export type AnswerEval = { id: string; score: number; covered: string[]; missing
 export type InterviewResult = { answers: AnswerEval[]; communication: number | null; summary: string; next_steps: string[]; scorer: "model" | "rubric"; overall: number; note: string | null; career: string };
 
 export const capi = {
-  list: () => request<{ careers: CareerMeta[]; model_scoring: boolean }>("/v1/careers"),
-  get: (id: string) => request<CareerSpec>(`/v1/careers/${id}`),
+  list: () => cachedGet<{ careers: CareerMeta[]; model_scoring: boolean }>("/v1/careers", 30 * 60_000),
+  get: (id: string) => cachedGet<CareerSpec>(`/v1/careers/${id}`, 30 * 60_000),
   decide: (caseId: string, choice: number) => request<Decision>(`/v1/cases/${caseId}/decide`, { method: "POST", body: JSON.stringify({ choice }) }),
   coach: (caseId: string, question: string, name: string) =>
     request<{ answer: string; provider: string }>(`/v1/cases/${caseId}/assistant`, { method: "POST", body: JSON.stringify({ question, name }) }),
@@ -33,6 +34,7 @@ export const saveInterview = (career: string, overall: number) => {
   const all = loadInterviews();
   all[career] = { best: Math.max(all[career]?.best ?? 0, overall), last: overall, at: new Date().toISOString() };
   localStorage.setItem(IKEY, JSON.stringify(all));
+  stamp("interviews");
 };
 
 // Readiness = 50% x skills solved share + 25% x cases solved share + 25% x best interview score.
@@ -54,4 +56,4 @@ export const simScore = (correct: boolean, solvedShare: number, timeLeftShare: n
   Math.round(50 * (correct ? 1 : 0) + 30 * solvedShare + 20 * Math.max(0, timeLeftShare));
 const SKEY = "corpus.sims.v1";
 export const loadSims = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SKEY) ?? "{}"); } catch { return {}; } };
-export const saveSim = (id: string, score: number) => { const a = loadSims(); a[id] = Math.max(a[id] ?? 0, score); localStorage.setItem(SKEY, JSON.stringify(a)); };
+export const saveSim = (id: string, score: number) => { const a = loadSims(); a[id] = Math.max(a[id] ?? 0, score); localStorage.setItem(SKEY, JSON.stringify(a)); stamp("sims"); };

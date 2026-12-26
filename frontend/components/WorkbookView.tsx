@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useHistory, useUndoKeys } from "@/lib/undo";
 import FormulaText from "@/components/FormulaText";
 import Grid, { type Selection } from "@/components/Grid";
 import SandboxDialog from "@/components/SandboxDialog";
@@ -27,7 +28,9 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const view = "workbook" as string;
-  const [userCells, setUserCells] = useState<Record<string, Record<string, string>>>({});
+  const cellHist = useHistory<Record<string, Record<string, string>>>({});
+  const userCells = cellHist.value, setUserCells = cellHist.set, resetCells = cellHist.reset;
+  useUndoKeys(cellHist.undo, cellHist.redo);
   const [overrides, setOverrides] = useState<Record<string, number>>({});
   const [wacc, setWacc] = useState(0.08);
   const [tg, setTg] = useState(0.025);
@@ -121,8 +124,8 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
 
   useEffect(() => {
     if (!cik) return;
-    try { setUserCells(JSON.parse(localStorage.getItem(`corpus.wb.${cik}`) ?? "{}")); } catch { setUserCells({}); }
-  }, [cik]);
+    try { resetCells(JSON.parse(localStorage.getItem(`corpus.wb.${cik}`) ?? "{}")); } catch { resetCells({}); }
+  }, [cik, resetCells]);
   useEffect(() => { if (cik) localStorage.setItem(`corpus.wb.${cik}`, JSON.stringify(userCells)); }, [userCells, cik]);
 
   const merged = useMemo(() => {
@@ -228,6 +231,8 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
         </Group>
         <Group label="Data">
           <div className="flex gap-1.5">
+            <Btn onClick={cellHist.undo} disabled={!cellHist.canUndo} title="Undo (Cmd or Ctrl+Z)">Undo</Btn>
+            <Btn onClick={cellHist.redo} disabled={!cellHist.canRedo} title="Redo (Shift+Cmd or Ctrl+Z)">Redo</Btn>
             <Btn onClick={() => setSandboxOpen(true)}>New fictional company</Btn>
             <Btn onClick={exportCsv}>Export sheet (CSV)</Btn>
           </div>
@@ -339,9 +344,9 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Btn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+function Btn({ onClick, children, disabled, title }: { onClick: () => void; children: React.ReactNode; disabled?: boolean; title?: string }) {
   return (
-    <button onClick={onClick} className="h-7 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 hover:border-[var(--accent)] hover:text-[var(--accent)]">
+    <button onClick={onClick} disabled={disabled} title={title} className="disabled:opacity-35 h-7 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 hover:border-[var(--accent)] hover:text-[var(--accent)]">
       {children}
     </button>
   );

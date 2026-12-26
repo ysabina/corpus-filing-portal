@@ -36,3 +36,26 @@ export const authApi = {
   progress: () => request<{ items: Record<string, never> }>("/v1/progress"),
   saveProgress: (items: Record<string, unknown>) => request<{ items: Record<string, never> }>("/v1/progress", { method: "POST", body: JSON.stringify({ items }) }),
 };
+
+// Client cache for reference data that is the same for everyone (problem list, careers, news).
+// Fresh within ttl; after that it refetches, and if the network fails it falls back to the last copy.
+const mem = new Map<string, { at: number; body: unknown }>();
+export async function cachedGet<T>(path: string, ttlMs: number): Promise<T> {
+  const key = `corpus.cache.v1.${path}`;
+  let hit = mem.get(path);
+  if (!hit && typeof sessionStorage !== "undefined") {
+    try { const s = sessionStorage.getItem(key); if (s) { hit = JSON.parse(s); mem.set(path, hit!); } } catch { /* ignore */ }
+  }
+  if (hit && Date.now() - hit.at < ttlMs) return hit.body as T;
+  try {
+    const body = await request<T>(path);
+    const entry = { at: Date.now(), body };
+    mem.set(path, entry);
+    try { sessionStorage.setItem(key, JSON.stringify(entry)); } catch { /* storage full: memory still works */ }
+    return body;
+  } catch (e) {
+    if (hit) return hit.body as T;
+    throw e;
+  }
+}
+export const clearCache = () => { mem.clear(); try { Object.keys(sessionStorage).filter((k) => k.startsWith("corpus.cache.")).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ } };

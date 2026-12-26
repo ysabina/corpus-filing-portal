@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta } from "@/lib/careers";
-import { request } from "@/lib/http";
-import { getCareer, getName, getTodos, greeting, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
+import { cachedGet } from "@/lib/http";
+import { getCareer, getName, getTodos, getXpLog, greeting, logXp, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
+import { syncStatus } from "@/lib/sync";
 import { LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 
 type Go = (v: "problems" | "companies" | "workbook" | "picture" | "toolkit" | "careers" | "own", arg?: string) => void;
@@ -31,6 +33,34 @@ const FEATURES: { id: Parameters<Go>[0]; title: string; text: string }[] = [
   { id: "toolkit", title: "Toolkit", text: "NPV, IRR, WACC and more, each with its formula." },
 ];
 
+// Daily XP: problems and cases are placed on the day they were solved; the stored daily log
+// (which also includes simulation scores) wins when higher. Last 30 days, carried forward.
+function xpHistory(prog: Record<string, Progress>, pmap: Map<string, ProblemMeta>, careers: CareerMeta[], log: Record<string, number>) {
+  const caseIds = new Set(careers.flatMap((c) => c.cases.map((k) => caseKey(k.id))));
+  const byDay = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const [k, p] of Object.entries(prog)) {
+    if (!p?.solved || !p.solvedAt) continue;
+    const id = k.split("@")[0];
+    let pts = 0;
+    if (caseIds.has(id)) pts = 25;
+    else if (pmap.has(id) && !seen.has(id)) { pts = 10 * LEVEL[pmap.get(id)!.difficulty]; seen.add(id); }
+    if (pts) byDay.set(p.solvedAt.slice(0, 10), (byDay.get(p.solvedAt.slice(0, 10)) ?? 0) + pts);
+  }
+  const days = [...byDay.keys(), ...Object.keys(log)].sort();
+  if (!days.length) return [];
+  const start = new Date(Math.max(new Date(days[0]).getTime(), Date.now() - 29 * 864e5));
+  const out: { day: string; xp: number }[] = [];
+  let run = [...byDay.entries()].filter(([d]) => d < start.toISOString().slice(0, 10)).reduce((a, [, v]) => a + v, 0), best = 0;
+  for (const d = new Date(start); d.getTime() <= Date.now(); d.setDate(d.getDate() + 1)) {
+    const key = d.toISOString().slice(0, 10);
+    run += byDay.get(key) ?? 0;
+    best = Math.max(best, run, log[key] ?? 0);
+    out.push({ day: key.slice(5), xp: best });
+  }
+  return out;
+}
+
 export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number; signedIn: boolean }) {
   const [problems, setProblems] = useState<ProblemMeta[]>([]);
   const [careers, setCareers] = useState<CareerMeta[]>([]);
@@ -46,10 +76,10 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   useEffect(() => {
     papi.list().then((r) => setProblems(r.problems)).catch(() => undefined);
     capi.list().then((r) => setCareers(r.careers)).catch(() => undefined);
-    request<News>("/v1/news").then(setNews).catch(() => setNewsErr(true));
+    cachedGet<News>("/v1/news", 10 * 60_000).then(setNews).catch(() => setNewsErr(true));
     const on = () => setMeTick((t) => t + 1);
-    window.addEventListener(ME_CHANGED, on);
-    return () => window.removeEventListener(ME_CHANGED, on);
+    window.addEventListener(ME_CHANGED, on); window.addEventListener("corpus:synced", on);
+    return () => { window.removeEventListener(ME_CHANGED, on); window.removeEventListener("corpus:synced", on); };
   }, []);
   useEffect(() => { setNameS(getName()); setTodosS(getTodos()); setMine(getCareer()); setEditing(!getName()); }, [meTick]);
 
@@ -66,6 +96,8 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
   const cases = careers.flatMap((c) => c.cases).filter((k) => solvedIds.has(caseKey(k.id))).length;
   const xp = solved.reduce((a, p) => a + 10 * LEVEL[p.difficulty], 0) + 25 * cases + Math.round(Object.values(sims).reduce((a, b) => a + b, 0) / 4);
   const rank = rankOf(xp);
+  useEffect(() => { if (problems.length && careers.length) logXp(xp); }, [xp, problems.length, careers.length]);
+  const history = useMemo(() => xpHistory(prog, pmap, careers, getXpLog()), [prog, pmap, careers, xp]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = streak(prog);
   const career = careers.find((c) => c.id === mine) ?? null;
   const r = career ? readiness(career, prog, ivs[career.id]?.best) : null;
@@ -129,6 +161,27 @@ export default function Dashboard({ go, tick, signedIn }: { go: Go; tick: number
             <div key={l as string}><dt className="text-[12.5px] text-[var(--muted)]">{l}</dt><dd className="mt-0.5"><span key={String(v)} className="num tick inline-block text-[28px] font-bold leading-none">{v}</span> <span className="text-[12.5px] text-[var(--muted)]">{of}</span></dd></div>
           ))}
         </dl>
+
+        <section aria-labelledby="hist" className="border-b border-[var(--line)] py-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="hist" className="text-[15px] font-semibold">Score history</h2>
+            <span className="text-[12.5px] text-[var(--muted)]">{signedIn ? (syncStatus().ok ? "Synced to your account" : "Saved here; account sync will retry") : "Saved in this browser"}</span>
+          </div>
+          {history.length < 2
+            ? <p className="mt-3 text-[13px] text-[var(--muted)]">Solve a problem and your XP line starts here.</p>
+            : <div className="mt-3 h-44 w-full" role="img" aria-label={`XP over the last ${history.length} days, now ${xp}`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={history} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                    <defs><linearGradient id="xpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
+                    <CartesianGrid stroke="var(--line)" vertical={false} />
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: "var(--muted)" }} tickLine={false} axisLine={false} minTickGap={24} />
+                    <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6, fontSize: 12 }} labelStyle={{ color: "var(--muted)" }} formatter={(v: number) => [`${v} XP`, "Score"]} />
+                    <Area type="linear" dataKey="xp" stroke="var(--accent)" strokeWidth={2} fill="url(#xpg)" isAnimationActive />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>}
+        </section>
 
         {/* career map */}
         <section aria-labelledby="road" className="border-b border-[var(--line)] py-6">

@@ -14,3 +14,9 @@ The dashboard and cases felt like lists. Learners asked for a personal welcome, 
 
 ## Alternatives
 A news API (licensing, a new host and a key); a free-text simulation answer graded by the model (less reliable than a code-graded call).
+
+## Amendment: score history, account sync, caching and undo
+- Score history: daily XP for the last 30 days. Problems and cases count on the day they were solved; a stored daily log (which also holds simulation scores) wins when higher.
+- Account sync: `user_state` holds name, to-dos, career, custom problems, simulation and interview bests and the XP log. Each field carries a change time; the server keeps the newer value, and score maps keep the higher number per key, so no device can lower a score. Fields are validated and the blob is capped at 64 KB.
+- Caching: public reference responses (careers, problem list, news, tree spec) send `s-maxage` with `stale-while-revalidate` so Vercel's edge serves repeats; anything personal, any write and any error is `no-store`. The browser keeps the same data in memory and session storage and falls back to the last copy if the network fails.
+- Undo: each edit to a sheet's cells is recorded; Undo and Redo buttons plus Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z walk the history, up to 200 steps. No-op edits leave no step.

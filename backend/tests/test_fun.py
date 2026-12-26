@@ -81,3 +81,27 @@ def test_case_assistant_needs_sign_in_and_caps(session, monkeypatch):
     r = c.post("/v1/cases/rt-hedge/assistant", json={"question": "how?", "name": "Sabina"})
     assert r.status_code == 200 and r.json()["provider"] == "offline" and "DV01" in r.json()["answer"]
     assert c.post("/v1/cases/rt-hedge/assistant", json={"question": "again"}).status_code == 429
+
+
+def test_cache_headers_public_vs_private(session):
+    c = app_client()
+    assert "s-maxage=3600" in c.get("/v1/careers").headers["cache-control"]
+    assert c.get("/v1/progress").headers["cache-control"] == "no-store"
+    assert c.post("/v1/cases/rt-hedge/decide", json={"choice": 2}).headers["cache-control"] == "no-store"
+
+
+def test_state_sync_merges_safely(session):
+    from corpus.auth import state
+    a = state.merge({}, {"name": {"v": "Sabina", "at": "2026-12-26T10:00"}, "sims": {"v": {"rt-hedge": 80}, "at": "x"}})
+    b = state.merge(a, {"name": {"v": "Old", "at": "2026-12-25T10:00"}, "sims": {"v": {"rt-hedge": 40, "cr-bond": 60}, "at": "y"},
+                        "evil": {"v": 1, "at": "z"}, "todos": {"v": "notalist", "at": "z"}})
+    assert b["name"]["v"] == "Sabina" and b["sims"]["v"] == {"rt-hedge": 80, "cr-bond": 60}
+    assert "evil" not in b and "todos" not in b
+    mk(session)
+    c = app_client()
+    assert c.get("/v1/me/state").status_code == 401
+    c.post("/v1/auth/login", json={"email": "a@b.co", "password": PW})
+    c.post("/v1/me/state", json={"fields": {"career": {"v": "credit-analyst", "at": "2026-12-26"}}})
+    assert c.get("/v1/me/state").json()["fields"]["career"]["v"] == "credit-analyst"
+    big = {"todos": {"v": [{"text": "x" * 1000}] * 100, "at": "2026-12-27"}}
+    assert c.post("/v1/me/state", json={"fields": big}).status_code == 413

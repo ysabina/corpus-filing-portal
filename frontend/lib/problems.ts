@@ -1,4 +1,4 @@
-import { request } from "./http";
+import { cachedGet, request } from "./http";
 
 export type Coverage = number | null;
 export type PCompany = { cik: string; name: string; ticker: string | null; is_synthetic: boolean };
@@ -24,7 +24,7 @@ export type AssistantRes = { answer: string; highlights: string[]; kind: string;
 const call = request;
 
 export const papi = {
-  list: () => call<{ problems: ProblemMeta[]; data_ranking: { ticker: string; name: string; coverage: number }[] }>("/v1/problems"),
+  list: () => cachedGet<{ problems: ProblemMeta[]; data_ranking: { ticker: string; name: string; coverage: number }[] }>("/v1/problems", 5 * 60_000),
   get: (id: string, c?: PCtx) => call<ProblemSpec>(`/v1/problems/${id}${qs(c)}`),
   submit: (id: string, asOf: string, values: Record<string, number | null>, reveal = false, c?: PCtx) =>
     call<GradeRes>(`/v1/problems/${id}/submit`, { method: "POST", body: JSON.stringify({ as_of: asOf, values, reveal, ...extra(c) }) }),

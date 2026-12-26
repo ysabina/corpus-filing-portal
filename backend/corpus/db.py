@@ -237,3 +237,11 @@ class InterviewRun(Base):
     overall: Mapped[float] = mapped_column(Numeric(5, 2))
     result: Mapped[dict] = mapped_column(JSON, default=dict)
     cost_usd: Mapped[float] = mapped_column(Numeric(10, 5), default=0)
+
+
+class UserState(Base):
+    """A signed-in user's personal settings (name, to-dos, career, custom problems, scores), one row each."""
+    __tablename__ = "user_state"
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
