@@ -308,7 +308,7 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
         {company?.is_synthetic && <span className="font-semibold text-[var(--watch)]">FICTIONAL DATA</span>}
         <span className="flex items-center gap-3 text-[11.5px] text-[var(--muted)]">
           <span className="text-[var(--input-blue)]">Blue: reported fact</span>
-          <span>Black: formula</span>
+          <span>Plain: formula</span>
           <span className="relative pr-2 cell-restated">Restated</span>
           <span className="cell-missing px-1">– Not reported</span>
           <span className="text-[var(--bad)]">FY *: withheld</span>
@@ -331,7 +331,7 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] uppercase tracking-wide text-[var(--muted)]">{label}</span>
+      <span className="text-[11px] text-[var(--muted)]">{label}</span>
       {children}
     </div>
   );

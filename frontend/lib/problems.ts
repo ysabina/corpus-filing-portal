@@ -66,10 +66,10 @@ export function fmtSpec(v: number, fmt?: string): string {
   }
 }
 
-export const DIFF_STYLE: Record<string, string> = {
-  Easy: "text-[var(--good)] bg-[var(--good-soft)]", Medium: "text-[var(--watch)] bg-[var(--watch-soft)]", Hard: "text-[var(--bad)] bg-[var(--bad-soft)]", Expert: "text-[var(--violet)] bg-[var(--violet-soft)]",
-};
+// Difficulty is a level, not a status, so it carries no colour; the level number does the work.
+export const DIFF_STYLE: Record<string, string> = { Easy: "text-[var(--ink-2)]", Medium: "text-[var(--ink-2)]", Hard: "text-[var(--ink-2)]", Expert: "text-[var(--ink-2)]" };
+export const LEVEL: Record<string, number> = { Easy: 1, Medium: 2, Hard: 3, Expert: 4 };
 export const HEALTH_STYLE: Record<string, string> = {
-  good: "bg-[var(--good-soft)] text-[var(--good)] border-[var(--good-line)]", watch: "bg-[var(--watch-soft)] text-[var(--watch)] border-[var(--watch-line)]",
-  bad: "bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad-line)]", info: "bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-line)]",
+  good: "bg-[var(--good-soft)] text-[var(--good)]", watch: "bg-[var(--watch-soft)] text-[var(--watch)]",
+  bad: "bg-[var(--bad-soft)] text-[var(--bad)]", info: "bg-[var(--accent-soft)] text-[var(--accent-ink)]",
 };

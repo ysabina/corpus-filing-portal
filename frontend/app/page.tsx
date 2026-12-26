@@ -38,26 +38,28 @@ export default function App() {
 
   return (
     <div className="fixed inset-0 flex">
-      <nav className="flex w-56 shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)] px-3 py-4" aria-label="Main">
-        <div className="mb-6 flex items-center gap-2 px-2">
-          <div className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--accent)] text-white">
-            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 2v16M2 10h16M4.5 4.5l11 11M15.5 4.5l-11 11" /></svg>
-          </div>
-          <div><div className="serif text-[17px] font-semibold leading-none">Corpus</div><div className="text-[10.5px] text-[var(--muted)]">corporate finance practice</div></div>
+      <nav className="flex w-52 shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)] px-3 py-4" aria-label="Main">
+        <div className="mb-7 flex items-center gap-2.5 px-2">
+          {/* mark: a T-account, the ledger shape every problem is built on */}
+          <svg viewBox="0 0 24 24" className="h-6 w-6 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M3 5.5h18M12 5.5V20" /><path d="M5.5 10h4M5.5 13.5h3M14.5 10h4M14.5 13.5h4M14.5 17h2.5" strokeWidth="1.2" />
+          </svg>
+          <div><div className="text-[16px] font-bold leading-none tracking-[-0.01em]">Corpus</div><div className="mt-0.5 text-[11.5px] text-[var(--muted)]">Finance on real filings</div></div>
         </div>
         {NAV.map((n) => (
           <button key={n.id} onClick={() => { setView(n.id); if (n.id === "problems") setProblem(null); }}
-            className={`mb-0.5 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] transition ${view === n.id ? "bg-[var(--surface)] font-semibold text-[var(--accent-ink)] shadow-[0_1px_2px_var(--shadow)]" : "text-[var(--ink)] hover:bg-[var(--hover)]"}`}>
-            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{n.icon}</svg>
-            {n.label}
+            aria-current={view === n.id ? "page" : undefined}
+            className={`group flex h-9 items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] ${view === n.id ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>
+            <svg viewBox="0 0 20 20" className={`h-4 w-4 ${view === n.id ? "text-[var(--accent)]" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{n.icon}</svg>
+            <span className={`py-1 ${view === n.id ? "sel-line" : ""}`}>{n.label}</span>
           </button>
         ))}
         <div className="mt-auto space-y-2 px-2">
           <ThemeToggle />
         </div>
         <div className="mt-3 space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
-          <p>Numbers trace to SEC filings. Fictional scenarios are always labelled.</p>
-          <p className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5">Educational use only, not investment advice.</p>
+          <p>Every number comes from a 10-K on SEC EDGAR. Fictional companies are labelled.</p>
+          <p className="border-t border-[var(--line)] pt-2 text-[var(--ink-2)]">For learning only. Not investment advice.</p>
         </div>
       </nav>
       <main className="min-w-0 flex-1">

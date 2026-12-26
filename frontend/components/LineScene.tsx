@@ -300,7 +300,7 @@ export default function LineScene({ name }: { name: string }) {
   }, [story]);
   return (
     <figure className="m-0">
-      <div ref={ref} className="overflow-hidden rounded-xl" />
+      <div ref={ref} className="overflow-hidden rounded-md" />
       <figcaption className="mt-2 text-[12.5px] leading-relaxed text-[var(--muted)]">{story.caption}</figcaption>
     </figure>
   );

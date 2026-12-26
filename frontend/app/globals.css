@@ -2,44 +2,53 @@
 
 :root {
   color-scheme: light;
-  --bg: #fcfcf9; --surface: #ffffff; --surface-2: #f8f8f5; --rail: #f6f6f1; --hover: #ecece5;
-  --ink: #13343b; --ink-2: #3b4a4e; --muted: #626c71;
-  --line: #e8e6df; --line-strong: #d3d1c8; --grid-line: #ecebe6;
-  --accent: #21808d; --accent-ink: #1a6a73; --accent-soft: #e6f2f3; --accent-line: #c5e2e5; --accent-2: #7fc4cc;
-  --header-bg: #f7f7f4; --header-active: #dcefef; --input-blue: #1f4fa8;
-  --target: #fff7df; --target-line: var(--target-line); --missing: var(--missing);
-  --good: #1f8a5b; --good-soft: #e7f5ee; --good-line: #bfe5d2;
-  --watch: #a36a12; --watch-soft: #fdf3df; --watch-line: #f2dcae; --amber: #e0a526;
-  --bad: #c0392b; --bad-soft: #fbeceb; --bad-line: #f1c6c1;
-  --violet: #6b46c1; --violet-soft: #f1ecfb;
-  --shadow: rgba(19,52,59,.08);
+  /* ledger paper: warm ground, white sheet, ink-teal text */
+  --bg: #f6f5f0; --surface: #ffffff; --surface-2: #faf9f5; --rail: #f6f5f0; --hover: #efeee8;
+  --ink: #142a2e; --ink-2: #33464a; --muted: #5d6b6d;
+  --line: #e4e2da; --line-strong: #cfccc2; --grid-line: #ecebe5;
+  --accent: #17707b; --accent-ink: #12606a; --accent-soft: #e8f1f1; --accent-line: #bfdcdf; --accent-2: #7fb8be;
+  --header-bg: #f8f7f3; --header-active: #e3efef; --input-blue: #1d4f9c;
+  /* gold is reserved for the cells the learner fills in */
+  --target: #fcf5e3; --target-line: #d6ad4f; --missing: #f0efe9;
+  --good: #1e7a52; --good-soft: #e9f4ee; --good-line: #bfe0cd;
+  --watch: #8f5f0e; --watch-soft: #fbf2dd; --watch-line: #ebd29b; --amber: #c99a2e;
+  --bad: #b33a2c; --bad-soft: #fbecea; --bad-line: #efc4bd;
+  --violet: #5b4a9e; --violet-soft: #efecf7;
+  --shadow: rgba(20,42,46,.08);
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #191a1a; --surface: #202222; --surface-2: #262828; --rail: #1c1d1d; --hover: #2c2f2f;
-  --ink: #e8e8e3; --ink-2: #c9ccc9; --muted: #9aa3a5;
-  --line: #333637; --line-strong: #44494a; --grid-line: #2d3030;
-  --accent: #2fb1bf; --accent-ink: #6fd0da; --accent-soft: #19393d; --accent-line: #24545a; --accent-2: #4a8f97;
-  --header-bg: #262828; --header-active: #1d4a4f; --input-blue: #7fb0ff;
-  --target: #3a3220; --target-line: #6b5a2a; --missing: #2a2c2c;
-  --good: #4cc38a; --good-soft: #17352a; --good-line: #26553f;
-  --watch: #e3b25a; --watch-soft: #3a2f1a; --watch-line: #5e4b25; --amber: #e8b545;
-  --bad: #f07b6e; --bad-soft: #3d2220; --bad-line: #6a3330;
-  --violet: #b59cf5; --violet-soft: #2c2540;
-  --shadow: rgba(0,0,0,.35);
+  /* teal-navy terminal: sheets sit darker than the ground */
+  --bg: #0f1a1c; --surface: #0b1415; --surface-2: #101d1f; --rail: #0f1a1c; --hover: #172628;
+  --ink: #e4ebe8; --ink-2: #c3cfcc; --muted: #8e9d9c;
+  --line: #1f2f31; --line-strong: #2d4144; --grid-line: #192729;
+  --accent: #3fc1c9; --accent-ink: #79d6dc; --accent-soft: #12292c; --accent-line: #1f4a4e; --accent-2: #3b8f96;
+  --header-bg: #111f21; --header-active: #15353a; --input-blue: #8fb8ff;
+  --target: #2a2312; --target-line: #a7832f; --missing: #142123;
+  --good: #59c995; --good-soft: #10291f; --good-line: #1f4b37;
+  --watch: #e2b45c; --watch-soft: #2a2213; --watch-line: #574522; --amber: #d9a441;
+  --bad: #f0806f; --bad-soft: #2e1916; --bad-line: #5b2b25;
+  --violet: #b4a3ef; --violet-soft: #221d36;
+  --shadow: rgba(0,0,0,.4);
 }
 
 html, body { height: 100%; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: var(--font-sans), "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
-.tabular { font-variant-numeric: tabular-nums; }
-.serif { font-family: "Iowan Old Style", "Charter", Georgia, serif; }
+.tabular, .num { font-variant-numeric: tabular-nums; }
+.num { font-family: var(--font-mono), ui-monospace, monospace; }
+.font-mono { font-family: var(--font-mono), ui-monospace, monospace; }
+/* the one selection mark: a 1px accent line as wide as its label */
+.sel-line { box-shadow: inset 0 -1px 0 var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+.serif { font-family: var(--font-sans), system-ui, sans-serif; letter-spacing: -0.01em; }
 .cell-restated::after {
   content: ""; position: absolute; top: 0; right: 0;
   border-left: 6px solid transparent; border-top: 6px solid var(--bad);
@@ -56,9 +65,6 @@ body {
 @keyframes popIn { from { transform: translateY(8px) scale(.97) } to { transform: none } }
 .slide-in { animation: slideIn .25s ease-out both; }
 @keyframes slideIn { from { transform: translateX(24px); opacity: 0 } to { transform: none; opacity: 1 } }
-.typing span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: var(--accent); animation: dot 1s infinite; }
-.typing span:nth-child(2) { animation-delay: .15s } .typing span:nth-child(3) { animation-delay: .3s }
-@keyframes dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0) } 40% { opacity: 1; transform: translateY(-3px) } }
 .unlock { animation: unlock 1.1s ease-out both; }
 @keyframes unlock { 0% { filter: blur(6px); opacity: .3; transform: scale(.96) } 60% { filter: blur(0); opacity: 1; transform: scale(1.02) } 100% { transform: none } }
 

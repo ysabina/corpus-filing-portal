@@ -70,14 +70,14 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
       <div className="mx-auto max-w-6xl px-8 py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="serif text-[28px] font-semibold">Company picture</h1>
-            <p className="mt-1 text-[14px] text-[var(--muted)]">Solve problems to reveal each view of the business. {done} of {CHARTS.length} unlocked.</p>
+            <h1 className="text-[24px] font-bold tracking-[-0.015em]">Company picture</h1>
+            <p className="mt-1 text-[14px] text-[var(--ink-2)]"><span className="num">{done}</span> of <span className="num">{CHARTS.length}</span> views unlocked. Each solved problem opens the chart it teaches.</p>
           </div>
-          <select value={cik} onChange={(e) => setCik(e.target.value)} className="h-9 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3">
+          <select value={cik} onChange={(e) => setCik(e.target.value)} aria-label="Company" className="h-9 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3">
             {real.map((c) => <option key={c.cik} value={c.cik}>{c.ticker} · {c.name}</option>)}
           </select>
         </div>
-        <div className="mt-2 h-1.5 rounded bg-[var(--line)]"><div className="h-1.5 rounded bg-[var(--accent)] transition-all" style={{ width: `${(done / CHARTS.length) * 100}%` }} /></div>
+        <div className="mt-5 h-px bg-[var(--line)]"><div className="h-px origin-left bg-[var(--accent)] transition-transform duration-500" style={{ transform: `scaleX(${done / CHARTS.length})` }} /></div>
 
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {CHARTS.map((c) => {
@@ -85,16 +85,16 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
             const isNew = open && [...fresh].some((k) => KEY_OF[k] === c.key);
             const chart = pic ? c.render(pic.rows, pic) : null;
             return (
-              <div key={c.key} className={`relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 ${isNew ? "unlock" : ""}`}>
-                <div className="flex items-baseline justify-between"><h3 className="font-semibold">{c.title}</h3><span className="text-[11.5px] text-[var(--muted)]">{c.caption}</span></div>
+              <div key={c.key} className={`relative overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 ${isNew ? "unlock" : ""}`}>
+                <div className="flex items-baseline justify-between"><h3 className="font-semibold">{c.title}</h3><span className="text-[12px] text-[var(--muted)]">{c.caption}</span></div>
                 <div className={`mt-3 h-56 ${open ? "" : "pointer-events-none select-none blur-[6px] opacity-50"}`}>
                   {chart ? <ResponsiveContainer width="100%" height="100%">{chart}</ResponsiveContainer> : <div className="grid h-full place-items-center text-[var(--muted)]">No data for this view</div>}
                 </div>
                 {!open && (
                   <div className="absolute inset-0 grid place-items-center">
-                    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2 text-center shadow-sm">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Locked</div>
-                      <div className="text-[12.5px]">Solve “{c.problem}”</div>
+                    <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-center">
+                      <div className="text-[13px] font-semibold">Locked</div>
+                      <div className="text-[12.5px] text-[var(--ink-2)]">Solve “{c.problem}” to open it</div>
                     </div>
                   </div>
                 )}
@@ -103,13 +103,13 @@ export default function Picture({ companies, tick }: { companies: Company[]; tic
           })}
         </div>
 
-        <h2 className="serif mt-10 text-[20px] font-semibold">Analysis log</h2>
+        <h2 className="mt-10 text-[18px] font-bold tracking-[-0.01em]">Analysis log</h2>
         <p className="text-[12.5px] text-[var(--muted)]">Each solved problem records what it showed and the decision it supports.</p>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {log.length === 0 && <p className="text-[var(--muted)]">Nothing yet. Solve a problem to start the log.</p>}
+          {log.length === 0 && <p className="text-[var(--muted)]">No entries yet. Each solved problem adds what it showed and the decision it supports.</p>}
           {log.map(([id, v]) => (
-            <div key={id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <div className="flex items-center justify-between gap-2"><span className="font-semibold">{id.replace(/-/g, " ")}</span><span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${HEALTH_STYLE[v.interpretation!.health.level]}`}>{v.interpretation!.health.label}</span></div>
+            <div key={id} className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
+              <div className="flex items-center justify-between gap-2"><span className="font-semibold">{id.replace(/-/g, " ")}</span><span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${HEALTH_STYLE[v.interpretation!.health.level]}`}>{v.interpretation!.health.label}</span></div>
               <div className="text-[11.5px] text-[var(--muted)]">{v.company} · {v.solvedAt}</div>
               <p className="mt-2 leading-relaxed">{v.interpretation!.shows}</p>
               <p className="mt-1 text-[12.5px] text-[var(--muted)]">{v.interpretation!.decision}</p>

@@ -70,7 +70,7 @@ export default function Toolkit({ companyFcf }: { companyFcf: number[] | null })
       <aside className="w-64 shrink-0 overflow-auto border-r border-[var(--line-strong)] bg-[var(--surface-2)] py-2">
         {cats.map((c) => (
           <div key={c} className="mb-2">
-            <div className="px-3 py-1 text-[11px] uppercase tracking-wide text-[var(--muted)]">{c}</div>
+            <div className="px-3 py-1 text-[11px] text-[var(--muted)]">{c}</div>
             {tools.filter((t) => t.category === c).map((t) => (
               <button key={t.name} onClick={() => pick(t.name)}
                 className={`block w-full px-3 py-1 text-left ${t.name === name ? "bg-[var(--header-active)] font-semibold text-[var(--accent-ink)]" : "hover:bg-[var(--line)]"}`}>

@@ -11,9 +11,10 @@ function apply(mode: Mode) {
 }
 
 export default function ThemeToggle() {
-  const [mode, setMode] = useState<Mode>("system");
+  const [mode, setMode] = useState<Mode | null>(null);
   useEffect(() => { setMode((new URLSearchParams(location.search).get("theme") as Mode) || (localStorage.getItem(KEY) as Mode) || "system"); }, []);
   useEffect(() => {
+    if (!mode) return;
     apply(mode);
     if (mode !== "system") return;
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -28,10 +29,10 @@ export default function ThemeToggle() {
     { m: "dark", label: "Dark", icon: <path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z" /> },
   ];
   return (
-    <div role="radiogroup" aria-label="Colour theme" className="flex rounded-xl border border-[var(--line)] bg-[var(--surface)] p-0.5">
+    <div role="radiogroup" aria-label="Colour theme" className="flex border-b border-[var(--line)]">
       {opts.map((o) => (
         <button key={o.m} role="radio" aria-checked={mode === o.m} title={o.label} onClick={() => pick(o.m)}
-          className={`flex flex-1 items-center justify-center rounded-lg py-1.5 ${mode === o.m ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>
+          className={`flex flex-1 items-center justify-center py-2 ${mode === o.m ? "text-[var(--accent)] sel-line" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>
           <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{o.icon}</svg>
         </button>
       ))}

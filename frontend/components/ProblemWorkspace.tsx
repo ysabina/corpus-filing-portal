@@ -8,7 +8,7 @@ import Tex from "@/components/Tex";
 import Modal from "@/components/Modal";
 import { ApiError, filingUrl } from "@/lib/api";
 import { display, Evaluator, isErr, parseAddr, toAddr, type Val } from "@/lib/formula";
-import { DIFF_STYLE, fmtSpec, HEALTH_STYLE, loadCells, papi, saveCells, saveProgress, type GradeRes, type ProblemSpec } from "@/lib/problems";
+import { fmtSpec, HEALTH_STYLE, LEVEL, loadCells, papi, saveCells, saveProgress, type GradeRes, type ProblemSpec } from "@/lib/problems";
 import type { GridCell, Sheet } from "@/lib/sheets";
 
 type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached?: boolean };
@@ -149,22 +149,22 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* header */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-4 py-2.5">
-        <button onClick={onBack} className="rounded-lg px-2 py-1 text-[var(--muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]">← Problems</button>
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-4 py-2">
+        <button onClick={onBack} className="h-8 rounded-md px-2 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">← Problems</button>
         <h1 className="text-[15px] font-semibold">{spec.title}</h1>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${DIFF_STYLE[spec.difficulty]}`}>{spec.difficulty}</span>
-        <span className="text-[12px] text-[var(--muted)]">{spec.track} · {spec.pattern}</span>
-        <span className={`rounded-full border px-2 py-0.5 text-[11.5px] ${spec.company.is_synthetic ? "border-[var(--watch-line)] bg-[var(--watch-soft)] font-semibold text-[var(--watch)]" : "border-[var(--line)] text-[var(--ink)]"}`}>
-          {spec.company.is_synthetic ? "FICTIONAL · " : ""}{spec.company.ticker ?? spec.company.name}
-          {spec.data_coverage !== null && <span className="text-[var(--muted)]"> · data {Math.round(spec.data_coverage * 100)}%</span>}
+        <span className="text-[12.5px] text-[var(--muted)]"><span className="num">L{LEVEL[spec.difficulty]}</span> {spec.difficulty} · {spec.track}</span>
+        <span className="text-[12.5px]">
+          {spec.company.is_synthetic && <span className="font-semibold text-[var(--watch)]">FICTIONAL </span>}
+          <span className="font-semibold">{spec.company.ticker ?? spec.company.name}</span>
+          {spec.data_coverage !== null && <span className="num text-[var(--muted)]"> {Math.round(spec.data_coverage * 100)}% coverage</span>}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <Pill onClick={() => setBgIdx(0)}>Background</Pill>
-          <Pill onClick={() => setAskOpen((o) => !o)} active={askOpen}>Ask assistant</Pill>
-          <Pill onClick={() => { setUser({}); setGrade(null); }}>Reset</Pill>
+          <Pill onClick={() => setAskOpen((o) => !o)} active={askOpen}>Assistant</Pill>
+          <Pill onClick={() => { setUser({}); setGrade(null); }}>Clear my cells</Pill>
           <Pill onClick={() => submit(true)}>Show solution</Pill>
-          <button onClick={() => submit(false)} className="rounded-lg bg-[var(--accent)] px-4 py-1.5 font-medium text-white shadow-sm hover:bg-[var(--accent-ink)]">
-            Submit {filled}/{spec.targets.length}
+          <button onClick={() => submit(false)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">
+            Check <span className="num">{filled}/{spec.targets.length}</span> cells
           </button>
         </div>
       </div>
@@ -172,34 +172,35 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
       <div className="flex min-h-0 flex-1">
         {/* brief */}
         {briefOpen && (
-          <aside className="w-80 shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--surface)] p-4">
+          <aside className="w-80 shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--bg)] p-4">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Task</span>
+              <h2 className="text-[13px] font-semibold">Task</h2>
               <button onClick={() => setBriefOpen(false)} className="text-[var(--muted)]" aria-label="Hide brief">«</button>
             </div>
             <p className="mt-2 leading-relaxed">{spec.brief}</p>
-            <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Cells to complete</div>
+            <h2 className="mt-5 text-[13px] font-semibold">Cells to fill <span className="num font-normal text-[var(--muted)]">{filled}/{spec.targets.length}</span></h2>
             <ul className="mt-1.5 space-y-1">
               {spec.targets.map((t) => {
                 const p = parseAddr(t.addr)!;
                 const st = status.get(t.addr);
                 return (
                   <li key={t.addr}>
-                    <div className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-[var(--accent-soft)] ${selAddr === t.addr ? "bg-[var(--accent-soft)]" : ""}`}
-                      onClick={() => setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col })}>
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${st === true ? "bg-[var(--good)]" : st === false ? "bg-[var(--bad)]" : values[t.addr] !== null ? "bg-[var(--accent)]" : "bg-[var(--line-strong)]"}`} />
-                      <span className="font-mono text-[11.5px] text-[var(--muted)]">{t.addr}</span>
-                      <span className="flex-1 truncate">{t.label}</span>
-                      <button onClick={(e) => { e.stopPropagation(); setHints((h) => new Set(h).add(t.addr)); }} className="text-[11px] text-[var(--accent-ink)] hover:underline">hint</button>
+                    <div className={`flex items-center gap-2 rounded-md px-1.5 ${selAddr === t.addr ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
+                      <button onClick={() => setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col })} className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left">
+                        <span className={`num w-3 shrink-0 text-center text-[12px] ${st === true ? "text-[var(--good)]" : st === false ? "text-[var(--bad)]" : "text-[var(--muted)]"}`} aria-label={st === true ? "correct" : st === false ? "does not match" : values[t.addr] !== null ? "filled" : "empty"}>{st === true ? "✓" : st === false ? "×" : values[t.addr] !== null ? "•" : "○"}</span>
+                        <span className="num w-9 shrink-0 text-[12px] text-[var(--muted)]">{t.addr}</span>
+                        <span className="flex-1 truncate">{t.label}</span>
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); setHints((h) => new Set(h).add(t.addr)); }} className="text-[12px] text-[var(--accent-ink)] hover:underline">Hint</button>
                     </div>
-                    {hints.has(t.addr) && <div className="fade-in ml-6 mt-0.5 rounded-md bg-[var(--watch-soft)] px-2 py-1 text-[12px] text-[var(--watch)]">{t.hint}</div>}
+                    {hints.has(t.addr) && <div className="fade-in ml-7 mt-0.5 border-l border-[var(--target-line)] py-0.5 pl-2 text-[12.5px] text-[var(--ink-2)]">{t.hint}</div>}
                   </li>
                 );
               })}
             </ul>
-            <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 text-[12px] leading-relaxed text-[var(--muted)]">
-              <b className="text-[var(--ink)]">Blue</b> cells come from filings. <b className="text-[var(--ink)]">Yellow</b> cells are yours: type a number or a formula starting with =, such as <span className="font-mono">=B3-B4</span>. Any empty cell works as scratch space.
-            </div>
+            <p className="mt-5 border-t border-[var(--line)] pt-3 text-[12.5px] leading-relaxed text-[var(--muted)]">
+              <span className="text-[var(--input-blue)]">Blue</span> numbers come from filings. <span className="text-[var(--watch)]">Gold</span> cells are yours: type a number or a formula such as <span className="font-mono text-[var(--ink)]">=B3-B4</span>. Empty cells are scratch space.
+            </p>
           </aside>
         )}
 
@@ -215,9 +216,9 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
             <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} highlights={hl} />
             {/* reference box */}
             <div className="absolute right-3 top-3 z-40 w-72">
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/95 shadow-[0_6px_24px_var(--shadow)] backdrop-blur">
-                <button onClick={() => setRefOpen((o) => !o)} className="flex w-full items-center justify-between px-3 py-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">Reference</span>
+              <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">
+                <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} className="flex h-9 w-full items-center justify-between px-3">
+                  <span className="text-[13px] font-semibold">Formulas</span>
                   <span className="text-[var(--muted)]">{refOpen ? "−" : "+"}</span>
                 </button>
                 {refOpen && (
@@ -225,19 +226,19 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
                     {spec.reference.map((r) => (
                       <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px] text-[var(--ink)]"><Tex tex={r.tex} plain={r.formula} /></div></div>
                     ))}
-                    <div className="border-t border-[var(--line)] pt-2 text-[11px] text-[var(--muted)]">Type to edit, F2 to change a formula, Delete to clear, $B$4 for absolute references. Functions: SUM AVERAGE MIN MAX NPV IRR PMT EXP ABS IF.</div>
+                    <div className="border-t border-[var(--line)] pt-2 text-[11px] text-[var(--muted)]">Type to edit, F2 to change a formula, Delete to clear. $B$4 fixes a reference. Functions: SUM, AVERAGE, MIN, MAX, NPV, IRR, PMT, EXP, ABS, IF.</div>
                   </div>
                 )}
               </div>
               {cell?.inspect && (
-                <div className="fade-in mt-2 rounded-xl border border-[var(--line)] bg-[var(--surface)]/95 px-3 py-2.5 text-[12px] shadow-sm">
+                <div className="fade-in mt-2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2.5 text-[12px]">
                   <div className="font-semibold">{cell.inspect.title}</div>
                   {cell.inspect.lines.map(([k, v]) => <div key={k} className="flex gap-2"><span className="w-20 shrink-0 text-[var(--muted)]">{k}</span><span className="break-all">{v}</span></div>)}
                   {cell.inspect.link && <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[var(--accent-ink)] underline">{cell.inspect.link.label}</a>}
                 </div>
               )}
             </div>
-            {toast && <div className="fade-in absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[var(--ink)] px-3 py-1 text-[12px] text-white">{toast}</div>}
+            {toast && <div className="fade-in absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-[var(--ink)] px-3 py-1 text-[12px] text-[var(--surface)]">{toast}</div>}
           </div>
         </section>
 
@@ -245,29 +246,30 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
         {askOpen && (
           <aside className="slide-in flex w-96 shrink-0 flex-col border-l border-[var(--line)] bg-[var(--surface)]">
             <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
-              <div><div className="font-semibold">Assistant</div><div className="text-[11px] text-[var(--muted)]">Knows this sheet&apos;s numbers. Never gives away unsolved answers.</div></div>
+              <div><h2 className="text-[13.5px] font-semibold">Assistant</h2><p className="text-[12px] text-[var(--muted)]">Sees the given numbers and the cells you have solved, never the answers you have not.</p></div>
               <button onClick={() => setAskOpen(false)} className="text-[var(--muted)]" aria-label="Close assistant">×</button>
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
-              {msgs.length === 0 && <p className="text-[12.5px] text-[var(--muted)]">Select a yellow cell and ask about it, or pick a prompt below.</p>}
+              {msgs.length === 0 && <p className="text-[12.5px] text-[var(--muted)]">Select a gold cell, then ask about it or pick a question below.</p>}
               {msgs.map((m, i) => (
-                <div key={i} className={`pop-in ${m.role === "user" ? "ml-8 rounded-2xl rounded-br-sm bg-[var(--accent-soft)] px-3 py-2" : "mr-4"}`}>
-                  {m.role === "assistant" && <div className="mb-1 flex items-center gap-1.5 text-[11px] text-[var(--muted)]"><span className="grid h-4 w-4 place-items-center rounded-full bg-[var(--accent)] text-[9px] font-bold text-white">C</span>{m.provider === "anthropic" ? "Model" : "Explainer"}{m.cached ? " · cached" : ""}</div>}
+                <div key={i} className={`pop-in ${m.role === "user" ? "ml-10 rounded-md bg-[var(--hover)] px-3 py-2" : "mr-4 border-l border-[var(--accent)] pl-3"}`}>
+                  {m.role === "assistant" && <div className="mb-1 text-[12px] text-[var(--muted)]">{m.provider === "anthropic" ? "Model answer" : "Prepared explanation"}{m.cached ? " · saved earlier" : ""}</div>}
                   <p className="whitespace-pre-line leading-relaxed">{m.text}</p>
                 </div>
               ))}
-              {thinking && <div className="typing py-1"><span /><span /><span /></div>}
+              {thinking && <p className="text-[12.5px] text-[var(--muted)]" role="status">Reading the sheet…</p>}
               <div ref={chatEnd} />
             </div>
             <div className="border-t border-[var(--line)] p-3">
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {["Give me a hint", "Why is it this value?", "What is this used for?", "What is the decision?"].map((p) => (
-                  <button key={p} onClick={() => ask(p)} className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[11.5px] hover:border-[var(--accent)] hover:text-[var(--accent-ink)]">{p}</button>
+                  <button key={p} onClick={() => ask(p)} className="h-7 rounded-md border border-[var(--line)] px-2 text-[12px] hover:border-[var(--line-strong)] hover:text-[var(--ink)]">{p}</button>
                 ))}
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); void ask(q); }} className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-1.5 focus-within:border-[var(--accent)]">
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Ask about ${selAddr}...`} className="flex-1 bg-transparent outline-none" maxLength={500} />
-                <button className="grid h-7 w-7 place-items-center rounded-full bg-[var(--accent)] text-white" aria-label="Send">↑</button>
+              <form onSubmit={(e) => { e.preventDefault(); void ask(q); }} className="flex items-center gap-2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-2 py-1 focus-within:border-[var(--accent)]">
+                <label htmlFor="ask-q" className="sr-only">Question about cell {selAddr}</label>
+                <input id="ask-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Ask about ${selAddr}`} className="h-7 flex-1 bg-transparent focus:outline-none" maxLength={500} />
+                <button className="h-7 rounded-md bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--surface)]">Ask</button>
               </form>
             </div>
           </aside>
@@ -277,29 +279,29 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
       {/* background popup */}
       {bg && (
         <Modal onClose={() => setBgIdx(null)} width={600} label="Background">
-          <div className="bg-gradient-to-b from-[var(--accent-soft)] to-transparent px-6 pt-4">
+          <div className="border-b border-[var(--line)] bg-[var(--bg)] px-6 pt-3 pb-3">
             <div className="mb-2 flex justify-end">
-              <div role="tablist" aria-label="Illustration" className="flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5 text-[11.5px]">
+              <div role="tablist" aria-label="Illustration" className="flex gap-4 text-[12.5px]">
                 {(["story", "diagram"] as const).map((k) => (
                   <button key={k} role="tab" aria-selected={animTab === k} onClick={() => setAnimTab(k)}
-                    className={`rounded-md px-2.5 py-0.5 capitalize ${animTab === k ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]" : "text-[var(--muted)]"}`}>{k}</button>
+                    className={`pb-1 capitalize ${animTab === k ? "font-semibold text-[var(--ink)] sel-line" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{k}</button>
                 ))}
               </div>
             </div>
             {animTab === "story" ? <LineScene key={bg.animation + bgIdx} name={bg.animation} /> : <Animation name={bg.animation} />}
           </div>
-          <div className="px-6 pb-5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">Background {bgIdx! + 1} of {spec.background.length}</div>
-            <h2 className="serif mt-1 text-[20px] font-semibold">{bg.title}</h2>
+          <div className="px-6 pb-5 pt-4">
+            <p className="text-[12.5px] text-[var(--muted)]">Background <span className="num">{bgIdx! + 1}/{spec.background.length}</span></p>
+            <h2 className="mt-0.5 text-[20px] font-bold tracking-[-0.01em]">{bg.title}</h2>
             <p className="mt-2 leading-relaxed text-[13.5px]">{bg.text}</p>
-            <div className="mt-3 rounded-xl bg-[var(--bg)] p-3">
+            <div className="mt-3 rounded-md border border-[var(--line)] px-3 py-2">
               {spec.reference.map((r) => <div key={r.name} className="overflow-x-auto py-1 text-[14px]">{r.tex ? <Tex tex={r.tex} plain={r.formula} display /> : <div className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>}</div>)}
             </div>
             <div className="mt-4 flex justify-end gap-2">
               {bgIdx! > 0 && <Pill onClick={() => setBgIdx(bgIdx! - 1)}>Back</Pill>}
               {bgIdx! < spec.background.length - 1
-                ? <button onClick={() => setBgIdx(bgIdx! + 1)} className="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-white">Next</button>
-                : <button onClick={() => setBgIdx(null)} className="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-white">Start the sheet</button>}
+                ? <button onClick={() => setBgIdx(bgIdx! + 1)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)]">Next</button>
+                : <button onClick={() => setBgIdx(null)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)]">Open the sheet</button>}
             </div>
           </div>
         </Modal>
@@ -310,13 +312,13 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
         <Modal onClose={() => setShowResult(false)} width={620} label="Result">
           <div className="px-6 py-5">
             <div className="flex items-center gap-3">
-              <div className={`grid h-12 w-12 place-items-center rounded-full text-[15px] font-bold ${grade.solved ? "unlock bg-[var(--good)] text-white" : "bg-[var(--bad-soft)] text-[var(--bad)]"}`}>{grade.correct}/{grade.total}</div>
+              <div className={`num text-[28px] font-semibold leading-none ${grade.solved ? "unlock text-[var(--good)]" : "text-[var(--bad)]"}`}>{grade.correct}/{grade.total}</div>
               <div>
-                <h2 className="serif text-[20px] font-semibold">{grade.solved ? "Accepted" : grade.results.some((r) => r.expected !== undefined && !r.correct) ? "Solution revealed" : "Not yet"}</h2>
-                <p className="text-[12.5px] text-[var(--muted)]">{grade.solved ? "Every cell matches the answer computed from the filings." : "Cells marked red do not match. Check your formula or ask for a hint."}</p>
+                <h2 className="text-[20px] font-bold tracking-[-0.01em]">{grade.solved ? "Accepted" : grade.results.some((r) => r.expected !== undefined && !r.correct) ? "Solution revealed" : "Not yet"}</h2>
+                <p className="text-[12.5px] text-[var(--muted)]">{grade.solved ? "Every cell matches the answer computed from the filings." : `${grade.total - grade.correct} of ${grade.total} cells do not match yet. Open the formula in each cell marked Check, or ask for a hint.`}</p>
               </div>
             </div>
-            <div className="mt-4 max-h-48 overflow-auto rounded-xl border border-[var(--line)]">
+            <div className="mt-4 max-h-48 overflow-auto border-y border-[var(--line)]">
               <table className="w-full text-[12px]">
                 <tbody>{grade.results.map((r) => (
                   <tr key={r.addr} className="border-b border-[var(--line)] last:border-0">
@@ -329,19 +331,17 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
             </div>
             {interp && (
               <div className="mt-4 space-y-3">
-                <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12.5px] font-semibold ${HEALTH_STYLE[interp.health.level]}`}>
-                  <span className="h-2 w-2 rounded-full bg-current" />{interp.health.label}
-                </div>
+                <div className={`inline-block rounded px-2 py-1 text-[13px] font-semibold ${HEALTH_STYLE[interp.health.level]}`}>{interp.health.label}</div>
                 <Block title="What it shows">{interp.shows}</Block>
                 <Block title="Why it is this way"><ul className="list-disc space-y-0.5 pl-4">{interp.why.map((w, i) => <li key={i}>{w}</li>)}</ul></Block>
                 <Block title="Decision">{interp.decision}</Block>
                 <Block title="Where this is used">{interp.used_for}</Block>
-                {grade.solved && <div className="unlock rounded-xl border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-2 text-[12.5px] text-[var(--accent-ink)]">Unlocked a new piece of the company picture: <b>{spec.unlocks}</b>.</div>}
+                {grade.solved && <p className="unlock border-t border-[var(--line)] pt-3 text-[13px]">Added to the company picture: <b>{spec.unlocks}</b>.</p>}
               </div>
             )}
             <div className="mt-4 flex justify-end gap-2">
               {!grade.solved && <Pill onClick={() => { setShowResult(false); setAskOpen(true); }}>Ask for a hint</Pill>}
-              <button onClick={() => setShowResult(false)} className="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-white">{grade.solved ? "Done" : "Back to the sheet"}</button>
+              <button onClick={() => setShowResult(false)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)]">{grade.solved ? "Done" : "Back to the sheet"}</button>
             </div>
             <p className="mt-3 text-[11px] text-[var(--muted)]">{spec.notice}</p>
           </div>
@@ -352,9 +352,9 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
 }
 
 function Pill({ children, onClick, active }: { children: React.ReactNode; onClick: () => void; active?: boolean }) {
-  return <button onClick={onClick} className={`rounded-lg border px-3 py-1.5 ${active ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "border-[var(--line)] hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"}`}>{children}</button>;
+  return <button onClick={onClick} aria-pressed={active} className={`h-8 px-2 text-[13px] ${active ? "font-semibold text-[var(--ink)] sel-line" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{children}</button>;
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div><div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">{title}</div><div className="mt-0.5 leading-relaxed">{children}</div></div>;
+  return <div><h3 className="text-[13px] font-semibold">{title}</h3><div className="mt-0.5 leading-relaxed text-[var(--ink-2)]">{children}</div></div>;
 }

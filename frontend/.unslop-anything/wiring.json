@@ -1,0 +1,670 @@
+{
+  "version": 1,
+  "targets": [
+    "app",
+    "components",
+    "lib"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "app/globals.css",
+      "file": "app/globals.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "app/layout.tsx",
+      "file": "app/layout.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "app/page.tsx",
+      "file": "app/page.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onCompanies useCallback",
+      "line": 37,
+      "file": "app/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setView",
+      "line": 49,
+      "file": "app/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBack setProblem",
+      "line": 65,
+      "file": "app/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSolved setTick",
+      "line": 65,
+      "file": "app/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpen setProblem",
+      "line": 66,
+      "file": "app/page.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCompanies onCompanies",
+      "line": 67,
+      "file": "app/page.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/Animation.tsx",
+      "file": "components/Animation.tsx",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "loop",
+      "line": 52,
+      "file": "components/Animation.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "arr",
+      "line": 164,
+      "file": "components/Animation.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/Grid.tsx",
+      "file": "components/Grid.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onKey useCallback",
+      "line": 84,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown onKey",
+      "line": 144,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown onSelect",
+      "line": 150,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown if",
+      "line": 158,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.stopPropagation",
+      "line": 161,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDouble startEdit",
+      "line": 169,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDown dragging.current",
+      "line": 170,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onEnter if",
+      "line": 171,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRowHeader onSelect",
+      "line": 172,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown onRowHeader",
+      "line": 188,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown onDown",
+      "line": 204,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseEnter onEnter",
+      "line": 204,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDoubleClick onDouble",
+      "line": 204,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setEditText",
+      "line": 215,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown e.stopPropagation",
+      "line": 216,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur commit",
+      "line": 217,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.stopPropagation",
+      "line": 217,
+      "file": "components/Grid.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/LineScene.tsx",
+      "file": "components/LineScene.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "components/Modal.tsx",
+      "file": "components/Modal.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown onClose",
+      "line": 5,
+      "file": "components/Modal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.stopPropagation",
+      "line": 7,
+      "file": "components/Modal.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/Picture.tsx",
+      "file": "components/Picture.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCik",
+      "line": 76,
+      "file": "components/Picture.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/ProblemList.tsx",
+      "file": "components/ProblemList.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDiff",
+      "line": 36,
+      "file": "components/ProblemList.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setTrack",
+      "line": 61,
+      "file": "components/ProblemList.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onOpen",
+      "line": 75,
+      "file": "components/ProblemList.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/ProblemWorkspace.tsx",
+      "file": "components/ProblemWorkspace.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onEditAt useCallback",
+      "line": 109,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onBack",
+      "line": 153,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBgIdx",
+      "line": 162,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setAskOpen",
+      "line": 163,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setUser",
+      "line": 164,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick submit",
+      "line": 165,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick submit",
+      "line": 166,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBriefOpen",
+      "line": 178,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSel",
+      "line": 189,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick e.stopPropagation",
+      "line": 193,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBriefOpen",
+      "line": 209,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect setSel",
+      "line": 215,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCopy setToast",
+      "line": 215,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onEditAt onEditAt",
+      "line": 215,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setRefOpen",
+      "line": 219,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setAskOpen",
+      "line": 249,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick ask",
+      "line": 265,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit e.preventDefault",
+      "line": 268,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setQ",
+      "line": 269,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setBgIdx",
+      "line": 279,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setAnimTab",
+      "line": 284,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBgIdx",
+      "line": 299,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBgIdx",
+      "line": 301,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBgIdx",
+      "line": 302,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setShowResult",
+      "line": 310,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setShowResult",
+      "line": 343,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setShowResult",
+      "line": 344,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClick",
+      "line": 355,
+      "file": "components/ProblemWorkspace.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/SandboxDialog.tsx",
+      "file": "components/SandboxDialog.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown onClose",
+      "line": 41,
+      "file": "components/SandboxDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.stopPropagation",
+      "line": 42,
+      "file": "components/SandboxDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setIndustry",
+      "line": 47,
+      "file": "components/SandboxDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setVals",
+      "line": 53,
+      "file": "components/SandboxDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClose",
+      "line": 61,
+      "file": "components/SandboxDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick submit",
+      "line": 62,
+      "file": "components/SandboxDialog.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/Tex.tsx",
+      "file": "components/Tex.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "components/ThemeToggle.tsx",
+      "file": "components/ThemeToggle.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick pick",
+      "line": 33,
+      "file": "components/ThemeToggle.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/Toolkit.tsx",
+      "file": "components/Toolkit.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick pick",
+      "line": 75,
+      "file": "components/Toolkit.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setVals",
+      "line": 94,
+      "file": "components/Toolkit.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setVals",
+      "line": 98,
+      "file": "components/Toolkit.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown e.key",
+      "line": 99,
+      "file": "components/Toolkit.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick run",
+      "line": 106,
+      "file": "components/Toolkit.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setVals",
+      "line": 108,
+      "file": "components/Toolkit.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "components/WorkbookView.tsx",
+      "file": "components/WorkbookView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCik",
+      "line": 207,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setAsOf",
+      "line": 218,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setShowWithheld",
+      "line": 223,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSandboxOpen",
+      "line": 229,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick exportCsv",
+      "line": 230,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOverrides",
+      "line": 235,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect setSel",
+      "line": 260,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCopy setToast",
+      "line": 260,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onEditAt wbEditAt",
+      "line": 260,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setInspectorOpen",
+      "line": 267,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setInspectorOpen",
+      "line": 293,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setActive",
+      "line": 295,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setSandboxOpen",
+      "line": 324,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCreated setSandboxOpen",
+      "line": 325,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClick",
+      "line": 342,
+      "file": "components/WorkbookView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "lib/api.ts",
+      "file": "lib/api.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/formula.ts",
+      "file": "lib/formula.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/lineart/gait.ts",
+      "file": "lib/lineart/gait.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/lineart/ink.ts",
+      "file": "lib/lineart/ink.ts",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "ink",
+      "line": 150,
+      "file": "lib/lineart/ink.ts"
+    },
+    {
+      "kind": "file",
+      "value": "lib/lineart/motion.ts",
+      "file": "lib/lineart/motion.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/problems.ts",
+      "file": "lib/problems.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "lib/sheets.ts",
+      "file": "lib/sheets.ts",
+      "line": 1
+    }
+  ]
+}

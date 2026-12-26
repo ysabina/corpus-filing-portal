@@ -16,19 +16,19 @@ function cellClass(cell: GridCell | undefined): string {
     case "header": return "font-semibold text-right bg-[var(--accent-soft)] text-[var(--accent-ink)]";
     case "subheader": return "text-right text-[var(--muted)] text-[12px]";
     case "label": return "text-left";
-    case "target": return "text-right tabular cell-target text-[var(--ink)] font-medium";
-    case "target-ok": return "text-right tabular bg-[var(--good-soft)] text-[var(--good)] font-semibold";
-    case "target-bad": return "text-right tabular bg-[var(--bad-soft)] text-[var(--bad)] font-medium";
-    case "user": return "text-right tabular text-[var(--ink)]";
+    case "target": return "text-right num cell-target text-[var(--ink)] font-medium";
+    case "target-ok": return "text-right num bg-[var(--good-soft)] text-[var(--good)] font-semibold";
+    case "target-bad": return "text-right num bg-[var(--bad-soft)] text-[var(--bad)] font-medium";
+    case "user": return "text-right num text-[var(--ink)]";
     case "user-text": return "text-left text-[var(--ink)]";
     case "error": return "text-right text-[var(--bad)] font-mono text-[12px]";
-    case "given": return "text-right tabular text-[var(--input-blue)]";
-    case "input": return "text-right tabular text-[var(--input-blue)] bg-[var(--watch-soft)] font-medium";
+    case "given": return "text-right num text-[var(--input-blue)]";
+    case "input": return "text-right num text-[var(--input-blue)] bg-[var(--watch-soft)] font-medium";
     case "note": return "text-left text-[var(--muted)] text-[12px] !overflow-visible z-[5]";
     case "section": return "text-left text-[var(--accent-ink)] bg-[var(--accent-soft)]";
-    case "reported": return "text-right tabular text-[var(--input-blue)]";
-    case "derived": return "text-right tabular text-[var(--ink)]";
-    case "ratio": return "text-right tabular text-[var(--ink)]";
+    case "reported": return "text-right num text-[var(--input-blue)]";
+    case "derived": return "text-right num text-[var(--ink)]";
+    case "ratio": return "text-right num text-[var(--ink)]";
     case "missing": return "text-center text-[var(--muted)] cell-missing";
     case "withheld": return "text-center text-[var(--bad)] italic-none bg-[var(--bad-soft)] text-[12px]";
     case "pass": return "text-center font-medium text-[var(--good)] bg-[var(--good-soft)]";
@@ -142,7 +142,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
 
   return (
     <div ref={root} tabIndex={0} onKeyDown={onKey} role="grid" aria-label={sheet.name}
-      className="relative h-full overflow-auto outline-none select-none bg-[var(--surface)]">
+      className="relative h-full overflow-auto outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] select-none bg-[var(--surface)]">
       <div style={{ display: "grid", gridTemplateColumns: template, width: "max-content" }}>
         {/* corner + column headers */}
         <div className="sticky top-0 left-0 z-30 border-r border-b border-[var(--line-strong)] bg-[var(--header-bg)]"
