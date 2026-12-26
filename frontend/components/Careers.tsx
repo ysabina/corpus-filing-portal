@@ -102,9 +102,9 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
               <div className="flex items-center gap-4">
                 <span className={mine === spec.id ? "av-now" : ""}><Avatar ch={spec.character} rank={mine === spec.id ? rank : 0} size={60} title={`${spec.title} character`} /></span>
                 <div>
-                  <p className="text-[13px] font-medium text-[var(--term-cyan)]">{spec.department}, {spec.where}</p>
+                  <p className="text-[13px] font-medium text-[var(--term-cyan)]">{spec.department ? `${spec.department}, ` : ""}{spec.where}</p>
                   <h2 className="mt-1 text-[24px] font-bold tracking-[-0.015em]">{spec.title}</h2>
-                  <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">Offices: {spec.offices.join(", ")}</p>
+                  {spec.offices.length > 0 && <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">Offices: {spec.offices.join(", ")}</p>}
                 </div>
               </div>
               {r && (

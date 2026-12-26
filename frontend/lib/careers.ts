@@ -15,9 +15,16 @@ export type Decision = { correct: boolean; answer: number; explanation: string }
 export type AnswerEval = { id: string; score: number; covered: string[]; missing: string[]; feedback: string };
 export type InterviewResult = { answers: AnswerEval[]; communication: number | null; summary: string; next_steps: string[]; scorer: "model" | "rubric"; overall: number; note: string | null; career: string };
 
+// Older cached copies lack the newer fields; fill safe defaults so nothing crashes.
+const DEFAULT_CH: Character = { kind: "analyst", hair: "short", skin: 1, accent: "" };
+function fill<T extends CareerMeta>(c: T): T {
+  return { ...c, department: c.department ?? "", offices: c.offices ?? [], character: c.character ?? DEFAULT_CH, side_effects: c.side_effects ?? [],
+    cases: (c.cases ?? []).map((k) => ({ ...k, image: (k as { image?: string }).image ?? "" })) };
+}
+
 export const capi = {
-  list: () => cachedGet<{ careers: CareerMeta[]; model_scoring: boolean }>("/v1/careers", 30 * 60_000),
-  get: (id: string) => cachedGet<CareerSpec>(`/v1/careers/${id}`, 30 * 60_000),
+  list: () => cachedGet<{ careers: CareerMeta[]; model_scoring: boolean }>("/v1/careers?v=2", 30 * 60_000).then((r) => ({ ...r, careers: r.careers.map(fill) })),
+  get: (id: string) => cachedGet<CareerSpec>(`/v1/careers/${id}?v=2`, 30 * 60_000).then(fill),
   decide: (caseId: string, choice: number) => request<Decision>(`/v1/cases/${caseId}/decide`, { method: "POST", body: JSON.stringify({ choice }) }),
   coach: (caseId: string, question: string, name: string) =>
     request<{ answer: string; provider: string }>(`/v1/cases/${caseId}/assistant`, { method: "POST", body: JSON.stringify({ question, name }) }),
