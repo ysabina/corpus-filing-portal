@@ -1,7 +1,7 @@
 "use client";
 
 // Small looping SVG scenes that make each concept visual and memorable.
-const T = "#21808d", T2 = "#7fc4cc", INK = "#13343b", AMB = "#e0a526", RED = "#c0392b", GRN = "#1f8a5b";
+const T = "var(--accent)", T2 = "var(--accent-2)", INK = "var(--ink)", AMB = "var(--amber)", RED = "var(--bad)", GRN = "var(--good)";
 
 function Label({ x, y, children, anchor = "middle", size = 9, color = INK }: { x: number; y: number; children: React.ReactNode; anchor?: "start" | "middle" | "end"; size?: number; color?: string }) {
   return <text x={x} y={y} fontSize={size} textAnchor={anchor} fill={color} fontFamily="Inter, system-ui">{children}</text>;

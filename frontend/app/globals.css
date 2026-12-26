@@ -1,22 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #fcfcf9;
-  --surface: #ffffff;
-  --ink: #13343b;
-  --muted: #626c71;
-  --line: #e8e6df;
-  --accent: #21808d;
-  --accent-ink: #1a6a73;
-  --accent-soft: #e6f2f3;
-  --grid-line: #ecebe6;
-  --header-bg: #f7f7f4;
-  --header-active: #dcefef;
-  --input-blue: #1f4fa8;
-  --target: #fff7df;
-  --good: #1f8a5b;
-  --watch: #b7791f;
-  --bad: #c0392b;
+  color-scheme: light;
+  --bg: #fcfcf9; --surface: #ffffff; --surface-2: #f8f8f5; --rail: #f6f6f1; --hover: #ecece5;
+  --ink: #13343b; --ink-2: #3b4a4e; --muted: #626c71;
+  --line: #e8e6df; --line-strong: #d3d1c8; --grid-line: #ecebe6;
+  --accent: #21808d; --accent-ink: #1a6a73; --accent-soft: #e6f2f3; --accent-line: #c5e2e5; --accent-2: #7fc4cc;
+  --header-bg: #f7f7f4; --header-active: #dcefef; --input-blue: #1f4fa8;
+  --target: #fff7df; --target-line: var(--target-line); --missing: var(--missing);
+  --good: #1f8a5b; --good-soft: #e7f5ee; --good-line: #bfe5d2;
+  --watch: #a36a12; --watch-soft: #fdf3df; --watch-line: #f2dcae; --amber: #e0a526;
+  --bad: #c0392b; --bad-soft: #fbeceb; --bad-line: #f1c6c1;
+  --violet: #6b46c1; --violet-soft: #f1ecfb;
+  --shadow: rgba(19,52,59,.08);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #191a1a; --surface: #202222; --surface-2: #262828; --rail: #1c1d1d; --hover: #2c2f2f;
+  --ink: #e8e8e3; --ink-2: #c9ccc9; --muted: #9aa3a5;
+  --line: #333637; --line-strong: #44494a; --grid-line: #2d3030;
+  --accent: #2fb1bf; --accent-ink: #6fd0da; --accent-soft: #19393d; --accent-line: #24545a; --accent-2: #4a8f97;
+  --header-bg: #262828; --header-active: #1d4a4f; --input-blue: #7fb0ff;
+  --target: #3a3220; --target-line: #6b5a2a; --missing: #2a2c2c;
+  --good: #4cc38a; --good-soft: #17352a; --good-line: #26553f;
+  --watch: #e3b25a; --watch-soft: #3a2f1a; --watch-line: #5e4b25; --amber: #e8b545;
+  --bad: #f07b6e; --bad-soft: #3d2220; --bad-line: #6a3330;
+  --violet: #b59cf5; --violet-soft: #2c2540;
+  --shadow: rgba(0,0,0,.35);
 }
 
 html, body { height: 100%; }
@@ -34,8 +44,8 @@ body {
   content: ""; position: absolute; top: 0; right: 0;
   border-left: 6px solid transparent; border-top: 6px solid var(--bad);
 }
-.cell-missing { background-image: repeating-linear-gradient(135deg, transparent 0 4px, #f1f0ea 4px 5px); }
-.cell-target { background: var(--target); box-shadow: inset 0 0 0 1px #f0d98c; }
+.cell-missing { background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--missing) 4px 5px); }
+.cell-target { background: var(--target); box-shadow: inset 0 0 0 1px var(--target-line); }
 .cell-pulse { animation: pulse 1.2s ease-in-out 3; }
 @keyframes pulse { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(33,128,141,0); } 50% { box-shadow: inset 0 0 0 3px rgba(33,128,141,.65); } }
 
@@ -75,3 +85,10 @@ body {
 .anim-branch { stroke-dasharray: 120; stroke-dashoffset: 120; animation: draw 3s ease-out infinite; }
 .anim-pop { transform-box: fill-box; transform-origin: center; animation: nodePop 3s ease-out infinite; }
 @keyframes nodePop { 0%, 30% { transform: scale(0) } 45% { transform: scale(1.15) } 55%, 100% { transform: scale(1) } }
+
+html, body, nav, main, button, input, select { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.tex .katex { font-size: 1.05em; color: var(--ink); }
+.tex .katex-display { margin: .2em 0; text-align: left; }
+.tex .katex-display > .katex { text-align: left; }
+.pp { fill: var(--surface); }
+.recharts-default-tooltip { background: var(--surface) !important; border-color: var(--line) !important; color: var(--ink); }

@@ -48,7 +48,7 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
               {ranking.map((r, i) => (
                 <div key={r.ticker} className="flex items-center gap-2 text-[12px]">
                   <span className="w-10 font-semibold">{r.ticker}</span>
-                  <div className="h-2 flex-1 rounded bg-[var(--line)]"><div className="h-2 rounded" style={{ width: `${r.coverage * 100}%`, background: `color-mix(in srgb, var(--accent) ${40 + i * 15}%, #cfe7ea)` }} /></div>
+                  <div className="h-2 flex-1 rounded bg-[var(--line)]"><div className="h-2 rounded" style={{ width: `${r.coverage * 100}%`, background: `color-mix(in srgb, var(--accent) ${40 + i * 15}%, var(--accent-line))` }} /></div>
                   <span className="w-10 text-right tabular text-[var(--muted)]">{Math.round(r.coverage * 100)}%</span>
                 </div>
               ))}
@@ -72,13 +72,13 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
               {shown.map((p, i) => {
                 const pr = prog[p.id];
                 return (
-                  <tr key={p.id} onClick={() => onOpen(p.id)} className={`cursor-pointer border-t border-[var(--line)] transition hover:bg-[var(--accent-soft)] ${i % 2 ? "bg-[#fdfdfb]" : ""}`}>
+                  <tr key={p.id} onClick={() => onOpen(p.id)} className={`cursor-pointer border-t border-[var(--line)] transition hover:bg-[var(--accent-soft)] ${i % 2 ? "bg-[var(--surface-2)]" : ""}`}>
                     <td className="px-4 py-2.5">{pr?.solved ? <span className="text-[var(--good)]">Solved</span> : pr?.attempts ? <span className="text-[var(--watch)]">Attempted</span> : <span className="text-[var(--muted)]">New</span>}</td>
                     <td className="px-2 font-medium">{p.title}</td>
                     <td className="px-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${DIFF_STYLE[p.difficulty]}`}>{p.difficulty}</span></td>
                     <td className="px-2 text-[var(--muted)]">{p.track}</td>
                     <td className="px-2 text-[var(--muted)]">{p.pattern}</td>
-                    <td className="px-2">{p.company ? (p.company.is_synthetic ? <span className="text-[#a36a12]">Fictional</span> : <span>{p.company.ticker}<span className="text-[var(--muted)]"> · {Math.round((p.data_coverage ?? 0) * 100)}%</span></span>) : <span className="text-[var(--muted)]">No data</span>}</td>
+                    <td className="px-2">{p.company ? (p.company.is_synthetic ? <span className="text-[var(--watch)]">Fictional</span> : <span>{p.company.ticker}<span className="text-[var(--muted)]"> · {Math.round((p.data_coverage ?? 0) * 100)}%</span></span>) : <span className="text-[var(--muted)]">No data</span>}</td>
                     <td className="px-4">{pr?.interpretation && <span className={`rounded-full border px-2 py-0.5 text-[11px] ${HEALTH_STYLE[pr.interpretation.health.level]}`}>{pr.interpretation.health.label}</span>}</td>
                   </tr>
                 );

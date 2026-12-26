@@ -39,26 +39,26 @@ export default function SandboxDialog({ onClose, onCreated }: { onClose: () => v
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/25" onMouseDown={onClose}>
-      <div className="w-[440px] rounded-md border border-[#d0d0d0] bg-white shadow-xl" onMouseDown={(e) => e.stopPropagation()}
+      <div className="w-[440px] rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-xl" onMouseDown={(e) => e.stopPropagation()}
         role="dialog" aria-label="New fictional company">
-        <div className="border-b border-[#e3e3e3] px-4 py-2.5 font-semibold">New fictional company</div>
+        <div className="border-b border-[var(--line)] px-4 py-2.5 font-semibold">New fictional company</div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 p-4">
-          <label className="col-span-2 flex flex-col gap-0.5 text-[12px] text-[#555]">Industry
+          <label className="col-span-2 flex flex-col gap-0.5 text-[12px] text-[var(--muted)]">Industry
             <input value={industry} maxLength={40} onChange={(e) => setIndustry(e.target.value)}
-              className="h-7 rounded-sm border border-[#c8c8c8] px-2 text-[13px] text-black" />
+              className="h-7 rounded-sm border border-[var(--line-strong)] px-2 text-[13px] text-black" />
           </label>
           {FIELDS.map((f) => (
-            <label key={f.key} className="flex flex-col gap-0.5 text-[12px] text-[#555]">{f.label}{f.pct ? " (%)" : ""}
+            <label key={f.key} className="flex flex-col gap-0.5 text-[12px] text-[var(--muted)]">{f.label}{f.pct ? " (%)" : ""}
               <input type="number" step={f.step} value={vals[f.key]}
                 onChange={(e) => setVals((v) => ({ ...v, [f.key]: Number(e.target.value) }))}
-                className="h-7 rounded-sm border border-[#c8c8c8] px-2 text-right text-[13px] text-black tabular" />
+                className="h-7 rounded-sm border border-[var(--line-strong)] px-2 text-right text-[13px] text-black tabular" />
             </label>
           ))}
         </div>
-        <p className="px-4 text-[12px] text-[#666]">The same seed and inputs always produce the same company. Statements are built so every integrity check passes.</p>
-        {err && <p className="px-4 pt-2 text-[12px] text-[#a4262c]">{err}</p>}
-        <div className="flex justify-end gap-2 border-t border-[#e3e3e3] px-4 py-2.5 mt-3">
-          <button onClick={onClose} className="h-7 rounded-sm border border-[#c8c8c8] px-3">Cancel</button>
+        <p className="px-4 text-[12px] text-[var(--muted)]">The same seed and inputs always produce the same company. Statements are built so every integrity check passes.</p>
+        {err && <p className="px-4 pt-2 text-[12px] text-[var(--bad)]">{err}</p>}
+        <div className="flex justify-end gap-2 border-t border-[var(--line)] px-4 py-2.5 mt-3">
+          <button onClick={onClose} className="h-7 rounded-sm border border-[var(--line-strong)] px-3">Cancel</button>
           <button onClick={submit} disabled={busy} className="h-7 rounded-sm bg-[var(--accent)] px-3 text-white disabled:opacity-60">
             {busy ? "Creating" : "Create"}</button>
         </div>

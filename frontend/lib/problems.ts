@@ -9,7 +9,7 @@ export type ProblemSpec = Omit<ProblemMeta, "company"> & {
   as_of: string; brief: string; cells: Record<string, CellSpec>; col_widths: number[];
   targets: { addr: string; label: string; fmt: string; hint: string }[];
   background: { title: string; text: string; animation: string }[];
-  reference: { name: string; formula: string }[]; notice: string;
+  reference: { name: string; formula: string; tex?: string | null }[]; notice: string;
 };
 export type Interp = { shows: string; used_for: string; decision: string; health: { label: string; level: "good" | "watch" | "bad" | "info" }; why: string[] };
 export type GradeRes = { solved: boolean; correct: number; total: number; results: { addr: string; label: string; correct: boolean; submitted: number | null; expected?: number; solution?: string }[]; interpretation?: Interp };
@@ -67,9 +67,9 @@ export function fmtSpec(v: number, fmt?: string): string {
 }
 
 export const DIFF_STYLE: Record<string, string> = {
-  Easy: "text-[#1f8a5b] bg-[#e7f5ee]", Medium: "text-[#a36a12] bg-[#fdf3df]", Hard: "text-[#c0392b] bg-[#fbeceb]", Expert: "text-[#6b46c1] bg-[#f1ecfb]",
+  Easy: "text-[var(--good)] bg-[var(--good-soft)]", Medium: "text-[var(--watch)] bg-[var(--watch-soft)]", Hard: "text-[var(--bad)] bg-[var(--bad-soft)]", Expert: "text-[var(--violet)] bg-[var(--violet-soft)]",
 };
 export const HEALTH_STYLE: Record<string, string> = {
-  good: "bg-[#e7f5ee] text-[#1f8a5b] border-[#bfe5d2]", watch: "bg-[#fdf3df] text-[#a36a12] border-[#f2dcae]",
-  bad: "bg-[#fbeceb] text-[#c0392b] border-[#f1c6c1]", info: "bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[#c5e2e5]",
+  good: "bg-[var(--good-soft)] text-[var(--good)] border-[var(--good-line)]", watch: "bg-[var(--watch-soft)] text-[var(--watch)] border-[var(--watch-line)]",
+  bad: "bg-[var(--bad-soft)] text-[var(--bad)] border-[var(--bad-line)]", info: "bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-line)]",
 };

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animation from "@/components/Animation";
 import Grid, { type Selection } from "@/components/Grid";
+import LineScene from "@/components/LineScene";
+import Tex from "@/components/Tex";
 import Modal from "@/components/Modal";
 import { ApiError, filingUrl } from "@/lib/api";
 import { display, Evaluator, isErr, parseAddr, toAddr, type Val } from "@/lib/formula";
@@ -17,6 +19,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
   const [user, setUser] = useState<Record<string, string>>({});
   const [sel, setSel] = useState<Selection>({ r: 0, c: 1, r2: 0, c2: 1 });
   const [bgIdx, setBgIdx] = useState<number | null>(null);
+  const [animTab, setAnimTab] = useState<"story" | "diagram">("story");
   const [grade, setGrade] = useState<GradeRes | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [refOpen, setRefOpen] = useState(true);
@@ -151,7 +154,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
         <h1 className="text-[15px] font-semibold">{spec.title}</h1>
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${DIFF_STYLE[spec.difficulty]}`}>{spec.difficulty}</span>
         <span className="text-[12px] text-[var(--muted)]">{spec.track} · {spec.pattern}</span>
-        <span className={`rounded-full border px-2 py-0.5 text-[11.5px] ${spec.company.is_synthetic ? "border-[#f2dcae] bg-[#fdf3df] font-semibold text-[#a36a12]" : "border-[var(--line)] text-[var(--ink)]"}`}>
+        <span className={`rounded-full border px-2 py-0.5 text-[11.5px] ${spec.company.is_synthetic ? "border-[var(--watch-line)] bg-[var(--watch-soft)] font-semibold text-[var(--watch)]" : "border-[var(--line)] text-[var(--ink)]"}`}>
           {spec.company.is_synthetic ? "FICTIONAL · " : ""}{spec.company.ticker ?? spec.company.name}
           {spec.data_coverage !== null && <span className="text-[var(--muted)]"> · data {Math.round(spec.data_coverage * 100)}%</span>}
         </span>
@@ -184,12 +187,12 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
                   <li key={t.addr}>
                     <div className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-[var(--accent-soft)] ${selAddr === t.addr ? "bg-[var(--accent-soft)]" : ""}`}
                       onClick={() => setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col })}>
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${st === true ? "bg-[var(--good)]" : st === false ? "bg-[var(--bad)]" : values[t.addr] !== null ? "bg-[var(--accent)]" : "bg-[#d8d6cd]"}`} />
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${st === true ? "bg-[var(--good)]" : st === false ? "bg-[var(--bad)]" : values[t.addr] !== null ? "bg-[var(--accent)]" : "bg-[var(--line-strong)]"}`} />
                       <span className="font-mono text-[11.5px] text-[var(--muted)]">{t.addr}</span>
                       <span className="flex-1 truncate">{t.label}</span>
                       <button onClick={(e) => { e.stopPropagation(); setHints((h) => new Set(h).add(t.addr)); }} className="text-[11px] text-[var(--accent-ink)] hover:underline">hint</button>
                     </div>
-                    {hints.has(t.addr) && <div className="fade-in ml-6 mt-0.5 rounded-md bg-[#fffaf0] px-2 py-1 text-[12px] text-[#7a5a12]">{t.hint}</div>}
+                    {hints.has(t.addr) && <div className="fade-in ml-6 mt-0.5 rounded-md bg-[var(--watch-soft)] px-2 py-1 text-[12px] text-[var(--watch)]">{t.hint}</div>}
                   </li>
                 );
               })}
@@ -212,7 +215,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
             <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} highlights={hl} />
             {/* reference box */}
             <div className="absolute right-3 top-3 z-40 w-72">
-              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/95 shadow-[0_6px_24px_rgba(19,52,59,.10)] backdrop-blur">
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/95 shadow-[0_6px_24px_var(--shadow)] backdrop-blur">
                 <button onClick={() => setRefOpen((o) => !o)} className="flex w-full items-center justify-between px-3 py-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">Reference</span>
                   <span className="text-[var(--muted)]">{refOpen ? "−" : "+"}</span>
@@ -220,7 +223,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
                 {refOpen && (
                   <div className="fade-in space-y-2 border-t border-[var(--line)] px-3 py-2.5">
                     {spec.reference.map((r) => (
-                      <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="font-mono text-[11.5px] text-[var(--muted)]">{r.formula}</div></div>
+                      <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px] text-[var(--ink)]"><Tex tex={r.tex} plain={r.formula} /></div></div>
                     ))}
                     <div className="border-t border-[var(--line)] pt-2 text-[11px] text-[var(--muted)]">Type to edit, F2 to change a formula, Delete to clear, $B$4 for absolute references. Functions: SUM AVERAGE MIN MAX NPV IRR PMT EXP ABS IF.</div>
                   </div>
@@ -273,14 +276,24 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
 
       {/* background popup */}
       {bg && (
-        <Modal onClose={() => setBgIdx(null)} label="Background">
-          <div className="bg-gradient-to-b from-[var(--accent-soft)] to-transparent px-6 pt-5"><Animation name={bg.animation} /></div>
+        <Modal onClose={() => setBgIdx(null)} width={600} label="Background">
+          <div className="bg-gradient-to-b from-[var(--accent-soft)] to-transparent px-6 pt-4">
+            <div className="mb-2 flex justify-end">
+              <div role="tablist" aria-label="Illustration" className="flex rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5 text-[11.5px]">
+                {(["story", "diagram"] as const).map((k) => (
+                  <button key={k} role="tab" aria-selected={animTab === k} onClick={() => setAnimTab(k)}
+                    className={`rounded-md px-2.5 py-0.5 capitalize ${animTab === k ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]" : "text-[var(--muted)]"}`}>{k}</button>
+                ))}
+              </div>
+            </div>
+            {animTab === "story" ? <LineScene key={bg.animation + bgIdx} name={bg.animation} /> : <Animation name={bg.animation} />}
+          </div>
           <div className="px-6 pb-5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink)]">Background {bgIdx! + 1} of {spec.background.length}</div>
             <h2 className="serif mt-1 text-[20px] font-semibold">{bg.title}</h2>
             <p className="mt-2 leading-relaxed text-[13.5px]">{bg.text}</p>
             <div className="mt-3 rounded-xl bg-[var(--bg)] p-3">
-              {spec.reference.map((r) => <div key={r.name} className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>)}
+              {spec.reference.map((r) => <div key={r.name} className="overflow-x-auto py-1 text-[14px]">{r.tex ? <Tex tex={r.tex} plain={r.formula} display /> : <div className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>}</div>)}
             </div>
             <div className="mt-4 flex justify-end gap-2">
               {bgIdx! > 0 && <Pill onClick={() => setBgIdx(bgIdx! - 1)}>Back</Pill>}
@@ -297,7 +310,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
         <Modal onClose={() => setShowResult(false)} width={620} label="Result">
           <div className="px-6 py-5">
             <div className="flex items-center gap-3">
-              <div className={`grid h-12 w-12 place-items-center rounded-full text-[15px] font-bold ${grade.solved ? "unlock bg-[var(--good)] text-white" : "bg-[#fbeceb] text-[var(--bad)]"}`}>{grade.correct}/{grade.total}</div>
+              <div className={`grid h-12 w-12 place-items-center rounded-full text-[15px] font-bold ${grade.solved ? "unlock bg-[var(--good)] text-white" : "bg-[var(--bad-soft)] text-[var(--bad)]"}`}>{grade.correct}/{grade.total}</div>
               <div>
                 <h2 className="serif text-[20px] font-semibold">{grade.solved ? "Accepted" : grade.results.some((r) => r.expected !== undefined && !r.correct) ? "Solution revealed" : "Not yet"}</h2>
                 <p className="text-[12.5px] text-[var(--muted)]">{grade.solved ? "Every cell matches the answer computed from the filings." : "Cells marked red do not match. Check your formula or ask for a hint."}</p>
@@ -323,7 +336,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
                 <Block title="Why it is this way"><ul className="list-disc space-y-0.5 pl-4">{interp.why.map((w, i) => <li key={i}>{w}</li>)}</ul></Block>
                 <Block title="Decision">{interp.decision}</Block>
                 <Block title="Where this is used">{interp.used_for}</Block>
-                {grade.solved && <div className="unlock rounded-xl border border-[#c5e2e5] bg-[var(--accent-soft)] px-3 py-2 text-[12.5px] text-[var(--accent-ink)]">Unlocked a new piece of the company picture: <b>{spec.unlocks}</b>.</div>}
+                {grade.solved && <div className="unlock rounded-xl border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-2 text-[12.5px] text-[var(--accent-ink)]">Unlocked a new piece of the company picture: <b>{spec.unlocks}</b>.</div>}
               </div>
             )}
             <div className="mt-4 flex justify-end gap-2">

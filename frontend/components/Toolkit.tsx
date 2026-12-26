@@ -67,15 +67,15 @@ export default function Toolkit({ companyFcf }: { companyFcf: number[] | null })
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="w-64 shrink-0 overflow-auto border-r border-[#d6d6d6] bg-[#fafafa] py-2">
+      <aside className="w-64 shrink-0 overflow-auto border-r border-[var(--line-strong)] bg-[var(--surface-2)] py-2">
         {cats.map((c) => (
           <div key={c} className="mb-2">
-            <div className="px-3 py-1 text-[11px] uppercase tracking-wide text-[#777]">{c}</div>
+            <div className="px-3 py-1 text-[11px] uppercase tracking-wide text-[var(--muted)]">{c}</div>
             {tools.filter((t) => t.category === c).map((t) => (
               <button key={t.name} onClick={() => pick(t.name)}
-                className={`block w-full px-3 py-1 text-left ${t.name === name ? "bg-[var(--header-active)] font-semibold text-[#0f5132]" : "hover:bg-[#eee]"}`}>
+                className={`block w-full px-3 py-1 text-left ${t.name === name ? "bg-[var(--header-active)] font-semibold text-[var(--accent-ink)]" : "hover:bg-[var(--line)]"}`}>
                 <span className="font-mono text-[12px]">{t.name.toUpperCase()}</span>
-                <span className="block text-[11.5px] text-[#666]">{t.description}</span>
+                <span className="block text-[11.5px] text-[var(--muted)]">{t.description}</span>
               </button>
             ))}
           </div>
@@ -85,19 +85,19 @@ export default function Toolkit({ companyFcf }: { companyFcf: number[] | null })
         {tool && (
           <div className="max-w-3xl">
             <h2 className="text-[16px] font-semibold">{tool.description}</h2>
-            <p className="mt-1 text-[12px] text-[#666]">Rates are entered in percent. Every result is computed in code and shows its formula and steps.</p>
+            <p className="mt-1 text-[12px] text-[var(--muted)]">Rates are entered in percent. Every result is computed in code and shows its formula and steps.</p>
             <div className="mt-4 grid grid-cols-[220px_1fr] items-center gap-x-3 gap-y-2">
               {tool.params.map((p) => (
                 <label key={p.name} className="contents">
-                  <span className="text-[12.5px] text-[#444]">{LABEL[p.name] ?? p.name}{PCT.has(p.name) ? " (%)" : ""}{p.required ? "" : " "}</span>
+                  <span className="text-[12.5px] text-[var(--ink-2)]">{LABEL[p.name] ?? p.name}{PCT.has(p.name) ? " (%)" : ""}{p.required ? "" : " "}</span>
                   {p.type === "boolean" ? (
-                    <select value={vals[p.name] ?? "false"} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })} className="h-7 w-40 rounded-sm border border-[#c8c8c8] px-2">
+                    <select value={vals[p.name] ?? "false"} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })} className="h-7 w-40 rounded-sm border border-[var(--line-strong)] px-2">
                       <option value="false">No</option><option value="true">Yes</option>
                     </select>
                   ) : (
                     <input value={vals[p.name] ?? ""} onChange={(e) => setVals({ ...vals, [p.name]: e.target.value })}
                       onKeyDown={(e) => e.key === "Enter" && run()}
-                      className={`h-7 rounded-sm border border-[#c8c8c8] px-2 tabular text-[var(--input-blue)] bg-[#fff8db] ${p.type === "array" ? "w-full font-mono text-[12px]" : "w-48 text-right"}`} />
+                      className={`h-7 rounded-sm border border-[var(--line-strong)] px-2 tabular text-[var(--input-blue)] bg-[var(--watch-soft)] ${p.type === "array" ? "w-full font-mono text-[12px]" : "w-48 text-right"}`} />
                   )}
                 </label>
               ))}
@@ -106,17 +106,17 @@ export default function Toolkit({ companyFcf }: { companyFcf: number[] | null })
               <button onClick={run} className="h-8 rounded-sm bg-[var(--accent)] px-4 text-white">Calculate</button>
               {name === "dcf" && companyFcf && (
                 <button onClick={() => setVals({ ...vals, free_cash_flows: companyFcf.map((x) => (x / 1e6).toFixed(0)).join(", ") })}
-                  className="h-8 rounded-sm border border-[#c8c8c8] px-3 hover:border-[var(--accent)]">Use this company&apos;s forecast FCF (USD m)</button>
+                  className="h-8 rounded-sm border border-[var(--line-strong)] px-3 hover:border-[var(--accent)]">Use this company&apos;s forecast FCF (USD m)</button>
               )}
             </div>
-            {err && <p className="mt-3 text-[#a4262c]">{err}</p>}
+            {err && <p className="mt-3 text-[var(--bad)]">{err}</p>}
             {res && (
-              <div className="mt-5 rounded-sm border border-[#d6d6d6]">
-                <div className="flex items-baseline justify-between border-b border-[#e3e3e3] bg-[#f3f8f5] px-3 py-2">
-                  <span className="font-mono text-[12px] text-[#0f5132]">{res.formula}</span>
+              <div className="mt-5 rounded-sm border border-[var(--line-strong)]">
+                <div className="flex items-baseline justify-between border-b border-[var(--line)] bg-[var(--accent-soft)] px-3 py-2">
+                  <span className="font-mono text-[12px] text-[var(--accent-ink)]">{res.formula}</span>
                   <span className="text-[18px] font-semibold tabular">{fmtVal(res.value)}</span>
                 </div>
-                <ol className="list-decimal space-y-0.5 py-2 pl-9 pr-3 font-mono text-[12px] text-[#333]">
+                <ol className="list-decimal space-y-0.5 py-2 pl-9 pr-3 font-mono text-[12px] text-[var(--ink-2)]">
                   {res.steps.map((s, i) => <li key={i}>{s}</li>)}
                 </ol>
               </div>

@@ -205,7 +205,7 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
       <div className="flex flex-wrap items-end gap-4 border-b border-[var(--line)] bg-[var(--surface)] px-3 py-2">
         <Group label="Company">
           <select value={cik} onChange={(e) => { setCik(e.target.value); setSel(START); }}
-            className="h-7 min-w-64 rounded-lg border border-[#c8c8c8] bg-white px-2">
+            className="h-7 min-w-64 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2">
             <optgroup label="SEC filers (10-K)">
               {companies.filter((c) => !c.is_synthetic).map((c) => <option key={c.cik} value={c.cik}>{c.ticker} · {c.name}</option>)}
             </optgroup>
@@ -216,7 +216,7 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
         </Group>
         <Group label="Point in time">
           <input type="date" value={asOf} max={today()} onChange={(e) => setAsOf(e.target.value)}
-            className="h-7 rounded-lg border border-[#c8c8c8] bg-white px-2" aria-label="As-of date" />
+            className="h-7 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2" aria-label="As-of date" />
         </Group>
         {view === "workbook" && <><Group label="Integrity">
           <label className="flex h-7 items-center gap-1.5">
@@ -233,38 +233,38 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
         <Group label="Scenario">
           <div className="flex h-7 items-center gap-2">
             <Btn onClick={() => { setOverrides({}); setWacc(0.08); setTg(0.025); setToast("Drivers reset"); }}>Reset drivers</Btn>
-            {(Object.keys(overrides).length > 0) && <span className="rounded-lg bg-[#fff4ce] px-2 py-0.5 text-[12px] font-semibold text-[#5c4400]">HYPOTHETICAL</span>}
+            {(Object.keys(overrides).length > 0) && <span className="rounded-lg bg-[var(--watch-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--watch)]">HYPOTHETICAL</span>}
           </div>
         </Group></>}
 
       </div>
 
       {company?.is_synthetic && (
-        <div className="border-b border-[#e0c060] bg-[#fff4ce] px-3 py-1 text-[12px] font-semibold tracking-wide text-[#5c4400]">
+        <div className="border-b border-[var(--watch-line)] bg-[var(--watch-soft)] px-3 py-1 text-[12px] font-semibold tracking-wide text-[var(--watch)]">
           FICTIONAL · This company and all of its numbers are generated. They are not from any filing.
         </div>
       )}
 
       {view === "workbook" && <>
       {/* Formula bar */}
-      <div className="flex h-8 items-center border-b border-[var(--line)] bg-white">
+      <div className="flex h-8 items-center border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="flex h-full w-28 items-center border-r border-[var(--line)] px-2 text-[12px] font-medium" aria-label="Name box">{selLabel}</div>
-        <div className="flex h-full w-10 items-center justify-center border-r border-[var(--line)] font-serif text-[14px] italic text-[#666]">fx</div>
+        <div className="flex h-full w-10 items-center justify-center border-r border-[var(--line)] font-serif text-[14px] italic text-[var(--muted)]">fx</div>
         <div className="flex-1 truncate px-2 font-mono text-[12px]" aria-label="Formula bar">{wbRaw(sel.r, sel.c) ?? cell?.formula ?? ""}</div>
       </div>
 
       {/* Grid + inspector */}
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
-          {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[#f1bbbc] bg-[#fde7e9] px-3 py-1.5 text-[#a4262c]">{error}</div>}
+          {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[var(--bad-line)] bg-[var(--bad-soft)] px-3 py-1.5 text-[var(--bad)]">{error}</div>}
           {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={wbEditable} rawOf={wbRaw} onEditAt={wbEditAt} />
-            : <div className="p-6 text-[#666]">{error ? "" : "Loading workbook"}</div>}
+            : <div className="p-6 text-[var(--muted)]">{error ? "" : "Loading workbook"}</div>}
         </div>
         {inspectorOpen && (
           <aside className="w-80 shrink-0 overflow-auto border-l border-[var(--line)] bg-[var(--surface)]">
-            <div className="flex items-center justify-between border-b border-[#e3e3e3] px-3 py-2">
+            <div className="flex items-center justify-between border-b border-[var(--line)] px-3 py-2">
               <span className="font-semibold">Cell inspector</span>
-              <button onClick={() => setInspectorOpen(false)} className="text-[#666] hover:text-black" aria-label="Close inspector">×</button>
+              <button onClick={() => setInspectorOpen(false)} className="text-[var(--muted)] hover:text-black" aria-label="Close inspector">×</button>
             </div>
             <div className="p-3">
               {cell?.inspect ? (
@@ -272,17 +272,17 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
                   <div className="mb-2 font-semibold">{cell.inspect.title}</div>
                   <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 text-[12px]">
                     {cell.inspect.lines.map(([k, v]) => (
-                      <div key={k} className="contents"><dt className="text-[#6b6b6b]">{k}</dt><dd className="break-all">{v}</dd></div>
+                      <div key={k} className="contents"><dt className="text-[var(--muted)]">{k}</dt><dd className="break-all">{v}</dd></div>
                     ))}
                   </dl>
-                  {cell.inspect.detail && <p className="mt-3 whitespace-pre-line text-[12px] leading-relaxed text-[#333]">{cell.inspect.detail}</p>}
+                  {cell.inspect.detail && <p className="mt-3 whitespace-pre-line text-[12px] leading-relaxed text-[var(--ink-2)]">{cell.inspect.detail}</p>}
                   {cell.inspect.link && (
                     <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer"
                       className="mt-3 inline-block text-[12px] text-[var(--accent)] underline">{cell.inspect.link.label}</a>
                   )}
                 </>
-              ) : <p className="text-[12px] text-[#777]">Select a number to see the filing, XBRL tag and accession it came from.</p>}
-              {sheet?.note && <p className="mt-4 border-t border-[#e3e3e3] pt-3 text-[12px] text-[#555]">{sheet.note}</p>}
+              ) : <p className="text-[12px] text-[var(--muted)]">Select a number to see the filing, XBRL tag and accession it came from.</p>}
+              {sheet?.note && <p className="mt-4 border-t border-[var(--line)] pt-3 text-[12px] text-[var(--muted)]">{sheet.note}</p>}
             </div>
           </aside>
         )}
@@ -290,10 +290,10 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
 
       {/* Sheet tabs */}
       <div className="flex h-8 items-stretch border-t border-[var(--line)] bg-[var(--header-bg)]">
-        {!inspectorOpen && <button onClick={() => setInspectorOpen(true)} className="border-r border-[var(--line)] px-3 text-[12px] text-[#555] hover:bg-white">Inspector</button>}
+        {!inspectorOpen && <button onClick={() => setInspectorOpen(true)} className="border-r border-[var(--line)] px-3 text-[12px] text-[var(--muted)] hover:bg-[var(--surface)]">Inspector</button>}
         {sheets.map((s, i) => (
           <button key={s.id} onClick={() => { setActive(i); setSel(START); }}
-            className={`relative px-4 text-[12.5px] ${i === active ? "bg-white font-semibold text-[var(--accent)]" : "text-[#444] hover:bg-[#e9e9e9]"}`}>
+            className={`relative px-4 text-[12.5px] ${i === active ? "bg-[var(--surface)] font-semibold text-[var(--accent)]" : "text-[var(--ink-2)] hover:bg-[var(--line)]"}`}>
             {s.name}
             {i === active && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-[var(--accent)]" />}
           </button>
@@ -303,15 +303,15 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
       </>}
 
       {/* Status bar */}
-      <footer className="flex h-6 items-center gap-6 bg-[var(--header-bg)] px-3 text-[12px] text-[#444]">
+      <footer className="flex h-6 items-center gap-6 bg-[var(--header-bg)] px-3 text-[12px] text-[var(--ink-2)]">
         <span>{toast ?? status}</span>
-        {company?.is_synthetic && <span className="font-semibold text-[#5c4400]">FICTIONAL DATA</span>}
-        <span className="flex items-center gap-3 text-[11.5px] text-[#555]">
+        {company?.is_synthetic && <span className="font-semibold text-[var(--watch)]">FICTIONAL DATA</span>}
+        <span className="flex items-center gap-3 text-[11.5px] text-[var(--muted)]">
           <span className="text-[var(--input-blue)]">Blue: reported fact</span>
           <span>Black: formula</span>
           <span className="relative pr-2 cell-restated">Restated</span>
           <span className="cell-missing px-1">– Not reported</span>
-          <span className="text-[#a4262c]">FY *: withheld</span>
+          <span className="text-[var(--bad)]">FY *: withheld</span>
         </span>
         <span className="ml-auto flex gap-5">
           {stats && "avg" in stats && <span>Average: {stats.avg}</span>}
@@ -331,7 +331,7 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] uppercase tracking-wide text-[#777]">{label}</span>
+      <span className="text-[11px] uppercase tracking-wide text-[var(--muted)]">{label}</span>
       {children}
     </div>
   );
@@ -339,7 +339,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 
 function Btn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className="h-7 rounded-lg border border-[#c8c8c8] bg-white px-2.5 hover:border-[var(--accent)] hover:text-[var(--accent)]">
+    <button onClick={onClick} className="h-7 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 hover:border-[var(--accent)] hover:text-[var(--accent)]">
       {children}
     </button>
   );

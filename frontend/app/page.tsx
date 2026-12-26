@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
+import ThemeToggle from "@/components/ThemeToggle";
 import Toolkit from "@/components/Toolkit";
 import WorkbookView from "@/components/WorkbookView";
 import { api, type Company } from "@/lib/api";
@@ -37,7 +38,7 @@ export default function App() {
 
   return (
     <div className="fixed inset-0 flex">
-      <nav className="flex w-56 shrink-0 flex-col border-r border-[var(--line)] bg-[#f6f6f1] px-3 py-4" aria-label="Main">
+      <nav className="flex w-56 shrink-0 flex-col border-r border-[var(--line)] bg-[var(--rail)] px-3 py-4" aria-label="Main">
         <div className="mb-6 flex items-center gap-2 px-2">
           <div className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--accent)] text-white">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 2v16M2 10h16M4.5 4.5l11 11M15.5 4.5l-11 11" /></svg>
@@ -46,12 +47,15 @@ export default function App() {
         </div>
         {NAV.map((n) => (
           <button key={n.id} onClick={() => { setView(n.id); if (n.id === "problems") setProblem(null); }}
-            className={`mb-0.5 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] transition ${view === n.id ? "bg-[var(--surface)] font-semibold text-[var(--accent-ink)] shadow-[0_1px_2px_rgba(19,52,59,.08)]" : "text-[var(--ink)] hover:bg-[#ecece5]"}`}>
+            className={`mb-0.5 flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] transition ${view === n.id ? "bg-[var(--surface)] font-semibold text-[var(--accent-ink)] shadow-[0_1px_2px_var(--shadow)]" : "text-[var(--ink)] hover:bg-[var(--hover)]"}`}>
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{n.icon}</svg>
             {n.label}
           </button>
         ))}
-        <div className="mt-auto space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
+        <div className="mt-auto space-y-2 px-2">
+          <ThemeToggle />
+        </div>
+        <div className="mt-3 space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
           <p>Numbers trace to SEC filings. Fictional scenarios are always labelled.</p>
           <p className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5">Educational use only, not investment advice.</p>
         </div>

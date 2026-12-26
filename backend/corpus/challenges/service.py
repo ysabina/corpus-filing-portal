@@ -1,5 +1,4 @@
 """Assign problems to companies by data availability, build them, and grade submissions."""
-
 from dataclasses import asdict
 from datetime import date
 
@@ -8,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from corpus.challenges.framework import Built, check
 from corpus.challenges.problems import BY_ID, CATALOGUE, Spec
+from corpus.challenges.tex import with_tex
 from corpus.db import Entity
 from corpus.learning.lessons import Missing, make_ctx
 from corpus.normalize.concept_map import load_concept_map
@@ -68,7 +68,7 @@ def public(spec: Spec, built: Built, ent: Entity, coverage: float | None, as_of:
         "company": {"cik": ent.cik, "name": ent.name, "ticker": ent.ticker, "is_synthetic": ent.is_synthetic},
         "data_coverage": coverage, "brief": built.brief, "cells": built.cells, "col_widths": built.col_widths,
         "targets": [{"addr": t.addr, "label": t.label, "fmt": t.fmt, "hint": t.hint} for t in built.targets],
-        "background": built.background, "reference": built.reference,
+        "background": built.background, "reference": with_tex(built.reference),
     }
 
 

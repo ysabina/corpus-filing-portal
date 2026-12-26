@@ -5,41 +5,41 @@ import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineCh
 import type { Company } from "@/lib/api";
 import { HEALTH_STYLE, loadProgress, papi, type Picture as Pic, type PicRow, type Progress } from "@/lib/problems";
 
-const C = { t: "#21808d", t2: "#7fc4cc", a: "#e0a526", r: "#c0392b", ink: "#13343b", g: "#1f8a5b" };
+const C = { t: "var(--accent)", t2: "var(--accent-2)", a: "var(--amber)", r: "var(--bad)", ink: "var(--ink)", g: "var(--good)" };
 const pct = (v: unknown) => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : "");
 const m = (v: unknown) => (typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : "");
 
 type ChartDef = { key: string; problem: string; title: string; caption: string; render: (rows: PicRow[], p: Pic) => React.ReactElement | null };
 
-const axis = { tick: { fontSize: 11, fill: "#626c71" }, stroke: "#e8e6df" };
+const axis = { tick: { fontSize: 11, fill: "var(--muted)" }, stroke: "var(--line)" };
 const CHARTS: ChartDef[] = [
   { key: "margins", problem: "Gross margin and its trend", title: "Margins", caption: "Gross and operating margin by year",
-    render: (rows) => <LineChart data={rows}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={pct} {...axis} width={48} /><Tooltip formatter={pct} /><Legend /><Line dataKey="gross_margin" name="Gross" stroke={C.t} strokeWidth={2.5} /><Line dataKey="operating_margin" name="Operating" stroke={C.a} strokeWidth={2.5} /></LineChart> },
+    render: (rows) => <LineChart data={rows}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={pct} {...axis} width={48} /><Tooltip formatter={pct} /><Legend /><Line dataKey="gross_margin" name="Gross" stroke={C.t} strokeWidth={2.5} /><Line dataKey="operating_margin" name="Operating" stroke={C.a} strokeWidth={2.5} /></LineChart> },
   { key: "fcf", problem: "Free cash flow and conversion", title: "Cash generation", caption: "Operating cash flow, capex and free cash flow (USD m)",
-    render: (rows) => <ComposedChart data={rows}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={m} {...axis} width={60} /><Tooltip formatter={m} /><Legend /><Bar dataKey="cfo" name="CFO" fill={C.t2} radius={[4, 4, 0, 0]} /><Bar dataKey="capex" name="Capex" fill={C.a} radius={[0, 0, 4, 4]} /><Line dataKey="fcf" name="FCF" stroke={C.ink} strokeWidth={2.5} /></ComposedChart> },
+    render: (rows) => <ComposedChart data={rows}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={m} {...axis} width={60} /><Tooltip formatter={m} /><Legend /><Bar dataKey="cfo" name="CFO" fill={C.t2} radius={[4, 4, 0, 0]} /><Bar dataKey="capex" name="Capex" fill={C.a} radius={[0, 0, 4, 4]} /><Line dataKey="fcf" name="FCF" stroke={C.ink} strokeWidth={2.5} /></ComposedChart> },
   { key: "cash", problem: "Roll cash forward", title: "Cash balance", caption: "Year-end cash including restricted (USD m)",
-    render: (rows) => <ComposedChart data={rows}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={m} {...axis} width={60} /><Tooltip formatter={m} /><Area dataKey="cash" name="Cash" stroke={C.t} fill={C.t2} fillOpacity={0.35} /></ComposedChart> },
+    render: (rows) => <ComposedChart data={rows}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={m} {...axis} width={60} /><Tooltip formatter={m} /><Area dataKey="cash" name="Cash" stroke={C.t} fill={C.t2} fillOpacity={0.35} /></ComposedChart> },
   { key: "cycle", problem: "Cash conversion cycle", title: "Working capital cycle", caption: "DSO and DIO add days, DPO removes them",
-    render: (rows) => <ComposedChart data={rows.map((r) => ({ ...r, neg_dpo: typeof r.dpo === "number" ? -r.dpo : null }))}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis {...axis} width={40} /><Tooltip /><Legend /><ReferenceLine y={0} stroke="#999" /><Bar dataKey="dso" stackId="a" name="DSO" fill={C.t2} /><Bar dataKey="dio" stackId="a" name="DIO" fill={C.t} /><Bar dataKey="neg_dpo" name="DPO" fill={C.a} /><Line dataKey="ccc" name="Cycle" stroke={C.ink} strokeWidth={2.5} /></ComposedChart> },
+    render: (rows) => <ComposedChart data={rows.map((r) => ({ ...r, neg_dpo: typeof r.dpo === "number" ? -r.dpo : null }))}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis {...axis} width={40} /><Tooltip /><Legend /><ReferenceLine y={0} stroke="var(--muted)" /><Bar dataKey="dso" stackId="a" name="DSO" fill={C.t2} /><Bar dataKey="dio" stackId="a" name="DIO" fill={C.t} /><Bar dataKey="neg_dpo" name="DPO" fill={C.a} /><Line dataKey="ccc" name="Cycle" stroke={C.ink} strokeWidth={2.5} /></ComposedChart> },
   { key: "dupont", problem: "DuPont decomposition", title: "What drives ROE", caption: "ROE with its three components",
-    render: (rows) => <ComposedChart data={rows.slice(1)}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis yAxisId="l" tickFormatter={pct} {...axis} width={48} /><YAxis yAxisId="r" orientation="right" {...axis} width={36} /><Tooltip /><Legend /><Bar yAxisId="l" dataKey="roe" name="ROE" fill={C.t2} radius={[4, 4, 0, 0]} /><Line yAxisId="r" dataKey="equity_multiplier" name="Equity multiplier" stroke={C.a} strokeWidth={2} /><Line yAxisId="r" dataKey="asset_turnover" name="Asset turnover" stroke={C.t} strokeWidth={2} /></ComposedChart> },
+    render: (rows) => <ComposedChart data={rows.slice(1)}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis yAxisId="l" tickFormatter={pct} {...axis} width={48} /><YAxis yAxisId="r" orientation="right" {...axis} width={36} /><Tooltip /><Legend /><Bar yAxisId="l" dataKey="roe" name="ROE" fill={C.t2} radius={[4, 4, 0, 0]} /><Line yAxisId="r" dataKey="equity_multiplier" name="Equity multiplier" stroke={C.a} strokeWidth={2} /><Line yAxisId="r" dataKey="asset_turnover" name="Asset turnover" stroke={C.t} strokeWidth={2} /></ComposedChart> },
   { key: "quality", problem: "Earnings quality screen", title: "Earnings quality", caption: "Accrual ratio: below zero means cash exceeds profit",
-    render: (rows) => <BarChart data={rows.slice(1)}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={pct} {...axis} width={48} /><Tooltip formatter={pct} /><ReferenceLine y={0.05} stroke={C.r} strokeDasharray="4 3" /><ReferenceLine y={0} stroke="#999" /><Bar dataKey="accruals" name="Accrual ratio" fill={C.t} radius={[4, 4, 4, 4]} /></BarChart> },
+    render: (rows) => <BarChart data={rows.slice(1)}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={pct} {...axis} width={48} /><Tooltip formatter={pct} /><ReferenceLine y={0.05} stroke={C.r} strokeDasharray="4 3" /><ReferenceLine y={0} stroke="var(--muted)" /><Bar dataKey="accruals" name="Accrual ratio" fill={C.t} radius={[4, 4, 4, 4]} /></BarChart> },
   { key: "credit", problem: "Credit memo: leverage and coverage", title: "Credit profile", caption: "Net leverage (left) and interest coverage (right)",
-    render: (rows) => <ComposedChart data={rows}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis yAxisId="l" {...axis} width={36} /><YAxis yAxisId="r" orientation="right" {...axis} width={36} /><Tooltip /><Legend /><ReferenceLine yAxisId="l" y={3} stroke={C.r} strokeDasharray="4 3" /><Bar yAxisId="l" dataKey="net_leverage" name="Net debt / EBITDA" fill={C.a} radius={[4, 4, 0, 0]} /><Line yAxisId="r" dataKey="coverage" name="EBITDA / interest" stroke={C.t} strokeWidth={2.5} /></ComposedChart> },
+    render: (rows) => <ComposedChart data={rows}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis yAxisId="l" {...axis} width={36} /><YAxis yAxisId="r" orientation="right" {...axis} width={36} /><Tooltip /><Legend /><ReferenceLine yAxisId="l" y={3} stroke={C.r} strokeDasharray="4 3" /><Bar yAxisId="l" dataKey="net_leverage" name="Net debt / EBITDA" fill={C.a} radius={[4, 4, 0, 0]} /><Line yAxisId="r" dataKey="coverage" name="EBITDA / interest" stroke={C.t} strokeWidth={2.5} /></ComposedChart> },
   { key: "forecast", problem: "Forecast, then test it", title: "Revenue outlook", caption: "History and a low, base and high forecast (USD m)",
     render: (rows, p) => {
       if (!p.forecast) return null;
       const f = p.forecast;
       const data = [...rows.map((r) => ({ year: r.year, actual: r.revenue })), ...f.years.map((y, i) => ({ year: y, band: [f.low[i], f.high[i]], base: f.base[i] }))];
-      return <ComposedChart data={data}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={m} {...axis} width={64} /><Tooltip /><Legend /><Area dataKey="band" name="Range" stroke="none" fill={C.t2} fillOpacity={0.35} /><Line dataKey="actual" name="Reported" stroke={C.ink} strokeWidth={2.5} /><Line dataKey="base" name="Base case" stroke={C.t} strokeDasharray="5 4" strokeWidth={2.5} /></ComposedChart>;
+      return <ComposedChart data={data}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="year" {...axis} /><YAxis tickFormatter={m} {...axis} width={64} /><Tooltip /><Legend /><Area dataKey="band" name="Range" stroke="none" fill={C.t2} fillOpacity={0.35} /><Line dataKey="actual" name="Reported" stroke={C.ink} strokeWidth={2.5} /><Line dataKey="base" name="Base case" stroke={C.t} strokeDasharray="5 4" strokeWidth={2.5} /></ComposedChart>;
     } },
   { key: "dcf", problem: "Build a two-stage DCF", title: "Where the value sits", caption: "DCF bridge from cash flows to equity (USD m)",
     render: (_rows, p) => {
       if (!p.forecast) return null;
       const v = p.forecast.valuation;
       const data = [{ n: "PV of FCF", v: v.pv_fcf }, { n: "PV of terminal", v: v.pv_terminal }, { n: "Enterprise value", v: v.enterprise_value }, { n: "Equity value", v: v.equity_value }];
-      return <BarChart data={data}><CartesianGrid stroke="#f0eee8" /><XAxis dataKey="n" {...axis} /><YAxis tickFormatter={m} {...axis} width={70} /><Tooltip formatter={m} /><Bar dataKey="v" name="USD m" fill={C.t} radius={[6, 6, 0, 0]} /></BarChart>;
+      return <BarChart data={data}><CartesianGrid stroke="var(--grid-line)" /><XAxis dataKey="n" {...axis} /><YAxis tickFormatter={m} {...axis} width={70} /><Tooltip formatter={m} /><Bar dataKey="v" name="USD m" fill={C.t} radius={[6, 6, 0, 0]} /></BarChart>;
     } },
 ];
 
