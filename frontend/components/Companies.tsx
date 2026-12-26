@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import { request } from "@/lib/http";
 import { LEVEL, loadProgress, progressKey } from "@/lib/problems";
+import { solvedElsewhere, summarise, type Summary, type TreeSpec } from "@/lib/score";
 
 type Row = { cik: string; ticker: string; name: string; exchange: string | null; in_sp500: boolean; sector: string | null; industry: string | null; status: string; detail: string | null; domain: string | null };
 type Mover = { ticker: string; name: string; price: number | null; change_pct: number | null; market_cap: number | null; cik: string | null; status: string; in_sp500: boolean; domain: string | null };
@@ -62,7 +63,10 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
     <div className="flex h-full min-h-0">
       <aside className="flex w-[340px] shrink-0 flex-col border-r border-[var(--line)] bg-[var(--surface)]">
         <div className="border-b border-[var(--line)] p-3">
-          <h1 className="text-[15px] font-semibold">Companies</h1>
+          <div className="flex items-baseline justify-between">
+            <h1 className="text-[15px] font-semibold">Companies</h1>
+            {cik && <button onClick={() => setCik(null)} className="text-[12px] text-[var(--muted)] hover:text-[var(--ink)]">Your analysis</button>}
+          </div>
           <p className="mt-0.5 text-[12px] text-[var(--muted)]">
             {counts ? <><span className="num">{counts.all.toLocaleString()}</span> SEC filers, <span className="num">{counts.loaded}</span> with filings loaded</> : "Loading the catalogue"}
           </p>
@@ -118,7 +122,7 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
       </aside>
       <section className="min-w-0 flex-1 overflow-y-auto">
         {cik ? <Workspace key={cik} cik={cik} canLoad={canLoad} tick={tick} onOpen={setProblem} onLoaded={refresh} />
-          : <div className="grid h-full place-items-center p-8 text-center text-[13.5px] text-[var(--muted)]"><div><p className="font-semibold text-[var(--ink)]">Pick a company</p><p className="mt-1">Its price, filings and a tree of analyses open here.</p></div></div>}
+          : <Overview tick={tick} onPick={setCik} />}
       </section>
     </div>
   );
@@ -147,7 +151,7 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
     <div className="page-enter page-up mx-auto max-w-[1100px] p-6">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Logo domain={c.domain ?? (qt?.profile?.website ? hostOf(qt.profile.website) : null)} ticker={c.ticker} size={44} />
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-[12px] text-[var(--muted)]">{[c.exchange, c.sector, c.industry].filter(Boolean).join(" · ")}{c.in_sp500 && " · S&P 500"}</p>
           <h2 className="text-[22px] font-semibold tracking-[-0.01em]"><span className="num">{c.ticker}</span> <span className="text-[var(--ink-2)]">{c.name}</span></h2>
         </div>
@@ -159,6 +163,8 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
           </div>
         ) : <p className="ml-auto text-[12.5px] text-[var(--muted)]">No price from Yahoo Finance right now</p>}
       </header>
+
+      {qt?.profile?.longBusinessSummary && <About text={String(qt.profile.longBusinessSummary)} site={qt.profile.website ? String(qt.profile.website) : null} />}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-3">
@@ -231,7 +237,10 @@ function Tree({ tree, cik, tick, onOpen }: { tree: NonNullable<Profile["tree"]>;
     return { pos, bands, w: (maxD + 1) * (NW + GX) - GX, h: y };
   }, [tree]);
 
-  const state = (n: TNode) => (!n.available ? "missing" : solved(n.id) ? "solved" : n.requires.every(solved) ? "open" : "locked");
+  // a problem solved on another company counts as done here too: it opens the next steps
+  const carried = (id: string) => (solved(id) ? null : solvedElsewhere(prog, id, cik));
+  const done = (id: string) => solved(id) || carried(id) !== null;
+  const state = (n: TNode) => (!n.available ? "missing" : solved(n.id) ? "solved" : carried(n.id) ? "carried" : n.requires.every(done) ? "open" : "locked");
   // nodes that just opened get a short unlock pulse, but not on first paint
   const fresh = useMemo(() => {
     const open = new Set(tree.nodes.filter((n) => state(n) === "open").map((n) => n.id));
@@ -239,14 +248,15 @@ function Tree({ tree, cik, tick, onOpen }: { tree: NonNullable<Profile["tree"]>;
     return prev ? new Set([...open].filter((x) => !prev.has(x))) : new Set<string>();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tree, prog]);
-  const done = tree.nodes.filter((n) => state(n) === "solved").length;
+  const here = tree.nodes.filter((n) => state(n) === "solved").length;
+  const moved = tree.nodes.filter((n) => state(n) === "carried").length;
   const avail = tree.nodes.filter((n) => n.available).length;
 
   return (
     <section className="mt-8">
       <div className="flex flex-wrap items-baseline gap-3">
         <h3 className="text-[15px] font-semibold">Analysis tree</h3>
-        <p className="text-[12.5px] text-[var(--muted)]"><span className="num">{done}</span> of <span className="num">{avail}</span> done · fiscal years {tree.years[0]} to {tree.years.at(-1)}. Solve a step to open the next.</p>
+        <p className="text-[12.5px] text-[var(--muted)]"><span className="num">{here + moved}</span> of <span className="num">{avail}</span> done{moved > 0 && <>, <span className="num">{moved}</span> carried from other companies</>} · fiscal years {tree.years[0]} to {tree.years.at(-1)}. Solve a step to open the next.</p>
       </div>
       <div className="mt-3 overflow-x-auto rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
         <div className="relative" style={{ width: layout.w + 150, height: layout.h }}>
@@ -260,7 +270,7 @@ function Tree({ tree, cik, tick, onOpen }: { tree: NonNullable<Profile["tree"]>;
               const a = layout.pos[e.from], b = layout.pos[e.to];
               if (!a || !b) return null;
               const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
-              const lit = solved(e.from);
+              const lit = done(e.from);
               const hot = hover === e.from || hover === e.to;
               return <path key={`${e.from}-${e.to}`} d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`} fill="none"
                 stroke={lit || hot ? "var(--accent)" : "var(--line)"} strokeWidth={hot ? 1.8 : 1.2} strokeDasharray={lit ? undefined : "3 4"} className="transition-[stroke] duration-300" />;
@@ -268,19 +278,19 @@ function Tree({ tree, cik, tick, onOpen }: { tree: NonNullable<Profile["tree"]>;
           </svg>
           {tree.nodes.map((n) => {
             const s = state(n), at = layout.pos[n.id];
-            const click = s === "open" || s === "solved";
+            const click = s === "open" || s === "solved" || s === "carried";
             return (
               <button key={n.id} onClick={() => click && onOpen(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}
                 aria-disabled={!click} title={s === "missing" ? n.reason ?? "" : s === "locked" ? `Solve first: ${n.requires.join(", ")}` : undefined}
                 className={`absolute rounded-md border px-2.5 py-1.5 text-left transition-[border-color,transform,opacity] duration-200 ${fresh.has(n.id) ? "tick" : ""}
-                  ${s === "solved" ? "border-[var(--accent)] bg-[var(--bg)]" : s === "open" ? "border-[var(--ink-2)] bg-[var(--bg)] hover:-translate-y-px hover:border-[var(--accent)]" : "border-dashed border-[var(--line)] opacity-60"}
+                  ${s === "solved" ? "border-[var(--accent)] bg-[var(--bg)]" : s === "carried" ? "border-[var(--accent)] border-dashed bg-[var(--bg)] hover:-translate-y-px" : s === "open" ? "border-[var(--ink-2)] bg-[var(--bg)] hover:-translate-y-px hover:border-[var(--accent)]" : "border-dashed border-[var(--line)] opacity-60"}
                   ${click ? "cursor-pointer" : "cursor-not-allowed"}`}
                 style={{ left: at.x + 150, top: at.y, width: NW, height: NH }}>
                 <span className="block truncate text-[12.5px] font-semibold">{n.title}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
                   <span className="num">L{LEVEL[n.difficulty]}</span>
-                  <span className="truncate">{s === "solved" ? "Solved" : s === "open" ? "Open" : s === "locked" ? "Locked" : n.reason ?? "Data missing"}</span>
-                  {s === "solved" && <svg viewBox="0 0 12 12" className="ml-auto h-3 w-3 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2.5 6.5l2.2 2.2 4.8-5" /></svg>}
+                  <span className="truncate">{s === "solved" ? "Solved" : s === "carried" ? `Done on ${carried(n.id)}` : s === "open" ? "Open" : s === "locked" ? "Locked" : n.reason ?? "Data missing"}</span>
+                  {(s === "solved" || s === "carried") && <svg viewBox="0 0 12 12" className="ml-auto h-3 w-3 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2.5 6.5l2.2 2.2 4.8-5" /></svg>}
                 </span>
               </button>
             );
@@ -288,5 +298,73 @@ function Tree({ tree, cik, tick, onOpen }: { tree: NonNullable<Profile["tree"]>;
         </div>
       </div>
     </section>
+  );
+}
+
+function About({ text, site }: { text: string; site: string | null }) {
+  const [open, setOpen] = useState(false);
+  const host = site ? hostOf(site) : null;
+  return (
+    <section className="mt-4 max-w-[820px]">
+      <p className={`text-[13.5px] leading-relaxed text-[var(--ink-2)] ${open ? "" : "line-clamp-2"}`}>{text}</p>
+      <p className="mt-1 text-[11.5px] text-[var(--muted)]">
+        <button onClick={() => setOpen(!open)} className="text-[var(--ink-2)] hover:text-[var(--ink)]">{open ? "Show less" : "Read more"}</button>
+        {" · "}Description from Yahoo Finance{host && <> · <a href={`https://${host}`} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--ink)]">{host}</a></>}
+      </p>
+    </section>
+  );
+}
+
+function Overview({ tick, onPick }: { tick: number; onPick: (cik: string) => void }) {
+  const [spec, setSpec] = useState<TreeSpec | null>(null);
+  useEffect(() => { call<TreeSpec>("/v1/catalog/tree-spec").then(setSpec).catch(() => undefined); }, []);
+  const sum: Summary | null = useMemo(() => { void tick; return spec ? summarise(loadProgress(), spec) : null; }, [spec, tick]);
+  if (!sum) return <div className="p-6 text-[13px] text-[var(--muted)]">Loading your progress</div>;
+  const n = sum.companies.length;
+  const avg = n ? sum.score / n : 0;
+  return (
+    <div className="page-enter page-up mx-auto max-w-[900px] p-8">
+      <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Your analysis</h2>
+      <p className="mt-1 text-[13px] text-[var(--muted)]">Pick a company on the left to open its tree. Score = sum of levels solved, L1 = 1 point to L4 = 4, out of <span className="num">{sum.maxPerCompany}</span> per company.</p>
+      <dl className="stagger mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--line)] bg-[var(--line)] sm:grid-cols-4">
+        {[["Companies analyzed", n], ["Problems solved", sum.solved], ["Score", sum.score], ["Average depth", n ? `${Math.round((avg / sum.maxPerCompany) * 100)}%` : "–"]].map(([k, v], i) => (
+          <div key={String(k)} style={{ "--i": i } as React.CSSProperties} className="bg-[var(--surface)] px-4 py-3">
+            <dt className="text-[12px] text-[var(--muted)]">{k}</dt>
+            <dd key={String(v)} className="num tick mt-1 text-[24px] font-semibold leading-none">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {n === 0 ? (
+        <p className="mt-6 text-[13.5px] text-[var(--ink-2)]">Nothing solved on a company yet. Open one and start with Gross margin or Free cash flow; each solve also opens the same step on every other company.</p>
+      ) : (
+        <>
+          <h3 className="mt-8 text-[13px] font-semibold">By branch</h3>
+          <ul className="stagger mt-2 space-y-2">
+            {sum.branches.map((b, i) => (
+              <li key={b.id} style={{ "--i": i } as React.CSSProperties} className="grid grid-cols-[160px_1fr_70px] items-center gap-3 text-[12.5px]">
+                <span>{b.title}</span>
+                <span className="h-[4px] bg-[var(--line)]"><span className="grow-x block h-[4px] bg-[var(--accent)]" style={{ width: `${b.possible ? (b.solved / b.possible) * 100 : 0}%`, "--i": i } as React.CSSProperties} /></span>
+                <span className="num text-right text-[var(--muted)]">{b.solved}/{b.possible}</span>
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-8 text-[13px] font-semibold">By company</h3>
+          <table className="mt-2 w-full text-[12.5px]">
+            <thead><tr className="text-left text-[var(--muted)]"><th className="py-1.5 font-normal">Company</th><th className="font-normal">Solved</th><th className="font-normal">Score</th><th className="w-1/3 font-normal">Depth</th></tr></thead>
+            <tbody className="stagger">
+              {sum.companies.map((c, i) => (
+                <tr key={c.key} style={{ "--i": i } as React.CSSProperties} onClick={() => c.cik && onPick(c.cik)}
+                  className={`border-t border-[var(--line)] ${c.cik ? "cursor-pointer hover:bg-[var(--hover)]" : ""}`}>
+                  <td className="py-2"><span className="num font-semibold">{c.label}</span>{!c.cik && <span className="text-[var(--muted)]"> · guided problems</span>}</td>
+                  <td className="num">{c.solved}</td>
+                  <td className="num">{c.score}</td>
+                  <td><span className="block h-[4px] bg-[var(--line)]"><span className="block h-[4px] bg-[var(--accent)]" style={{ width: `${(c.score / c.max) * 100}%` }} /></span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
   );
 }

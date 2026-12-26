@@ -16,7 +16,7 @@ from corpus.db import UserProgress
 
 KEY_RX = re.compile(r"^[a-z0-9-]{1,60}(@[0-9]{10})?$")
 MAX_ITEMS = 500
-SOLVED_FIELDS = ("interpretation", "company", "solvedAt")
+SOLVED_FIELDS = ("interpretation", "company", "ticker", "solvedAt")
 
 
 def clean(d: dict) -> dict:

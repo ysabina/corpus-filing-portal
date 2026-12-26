@@ -467,6 +467,11 @@ def make_app(database_url: str | None = None) -> FastAPI:
                   "loaded": s.query(CatalogCompany).filter(CatalogCompany.load_status == "loaded").count()}
         return {"total": total, "companies": [cat_json(c) for c in rows], "sectors": sectors, "counts": counts}
 
+    @app.get("/v1/catalog/tree-spec")
+    def catalog_tree_spec():
+        from corpus.challenges.tree import tree_spec
+        return tree_spec()
+
     @app.get("/v1/catalog/movers")
     def catalog_movers(kind: Literal["gainers", "losers", "active"] = "gainers", s: Session = Depends(db)):
         rows = mk.movers(kind)

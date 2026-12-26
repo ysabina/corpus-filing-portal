@@ -175,7 +175,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       const pk = progressKey(spec.id, cik);
       setGrade(g); setShowResult(true);
       const prog = saveProgress(pk, { attempts: 1 + ((JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[pk]?.attempts) ?? 0), ...(reveal ? { revealed: true } : {}),
-        ...(g.solved ? { solved: true, interpretation: g.interpretation, company: spec.company.name, solvedAt: new Date().toISOString().slice(0, 10) } : {}) });
+        ...(g.solved ? { solved: true, interpretation: g.interpretation, company: spec.company.name, ticker: spec.company.ticker ?? undefined, solvedAt: new Date().toISOString().slice(0, 10) } : {}) });
       if (g.solved) onSolved();
       void prog;
     } catch (e) { setToast(e instanceof ApiError ? e.message : "Could not grade"); }

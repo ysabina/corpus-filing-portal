@@ -13,7 +13,7 @@ Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (AP
 | ![Problem list](docs/screenshot-problems.png) Problems ranked by data coverage | ![Problem workspace](docs/screenshot-workspace.png) Solving a problem in the sheet |
 | ![Story](docs/screenshot-story.png) Line-art story behind a formula | ![Company picture](docs/screenshot-picture.png) Company picture |
 | ![Workbook](docs/screenshot-workbook.png) Workbook with traced figures | ![Collapsed menu](docs/screenshot-collapsed.png) Collapsed menu |
-| ![Sign in](docs/screenshot-signin.png) Sign-in | |
+| ![Your analysis](docs/screenshot-analysis.png) Companies analyzed, score and breakdown | ![Sign in](docs/screenshot-signin.png) Sign-in |
 
 ## What the pilot does
 - Ingests 10-K data from SEC EDGAR (`submissions` and `companyfacts`) for AAPL, MSFT, KO, WMT and NKE through an allow-listed, rate-limited fetcher. Raw responses are stored unchanged with SHA-256 hashes, and re-running ingestion adds no duplicates.
@@ -127,4 +127,4 @@ uv run python -m corpus.cli create-user --email you@example.com --role admin    
 (set -a; . ./.env.local; set +a; uv run python -m corpus.cli create-user --email you@example.com --role admin)  # live Neon database
 ```
 
-Learners can do everything except load new filings, which needs an admin. Company logos come from each company's website icon (`uv run python -m corpus.cli backfill-domains` fills websites from Yahoo). To let others sign up, set `SIGNUP_CODE` and share the code. See `docs/decisions/0008-raw-storage-and-login.md`.
+Learners can do everything except load new filings, which needs an admin. Solving a step on one company marks the same step done on every other company's tree (shown as "Done on AMD"), and the Your analysis page scores your work: score = sum of levels solved per company, L1 = 1 to L4 = 4, counting only problems solved on that company. Company logos come from each company's website icon (`uv run python -m corpus.cli backfill-domains` fills websites from Yahoo). To let others sign up, set `SIGNUP_CODE` and share the code. See `docs/decisions/0008-raw-storage-and-login.md`.

@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HEALTH_STYLE, LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
+import { splitKey } from "@/lib/score";
 
 const DIFFS = ["Easy", "Medium", "Hard", "Expert"] as const;
 const LEVEL_NOTE: Record<string, string> = {
-  Easy: "the company with the lowest coverage that can still support them",
-  Medium: "companies in the middle of the ladder",
-  Hard: "the company with the highest coverage",
-  Expert: "fictional scenarios with full statements",
+  Easy: "the lowest coverage that still works",
+  Medium: "the middle of the ladder",
+  Hard: "the highest coverage",
+  Expert: "full statements by design",
 };
 
 export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => void; tick: number }) {
   const [items, setItems] = useState<ProblemMeta[]>([]);
   const [ranking, setRanking] = useState<{ ticker: string; name: string; coverage: number }[]>([]);
-  const [prog, setProg] = useState<Record<string, Progress>>({});
-  const [diff, setDiff] = useState<string | null>(null);
+  const [prog, setProg] = useState<Record<string, Progress & { via?: string }>>({});
   const [track, setTrack] = useState<string>("All");
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,25 +26,22 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
       .catch(() => setErr("The problem list did not load because the API on port 8000 is not answering. Start it with ./dev.sh, then reload."))
       .finally(() => setLoading(false));
   }, []);
-  useEffect(() => setProg(loadProgress()), [tick]);
+  useEffect(() => {
+    // a problem solved on any company counts here too, labelled with where it was done
+    const all = loadProgress();
+    const view: Record<string, Progress & { via?: string }> = {};
+    for (const [k, p] of Object.entries(all)) {
+      const { id, cik } = splitKey(k);
+      if (!cik) view[id] = { ...view[id], ...p, via: undefined };
+      else if (p.solved && !view[id]?.solved) view[id] = { ...p, via: p.ticker ?? p.company ?? "another company" };
+    }
+    setProg(view);
+  }, [tick]);
 
   const tracks = useMemo(() => ["All", ...new Set(items.map((i) => i.track))], [items]);
-  const shown = items.filter((i) => (!diff || i.difficulty === diff) && (track === "All" || i.track === track));
+  const shown = items.filter((i) => track === "All" || i.track === track);
   const solved = items.filter((i) => prog[i.id]?.solved).length;
   const next = items.find((i) => !prog[i.id]?.solved);
-
-  // one accent line that slides to whichever level tab is active
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const el = tabsRef.current?.querySelector<HTMLElement>('[role="tab"][data-active="true"]');
-      if (el) setInk({ left: el.offsetLeft, width: el.offsetWidth });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [diff, items.length, solved]);
 
   return (
     <div className="h-full overflow-auto">
@@ -82,61 +79,71 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
           </section>
         )}
 
-        {/* filters: text tabs, the active one marked by the accent line */}
-        <div ref={tabsRef} className="relative mt-7 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-[var(--line)]" role="tablist" aria-label="Level">
-          {ink && <span aria-hidden="true" className="tab-ink" style={{ left: ink.left, width: ink.width }} />}
-          <Tab active={!diff} onClick={() => setDiff(null)}>All levels <span className="num text-[var(--muted)]">{solved}/{items.length}</span></Tab>
-          {DIFFS.map((d) => {
-            const all = items.filter((i) => i.difficulty === d);
-            const s = all.filter((i) => prog[i.id]?.solved).length;
-            return <Tab key={d} active={diff === d} onClick={() => setDiff(diff === d ? null : d)}><span className="num text-[var(--muted)]">L{LEVEL[d]}</span> {d} <span className="num text-[var(--muted)]">{s}/{all.length}</span></Tab>;
-          })}
-          <label className="mb-1.5 ml-auto flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
+        {/* one list, grouped by level; each group says which company it runs on, once */}
+        <div className="mt-7 flex items-center gap-3">
+          <h2 className="text-[13px] font-semibold">All problems</h2>
+          <label className="ml-auto flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
             Track
             <select value={track} onChange={(e) => setTrack(e.target.value)} className="h-8 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]">
               {tracks.map((t) => <option key={t}>{t}</option>)}
             </select>
           </label>
         </div>
-        {diff && <p className="mt-2 text-[12.5px] text-[var(--muted)]">{diff} problems use {LEVEL_NOTE[diff]}.</p>}
 
         {err && <div role="alert" className="mt-4 rounded-md border border-[var(--bad-line)] bg-[var(--bad-soft)] px-3 py-2 text-[13px] text-[var(--bad)]">{err}</div>}
+        {loading && <p className="mt-4 text-[13px] text-[var(--muted)]">Loading problems…</p>}
+        {!loading && !err && shown.length === 0 && <p className="mt-4 text-[13px] text-[var(--muted)]">No problems in this track. Choose All to see every problem.</p>}
 
-        <table className="mt-2 w-full text-[13.5px]">
-          <thead>
-            <tr className="text-left text-[12px] text-[var(--muted)]">
-              <th className="w-24 py-2.5 font-medium">Status</th><th className="py-2.5 font-medium">Problem</th><th className="w-28 py-2.5 font-medium">Level</th>
-              <th className="py-2.5 font-medium">Track</th><th className="w-32 py-2.5 font-medium">Company</th><th className="w-44 py-2.5 font-medium">Result</th>
-            </tr>
-          </thead>
-          <tbody key={`${diff}-${track}`} className="stagger">
-            {loading && <tr><td colSpan={6} className="border-t border-[var(--line)] py-6 text-[var(--muted)]">Loading problems…</td></tr>}
-            {!loading && !err && shown.length === 0 && <tr><td colSpan={6} className="border-t border-[var(--line)] py-6 text-[var(--muted)]">No problems match this level and track. Choose All levels to see every problem.</td></tr>}
-            {shown.map((p, idx) => {
-              const pr = prog[p.id];
-              return (
-                <tr key={p.id} style={{ "--i": idx } as React.CSSProperties} onClick={() => onOpen(p.id)} className="cursor-pointer border-t border-[var(--line)] hover:bg-[var(--hover)]">
-                  <td className="h-11 text-[13px]">{pr?.solved ? <span className="text-[var(--good)]">Solved</span> : pr?.attempts ? <span className="text-[var(--watch)]">Tried <span className="num">{pr.attempts}</span>×</span> : <span className="text-[var(--muted)]">Not started</span>}</td>
-                  <td><button onClick={(e) => { e.stopPropagation(); onOpen(p.id); }} className="text-left font-semibold hover:underline">{p.title}</button><div className="text-[12px] text-[var(--muted)]">{p.pattern}</div></td>
-                  <td className="text-[var(--ink-2)]"><span className="num text-[var(--muted)]">L{LEVEL[p.difficulty]}</span> {p.difficulty}</td>
-                  <td className="text-[var(--muted)]">{p.track}</td>
-                  <td>{p.company ? (p.company.is_synthetic ? <span className="font-semibold text-[var(--watch)]">FICTIONAL</span> : <span><span className="font-semibold">{p.company.ticker}</span> <span className="num text-[var(--muted)]">{Math.round((p.data_coverage ?? 0) * 100)}%</span></span>) : <span className="text-[var(--muted)]">–</span>}</td>
-                  <td>{pr?.interpretation ? <span className={`inline-block rounded px-1.5 py-0.5 text-[12px] font-medium ${HEALTH_STYLE[pr.interpretation.health.level]}`}>{pr.interpretation.health.label}</span> : <span className="text-[var(--muted)]">–</span>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div key={track} className="stagger mt-2">
+          {DIFFS.map((d, gi) => {
+            const rows = shown.filter((p) => p.difficulty === d);
+            if (!rows.length) return null;
+            const done = rows.filter((p) => prog[p.id]?.solved).length;
+            const mixed = new Set(rows.map((p) => p.track)).size > 1;
+            const cos = [...new Set(rows.map((p) => (p.company?.is_synthetic ? "fictional companies" : p.company?.ticker)).filter(Boolean))];
+            return (
+              <section key={d} style={{ "--i": gi } as React.CSSProperties} className="mt-5">
+                <header className="flex items-baseline gap-2 border-b border-[var(--line)] pb-1.5">
+                  <h3 className="text-[13.5px] font-semibold"><span className="num text-[var(--muted)]">L{LEVEL[d]}</span> {d}</h3>
+                  <span className="text-[12px] text-[var(--muted)]">{!mixed && track === "All" && <>{rows[0].track} · </>}on {cos.join(", ")}, {LEVEL_NOTE[d]}</span>
+                  <span className="num ml-auto text-[12px] text-[var(--muted)]">{done}/{rows.length}</span>
+                </header>
+                <ul>
+                  {rows.map((p) => {
+                    const pr = prog[p.id];
+                    return (
+                      <li key={p.id}>
+                        <button onClick={() => onOpen(p.id)} className="grid w-full grid-cols-[20px_1fr_auto] items-center gap-3 border-b border-[var(--line)] py-2.5 text-left hover:bg-[var(--hover)]">
+                          <Status pr={pr} />
+                          <span className="min-w-0">
+                            <span className="block font-semibold">{p.title}</span>
+                            <span className="block text-[12px] text-[var(--muted)]">{p.pattern}{track === "All" && mixed && <> · {p.track}</>}{pr?.via && <> · <span className="text-[var(--accent)]">done on {pr.via}</span></>}{cos.length > 1 && p.company && <> · <span className="font-medium text-[var(--ink-2)]">{p.company.is_synthetic ? "FICTIONAL" : p.company.ticker}</span></>}</span>
+                          </span>
+                          {pr?.interpretation
+                            ? <span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${HEALTH_STYLE[pr.interpretation.health.level]}`}>{pr.interpretation.health.label}</span>
+                            : pr?.attempts && !pr.solved ? <span className="text-[12px] text-[var(--watch)]">Tried <span className="num">{pr.attempts}</span>×</span> : <span />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
 }
 
-function Tab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function Status({ pr }: { pr?: Progress }) {
+  // one mark instead of a status column: filled check when solved, ring when tried, faint ring when new
+  const label = pr?.solved ? "Solved" : pr?.attempts ? "Tried" : "Not started";
   return (
-    <button role="tab" aria-selected={active} onClick={onClick}
-      data-active={active} className={`-mb-px pb-2 text-[13.5px] transition-colors ${active ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
-      {children}
-    </button>
+    <svg viewBox="0 0 16 16" className={`h-4 w-4 ${pr?.solved ? "text-[var(--accent)]" : pr?.attempts ? "text-[var(--watch)]" : "text-[var(--line-strong)]"}`} role="img" aria-label={label}>
+      <title>{label}</title>
+      {pr?.solved ? <><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M4.8 8.3l2.1 2.1 4.4-4.6" fill="none" stroke="var(--surface)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>
+        : <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray={pr?.attempts ? "3 2.2" : undefined} />}
+    </svg>
   );
 }

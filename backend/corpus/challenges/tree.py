@@ -80,4 +80,10 @@ def company_tree(session: Session, ent: Entity, as_of: date, has_quote: bool) ->
             "years": [ctx.fy(d) for d in ctx.periods[-6:]]}
 
 
+def tree_spec() -> dict:
+    """The tree's shape without any company: used to score progress across companies."""
+    return {"branches": BRANCHES, "nodes": [{"id": pid, "title": BY_ID[pid].title, "branch": b, "difficulty": BY_ID[pid].difficulty}
+                                            for pid, b in NODES.items()]}
+
+
 assert set(NODES) <= {s.id for s in CATALOGUE}
