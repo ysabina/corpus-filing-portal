@@ -2,6 +2,8 @@
 
 Builds clean financial statements from SEC filings, traces every number to its source, and shows them in a spreadsheet interface. Educational use only, not investment advice.
 
+Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (API: [corpus-api-tan.vercel.app](https://corpus-api-tan.vercel.app/healthz)).
+
 
 ## Screenshots
 
@@ -97,3 +99,19 @@ uv run python -m corpus.cli preload                     # S&P 500 filings, safe 
 ```
 
 Open Companies in the menu: search any SEC filer, filter the S&P 500 by sector, or browse today's movers. A company page shows a delayed Yahoo Finance price (personal use, never stored as a fact), a one-year chart, 10-K figures and a tree of analyses that unlock as you solve them. See `docs/decisions/0007-catalogue-market-data-tree.md`.
+
+## Deploy (Vercel + Neon)
+
+Two Vercel projects: `backend/` (FastAPI, served by `backend/index.py`) and `frontend/` (Next.js, `CORPUS_API_URL` points at the API). The database is Neon Postgres from the Vercel marketplace, filled with `pg_dump` from the local database.
+
+```
+cd backend && vercel link --project corpus-api && vercel integration add neon
+vercel env add SEC_USER_AGENT production    # name and real email
+vercel env add RAW_DIR production           # /tmp/raw
+vercel deploy --prod
+cd ../frontend && vercel link --project corpus
+vercel env add CORPUS_API_URL production    # the API URL
+vercel deploy --prod
+```
+
+On Vercel, raw responses for new loads and quotes land in `/tmp` and do not persist; their SHA-256 hashes and URLs stay in `source_record`.

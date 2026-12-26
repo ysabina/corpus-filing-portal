@@ -14,11 +14,19 @@ class Settings:
     cors_origin: str
 
 
+def _db_url(url: str) -> str:
+    # hosted providers (Neon, Vercel) hand out postgres:// URLs; SQLAlchemy needs the psycopg driver named
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def get_settings() -> Settings:
     return Settings(
-        database_url=os.environ.get(
+        database_url=_db_url(os.environ.get(
             "DATABASE_URL", "postgresql+psycopg://localhost/corpus_pilot"
-        ),
+        )),
         sec_user_agent=os.environ.get("SEC_USER_AGENT", ""),
         raw_dir=Path(os.environ.get("RAW_DIR", "../data/raw")),
         max_requests_per_second=float(os.environ.get("SEC_MAX_RPS", "8")),
