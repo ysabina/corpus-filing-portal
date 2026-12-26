@@ -16,7 +16,7 @@ def test_professional_problems_are_fictional_and_self_consistent():
     assert len(PRO) >= 18
     for s in PRO:
         b = s.builder(None)
-        assert s.fictional and b.brief.startswith("FICTIONAL")
+        assert (s.fictional and b.brief.startswith("FICTIONAL")) or (s.market_only and "FICTIONAL" not in b.brief)
         assert b.targets and all(t.solution.startswith("=") for t in b.targets)
         assert all(check(t, t.expected) for t in b.targets)
         assert not any(check(t, t.expected * 1.05 + 1) for t in b.targets if abs(t.expected) > 1)

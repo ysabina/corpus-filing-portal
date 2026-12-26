@@ -170,11 +170,11 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         if (cs?.kind === "given") {
           const v = cs.v as number;
           const s = cs.source ?? {};
-          const link = s.accession && /^\d{10}$/.test(spec.company.cik) ? filingUrl(spec.company.cik, String(s.accession)) : null;
+          const link = s.accession && /^\d{10}$/.test(spec.company.cik) ? filingUrl(spec.company.cik, String(s.accession)) : (typeof s.url === "string" && s.url.startsWith("https://home.treasury.gov/") ? s.url : null);
           line.push({ display: fmtSpec(v, cs.fmt), value: v, unitValue: v, kind: "given", bold: cs.bold,
             formula: s.tag ? `=FACT("${s.tag}", "${s.accession}")` : String(v),
             inspect: { title: "Given input", lines: [["Value", fmtSpec(v, cs.fmt)], ...(s.tag ? [["XBRL tag", String(s.tag)], ["Accession", String(s.accession)], ["Filed", String(s.filed)], ["Period", String(s.period)]] as [string, string][] : []), ...(s.note ? [["Source", String(s.note)]] as [string, string][] : [])],
-              link: link ? { href: link, label: "Open filing on SEC EDGAR" } : undefined } });
+              link: link ? { href: link, label: s.url ? "Open source data (U.S. Treasury)" : "Open filing on SEC EDGAR" } : undefined } });
           continue;
         }
         if (cs && cs.kind !== "target" && !(raw && raw.trim())) {

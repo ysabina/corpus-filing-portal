@@ -1,0 +1,39 @@
+
+import pytest
+
+from corpus.challenges import rates_real
+from corpus.challenges.problems import BY_ID
+
+
+def test_snapshot_matches_official_columns_and_hash():
+    meta, rows = rates_real.load()
+    assert meta["url"].startswith("https://home.treasury.gov/") and len(meta["sha256"]) == 64
+    assert rows["12/24/2026"]["10 Yr"] == 5.04 and rows["12/15/2026"]["2 Yr"] == 4.67
+
+
+def test_tampered_snapshot_is_rejected(tmp_path, monkeypatch):
+    src = rates_real.DATA
+    (tmp_path / "x.json").write_text((src / f"{rates_real.SNAP}.json").read_text())
+    (tmp_path / "x.csv").write_text((src / f"{rates_real.SNAP}.csv").read_text().replace("5.04", "5.05"))
+    monkeypatch.setattr(rates_real, "DATA", tmp_path)
+    with pytest.raises(ValueError):
+        rates_real.load("x")
+
+
+def test_every_yield_given_cites_treasury_and_answers_reconcile():
+    spec = BY_ID["ust-flattener-dec26"]
+    assert spec.market_only and not spec.fictional
+    b = spec.builder(None)
+    givens = [c for c in b.cells.values() if c.get("kind") == "given" and c["fmt"] == "pct"]
+    assert len(givens) == 4 and all(c["source"]["url"].startswith("https://home.treasury.gov/") for c in givens)
+    t = {x.label: x.expected for x in b.targets}
+    # A DV01-neutral hedge leaves only spread risk: hedged P&L = -position DV01 x change in 2s10s.
+    assert t["P&L, hedged position (long 10-year, short 2-year)"] == pytest.approx(-10 * t["10-year DV01 per 1m face (USD)"] * t["Change in 2s10s (bp)"])
+    assert t["2s10s spread (bp) (C)"] == pytest.approx(19.0)
+
+
+def test_par_duration_matches_cash_flow_sum():
+    y, n = 0.0484, 10
+    cfs = [(k / 2, (y / 2 + (k == 2 * n)) / (1 + y / 2) ** k) for k in range(1, 2 * n + 1)]
+    mac = sum(tt * pv for tt, pv in cfs) / sum(pv for _, pv in cfs)
+    assert rates_real.par_mod_duration(y, n) == pytest.approx(mac / (1 + y / 2), rel=1e-9)

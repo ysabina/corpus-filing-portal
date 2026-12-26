@@ -963,6 +963,7 @@ class Spec:
     fictional: bool = False
     unlocks: str = ""
     needs_market: bool = False
+    market_only: bool = False  # built on official market data, not on a company; never labelled FICTIONAL
     workspace_only: bool = False  # shown in a company's analysis tree, not in the 16-problem ladder
 
 
@@ -992,7 +993,9 @@ CATALOGUE: list[Spec] = [
 
 def _pro() -> list[Spec]:
     from corpus.challenges.pro import PRO
-    return [Spec(i, t, "Professional", tr, pat, (), fn, True) for i, t, tr, pat, fn in PRO]
+    from corpus.challenges.rates_real import REAL_RATES
+    return ([Spec(i, t, "Professional", tr, pat, (), fn, True) for i, t, tr, pat, fn in PRO]
+            + [Spec(i, t, "Professional", tr, pat, (), fn, market_only=True) for i, t, tr, pat, fn in REAL_RATES])
 
 
 CATALOGUE += _pro()
