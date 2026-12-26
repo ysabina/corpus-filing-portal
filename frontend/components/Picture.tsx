@@ -96,7 +96,7 @@ export default function Picture({ companies, tick, onOpen }: { companies: Compan
                   <div className="absolute inset-0 grid place-items-center">
                     {problemFor(c.key) && cik ? (
                       <button onClick={() => onOpen(problemFor(c.key)!, cik)}
-                        className="group rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-center transition-[border-color,transform] duration-200 hover:-translate-y-px hover:border-[var(--accent)]">
+                        className="group rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-center transition-[border-color] duration-200 hover:border-[var(--accent)]">
                         <div className="text-[13px] font-semibold">Locked</div>
                         <div className="text-[12.5px] text-[var(--ink-2)]">Solve <span className="text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-2 group-hover:decoration-[var(--accent)]">{c.problem}</span> to open it <span aria-hidden="true">→</span></div>
                       </button>

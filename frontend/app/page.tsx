@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Companies from "@/components/Companies";
+import MarketStrip from "@/components/MarketStrip";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
@@ -74,6 +75,8 @@ export default function App() {
 function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
   const [view, setView] = useState<View>("problems");
   const [problem, setProblem] = useState<string | null>(null);
+  // a company opened from the market strip
+  const [openCik, setOpenCik] = useState<{ cik: string; n: number } | null>(null);
   // a problem opened from the company picture, on that picture's company
   const [picProblem, setPicProblem] = useState<{ id: string; cik: string } | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -164,12 +167,12 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
           </button>
         </div>
       </nav>
-      <main className="relative min-w-0 flex-1 overflow-hidden">
-        <div key={pageKey} className={`page-enter page-${dir} h-full`}>
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div key={pageKey} className={`page-enter page-${dir} min-h-0 flex-1`}>
           {view === "problems" && (problem
             ? <ProblemWorkspace key={problem} id={problem} onBack={closeProblem} onSolved={() => setTick((t) => t + 1)} />
             : <ProblemList onOpen={openProblem} tick={tick} />)}
-          {view === "companies" && <Companies tick={tick} canLoad={user?.role === "admin"} onSolved={() => setTick((t) => t + 1)} />}
+          {view === "companies" && <Companies openCik={openCik} tick={tick} canLoad={user?.role === "admin"} onSolved={() => setTick((t) => t + 1)} />}
           {view === "workbook" && <WorkbookView onCompanies={onCompanies} />}
           {view === "picture" && (picProblem
             ? <ProblemWorkspace key={`${picProblem.id}@${picProblem.cik}`} id={picProblem.id} cik={picProblem.cik} backLabel="Company picture"
@@ -177,6 +180,7 @@ function Shell({ user, tick, setTick, onSignIn, onSignOut }: { user: User | null
             : <Picture companies={companies} tick={tick} onOpen={(id, cik) => { setDir("fwd"); setPicProblem({ id, cik }); }} />)}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
         </div>
+        <MarketStrip onOpen={(cik) => { setDir("fwd"); setOpenCik({ cik, n: Date.now() }); setView("companies"); }} />
       </main>
     </div>
   );

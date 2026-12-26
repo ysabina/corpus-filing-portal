@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { canPoint, findRefs, insertRef, refText, type Pt, type Span } from "@/lib/pointref";
 import { colLetter, toTSV, type GridCell, type Sheet } from "@/lib/sheets";
 
 export type Selection = { r: number; c: number; r2: number; c2: number };
@@ -10,25 +11,28 @@ const ROWNUM_W = 44;
 const EXTRA_ROWS = 12;
 const EXTRA_COLS = 3;
 
+// negatives print in the terminal red, like a P&L; inputs keep their cyan whatever the sign
+const neg = (cell: GridCell) => /^\s*(-|\(|−)/.test(cell.display ?? "");
+
 function cellClass(cell: GridCell | undefined): string {
   if (!cell) return "";
   switch (cell.kind) {
-    case "header": return "font-semibold text-right bg-[var(--accent-soft)] text-[var(--accent-ink)]";
+    case "header": return "font-semibold text-right bg-[var(--term-amber-soft)] text-[var(--term-amber)]";
     case "subheader": return "text-right text-[var(--muted)] text-[12px]";
     case "label": return "text-left";
     case "target": return "text-right num cell-target text-[var(--ink)] font-medium";
     case "target-ok": return "text-right num bg-[var(--good-soft)] text-[var(--good)] font-semibold";
     case "target-bad": return "text-right num bg-[var(--bad-soft)] text-[var(--bad)] font-medium";
-    case "user": return "text-right num text-[var(--ink)]";
+    case "user": return `text-right num ${neg(cell) ? "text-[var(--neg)]" : "text-[var(--ink)]"}`;
     case "user-text": return "text-left text-[var(--ink)]";
     case "error": return "text-right text-[var(--bad)] font-mono text-[12px]";
     case "given": return "text-right num text-[var(--input-blue)]";
     case "input": return "text-right num text-[var(--input-blue)] bg-[var(--watch-soft)] font-medium";
     case "note": return "text-left text-[var(--muted)] text-[12px] !overflow-visible z-[5]";
-    case "section": return "text-left text-[var(--accent-ink)] bg-[var(--accent-soft)]";
+    case "section": return "text-left font-semibold text-[var(--term-amber)] bg-[var(--surface-2)]";
     case "reported": return "text-right num text-[var(--input-blue)]";
-    case "derived": return "text-right num text-[var(--ink)]";
-    case "ratio": return "text-right num text-[var(--ink)]";
+    case "derived": return `text-right num ${neg(cell) ? "text-[var(--neg)]" : "text-[var(--ink)]"}`;
+    case "ratio": return `text-right num ${neg(cell) ? "text-[var(--neg)]" : "text-[var(--ink)]"}`;
     case "missing": return "text-center text-[var(--muted)] cell-missing";
     case "withheld": return "text-center text-[var(--bad)] italic-none bg-[var(--bad-soft)] text-[12px]";
     case "pass": return "text-center font-medium text-[var(--good)] bg-[var(--good-soft)]";
@@ -38,17 +42,35 @@ function cellClass(cell: GridCell | undefined): string {
   }
 }
 
-export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, rawOf, onEditAt, highlights }: {
+export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, rawOf, onEditAt, highlights, onDraft }: {
   sheet: Sheet; sel: Selection; onSelect: (s: Selection) => void; onCopy: (msg: string) => void;
   onEdit?: (cell: GridCell, text: string) => void;
   editable?: (r: number, c: number) => boolean; rawOf?: (r: number, c: number) => string | undefined;
   onEditAt?: (r: number, c: number, text: string) => void; highlights?: Set<string>;
+  onDraft?: (text: string | null) => void;
 }) {
   const [editing, setEditing] = useState<{ r: number; c: number; text: string } | null>(null);
+  // point mode: the reference inserted last, and the cells it spans
+  const point = useRef<{ span: Span; anchor: Pt; head: Pt } | null>(null);
+  const pointDrag = useRef(false);
+  const input = useRef<HTMLInputElement | null>(null);
+  const caret = () => input.current?.selectionStart ?? editing?.text.length ?? 0;
+  const placeRef = (anchor: Pt, head: Pt) => {
+    if (!editing) return;
+    const { text, span } = insertRef(editing.text, caret(), refText(anchor, head), point.current?.span ?? null);
+    point.current = { span, anchor, head };
+    setEditing({ ...editing, text });
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(span.end, span.end); });
+  };
+  const pointable = () => !!editing && canPoint(editing.text, caret(), point.current?.span ?? null);
+  const refs = editing ? findRefs(editing.text) : [];
+  useEffect(() => { onDraft?.(editing ? editing.text : null); }, [editing, onDraft]);
+  const refColor = (r: number, c: number) => refs.find((x) => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2);
   const startEdit = (r: number, c: number, initial?: string) => {
     const cell = sheet.rows[r]?.[c];
     if (editable && onEditAt) {
       if (!editable(r, c)) return false;
+      point.current = null;
       setEditing({ r, c, text: initial ?? rawOf?.(r, c) ?? "" });
       return true;
     }
@@ -62,6 +84,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
     if (editable && onEditAt) onEditAt(editing.r, editing.c, editing.text);
     else if (cell && onEdit) onEdit(cell, editing.text);
     setEditing(null);
+    point.current = null;
     root.current?.focus();
     if (move) onSelect({ r: Math.min(editing.r + 1, nRows - 1), c: editing.c, r2: Math.min(editing.r + 1, nRows - 1), c2: editing.c });
   };
@@ -131,7 +154,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
       const { col, x, w } = resize.current;
       setWidths((ws) => { const n = [...ws]; while (n.length <= col) n.push(96); n[col] = Math.max(40, w + e.clientX - x); return n; });
     };
-    const up = () => { resize.current = null; dragging.current = false; };
+    const up = () => { resize.current = null; dragging.current = false; pointDrag.current = false; };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
     return () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
@@ -164,11 +187,34 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
         {Array.from({ length: nRows }, (_, r) => (
           <Row key={r} r={r} sheet={sheet} cols={cols} active={r >= r1 && r <= r2}
             inSel={inSel} sel={sel} editing={editing?.r === r ? editing : null} highlights={highlights}
-            setEditText={(t) => setEditing((e) => (e ? { ...e, text: t } : e))} commit={commit}
+            setEditText={(t) => { point.current = null; setEditing((e) => (e ? { ...e, text: t } : e)); }} commit={commit}
+            inputRef={input} refColor={refColor}
+            onPointKey={(e) => {
+              const mv: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+              if (!mv[e.key] || !pointable() || !editing) return false;
+              e.preventDefault();
+              const from = point.current?.head ?? { r: editing.r, c: editing.c };
+              const head = { r: clamp(from.r + mv[e.key][0], nRows), c: clamp(from.c + mv[e.key][1], nCols) };
+              placeRef(e.shiftKey && point.current ? point.current.anchor : head, head);
+              return true;
+            }}
             cancel={() => { setEditing(null); root.current?.focus(); }}
             onDouble={(c) => startEdit(r, c)}
-            onDown={(c, shift) => { dragging.current = true; onSelect(shift ? { ...sel, r2: r, c2: c } : { r, c, r2: r, c2: c }); }}
-            onEnter={(c) => { if (dragging.current) onSelect({ ...sel, r2: r, c2: c }); }}
+            onDown={(c, e) => {
+              // typing a formula: the click becomes a reference instead of leaving the cell
+              if (editing && !(editing.r === r && editing.c === c) && pointable()) {
+                e.preventDefault();
+                pointDrag.current = true;
+                const here = { r, c };
+                placeRef(e.shiftKey && point.current ? point.current.anchor : here, here);
+                return;
+              }
+              dragging.current = true; onSelect(e.shiftKey ? { ...sel, r2: r, c2: c } : { r, c, r2: r, c2: c });
+            }}
+            onEnter={(c) => {
+              if (pointDrag.current && point.current) { placeRef(point.current.anchor, { r, c }); return; }
+              if (dragging.current) onSelect({ ...sel, r2: r, c2: c });
+            }}
             onRowHeader={() => onSelect({ r, c: 0, r2: r, c2: nCols - 1 })} />
         ))}
       </div>
@@ -176,11 +222,15 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
   );
 }
 
-function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditText, commit, cancel, onDouble, onDown, onEnter, onRowHeader }: {
-  highlights?: Set<string>;
+export const REF_COLORS = ["var(--ref-0)", "var(--ref-1)", "var(--ref-2)", "var(--ref-3)", "var(--ref-4)", "var(--ref-5)"];
+
+function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditText, commit, cancel, onDouble, onDown, onEnter, onRowHeader, inputRef, refColor, onPointKey }: {
+  highlights?: Set<string>; inputRef: React.RefObject<HTMLInputElement | null>;
+  refColor: (r: number, c: number) => { r1: number; c1: number; r2: number; c2: number; color: number } | undefined;
+  onPointKey: (e: React.KeyboardEvent<HTMLInputElement>) => boolean;
   r: number; sheet: Sheet; cols: number[]; active: boolean; inSel: (r: number, c: number) => boolean;
   sel: Selection; editing: { r: number; c: number; text: string } | null; setEditText: (t: string) => void;
-  commit: (move: boolean) => void; cancel: () => void; onDouble: (c: number) => void; onDown: (c: number, shift: boolean) => void; onEnter: (c: number) => void; onRowHeader: () => void;
+  commit: (move: boolean) => void; cancel: () => void; onDouble: (c: number) => void; onDown: (c: number, e: React.MouseEvent) => void; onEnter: (c: number) => void; onRowHeader: () => void;
 }) {
   const frozenTop = r < 2; // header rows freeze under the column letters
   return (
@@ -201,7 +251,7 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditT
         if (frozenTop) { sticky.position = "sticky"; sticky.top = ROW_H * (r + 1); z = c === 0 ? "z-20" : "z-[15]"; }
         return (
           <div key={c} data-cell={`${r}-${c}`} role="gridcell" aria-selected={selected}
-            onMouseDown={(e) => onDown(c, e.shiftKey)} onMouseEnter={() => onEnter(c)} onDoubleClick={() => onDouble(c)}
+            onMouseDown={(e) => onDown(c, e)} onMouseEnter={() => onEnter(c)} onDoubleClick={() => onDouble(c)}
             title={cell?.display && cell.display.length > 40 ? cell.display : undefined}
             className={`relative ${cell?.kind === "note" ? "" : "overflow-hidden text-ellipsis"} whitespace-nowrap px-1.5 border-r border-b border-[var(--grid-line)] leading-[23px] ${z} ${
               cell?.bold ? "font-semibold" : ""} ${cellClass(cell)} ${cell?.restated ? "cell-restated" : ""} ${highlights?.has(`${r}-${c}`) ? "cell-pulse" : ""} ${
@@ -211,9 +261,20 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditT
             {cell?.kind === "header" && c === 0 ? <span className="text-left block text-[var(--muted)] font-normal">{cell.display}</span> : cell?.display}
             {selected && !isActive && <div className="pointer-events-none absolute inset-0 bg-[var(--accent)]/12" />}
             {isActive && <div className="pointer-events-none absolute inset-0 border-2 border-[var(--accent)]" />}
+            {(() => {
+              // Excel-style coloured outline around each cell or range the formula refers to
+              const f = refColor(r, c);
+              if (!f) return null;
+              const col = REF_COLORS[f.color];
+              return <div className="ref-mark pointer-events-none absolute inset-0 z-[6]" style={{
+                background: `color-mix(in srgb, ${col} 14%, transparent)`,
+                borderTop: r === f.r1 ? `2px solid ${col}` : undefined, borderBottom: r === f.r2 ? `2px solid ${col}` : undefined,
+                borderLeft: c === f.c1 ? `2px solid ${col}` : undefined, borderRight: c === f.c2 ? `2px solid ${col}` : undefined }} />;
+            })()}
             {editing && editing.c === c && (
-              <input autoFocus value={editing.text} onChange={(e) => setEditText(e.target.value)} aria-label="Edit cell"
-                onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") commit(true); if (e.key === "Escape") cancel(); if (e.key === "Tab") { e.preventDefault(); commit(false); } }}
+              <input ref={inputRef} autoFocus value={editing.text} onChange={(e) => setEditText(e.target.value)} aria-label="Edit cell"
+                spellCheck={false} autoComplete="off"
+                onKeyDown={(e) => { e.stopPropagation(); if (onPointKey(e)) return; if (e.key === "Enter") commit(true); if (e.key === "Escape") cancel(); if (e.key === "Tab") { e.preventDefault(); commit(false); } }}
                 onBlur={() => commit(false)} onMouseDown={(e) => e.stopPropagation()}
                 className="absolute inset-0 z-30 border-2 border-[var(--accent)] bg-[var(--surface)] px-1.5 text-left font-mono text-[12px] outline-none" />
             )}

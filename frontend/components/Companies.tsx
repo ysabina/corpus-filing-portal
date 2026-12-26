@@ -25,7 +25,7 @@ const pct = (v: number | null | undefined) => (v === null || v === undefined ? "
 const hostOf = (w: string) => { try { return new URL(w.includes("://") ? w : `https://${w}`).hostname.replace(/^www\./, ""); } catch { return null; } };
 type Tab = "sp500" | "all" | "loaded" | "movers";
 
-export default function Companies({ tick, onSolved, canLoad = false }: { tick: number; onSolved: () => void; canLoad?: boolean }) {
+export default function Companies({ tick, onSolved, canLoad = false, openCik }: { tick: number; onSolved: () => void; canLoad?: boolean; openCik?: { cik: string; n: number } | null }) {
   const [tab, setTab] = useState<Tab>("sp500");
   const [q, setQ] = useState("");
   const [sector, setSector] = useState("");
@@ -53,6 +53,7 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
       .then((r) => { setRows(r.companies); setTotal(r.total); setSectors(r.sectors); setCounts(r.counts); }).catch((e) => setNote(e.message));
   }, [tab, q, sector, moverKind]);
   useEffect(() => { const t = setTimeout(refresh, 180); return () => clearTimeout(t); }, [refresh]);
+  useEffect(() => { if (openCik) { setProblem(null); setCik(openCik.cik); } }, [openCik]);
   useEffect(() => { const c = new URLSearchParams(window.location.search).get("company"); if (c && /^\d{10}$/.test(c)) setCik(c); }, []);
 
   if (cik && problem) {
@@ -100,9 +101,9 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
                 <button disabled={!m.cik} onClick={() => m.cik && setCik(m.cik)} title={m.cik ? undefined : "No SEC filings for this ticker"}
                   className={`flex w-full items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-left text-[12.5px] ${m.cik === cik ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"} disabled:opacity-50`}>
                   <Logo domain={m.domain} ticker={m.ticker} />
-                  <span className="num w-14 shrink-0 font-semibold">{m.ticker}</span>
+                  <span className="num w-14 shrink-0 font-semibold text-[var(--term-amber)]">{m.ticker}</span>
                   <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{m.name}</span>
-                  <span className={`num shrink-0 ${(m.change_pct ?? 0) >= 0 ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>{pct(m.change_pct)}</span>
+                  <span className={`num shrink-0 ${(m.change_pct ?? 0) >= 0 ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>{pct(m.change_pct)}</span>
                 </button>
               </li>))
             : rows.map((r) => (
@@ -110,7 +111,7 @@ export default function Companies({ tick, onSolved, canLoad = false }: { tick: n
                 <button onClick={() => setCik(r.cik)}
                   className={`flex w-full items-center gap-2 border-b border-[var(--line)] px-3 py-2 text-left text-[12.5px] ${r.cik === cik ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
                   <Logo domain={r.domain} ticker={r.ticker} />
-                  <span className="num w-14 shrink-0 font-semibold">{r.ticker}</span>
+                  <span className="num w-14 shrink-0 font-semibold text-[var(--term-amber)]">{r.ticker}</span>
                   <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{r.name}</span>
                   <span aria-label={r.status} title={r.status === "loaded" ? "Filings loaded" : r.status === "failed" ? r.detail ?? "Load failed" : "Not loaded yet"}
                     className={`h-1.5 w-1.5 shrink-0 rounded-full ${r.status === "loaded" ? "bg-[var(--accent)]" : r.status === "failed" ? "bg-[var(--bad)]" : "border border-[var(--muted)]"}`} />
@@ -147,18 +148,20 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
 
   if (!p) return <div className="p-6 text-[13px] text-[var(--muted)]">{err ?? "Loading company"}</div>;
   const c = p.company, qt = p.quote;
+  // the year's line is green when it ended higher than it began, red when lower
+  const yearUp = p.history.length < 2 || p.history[p.history.length - 1].close >= p.history[0].close;
   return (
     <div className="page-enter page-up mx-auto max-w-[1100px] p-6">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Logo domain={c.domain ?? (qt?.profile?.website ? hostOf(qt.profile.website) : null)} ticker={c.ticker} size={44} />
         <div className="min-w-0 flex-1">
           <p className="text-[12px] text-[var(--muted)]">{[c.exchange, c.sector, c.industry].filter(Boolean).join(" · ")}{c.in_sp500 && " · S&P 500"}</p>
-          <h2 className="text-[22px] font-semibold tracking-[-0.01em]"><span className="num">{c.ticker}</span> <span className="text-[var(--ink-2)]">{c.name}</span></h2>
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em]"><span className="num text-[var(--term-amber)]">{c.ticker}</span> <span className="text-[var(--ink-2)]">{c.name}</span></h2>
         </div>
         {qt ? (
           <div className="ml-auto text-right">
             <p className="num text-[24px] font-semibold leading-none">{qt.price.toFixed(2)} <span className="text-[13px] text-[var(--muted)]">{qt.currency}</span></p>
-            <p className="mt-1 text-[12px]"><span className={`num ${(qt.change_pct ?? 0) >= 0 ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>{pct(qt.change_pct)}</span>
+            <p className="mt-1 text-[12px]"><span className={`num ${(qt.change_pct ?? 0) >= 0 ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>{pct(qt.change_pct)}</span>
               <span className="text-[var(--muted)]"> · Yahoo Finance, delayed{qt.market_time && `, ${new Date(qt.market_time).toLocaleString()}`}</span></p>
           </div>
         ) : <p className="ml-auto text-[12.5px] text-[var(--muted)]">No price from Yahoo Finance right now</p>}
@@ -168,7 +171,7 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-3">
-          <p className="mb-1 text-[12px] text-[var(--muted)]">One-year close{qt?.market_cap ? <> · market cap <span className="num">{bn(qt.market_cap)}</span></> : null}</p>
+          <p className="mb-1 text-[12px] text-[var(--muted)]">{p.history.length > 1 && <span className={`num mr-1 ${yearUp ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>{yearUp ? "+" : ""}{((p.history[p.history.length - 1].close / p.history[0].close - 1) * 100).toFixed(1)}%</span>}One-year close{qt?.market_cap ? <> · market cap <span className="num">{bn(qt.market_cap)}</span></> : null}</p>
           <div className="h-[180px]">
             {p.history.length > 1 ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -176,7 +179,7 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
                   <XAxis dataKey="date" tick={{ fontSize: 10.5 }} minTickGap={48} stroke="var(--muted)" />
                   <YAxis domain={["auto", "auto"]} tick={{ fontSize: 10.5 }} width={44} stroke="var(--muted)" />
                   <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", fontSize: 12 }} />
-                  <Area type="monotone" dataKey="close" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.12} strokeWidth={1.5} isAnimationActive animationDuration={700} />
+                  <Area type="monotone" dataKey="close" stroke={yearUp ? "var(--pos)" : "var(--neg)"} fill={yearUp ? "var(--pos)" : "var(--neg)"} fillOpacity={0.12} strokeWidth={1.5} isAnimationActive animationDuration={700} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <p className="pt-16 text-center text-[12.5px] text-[var(--muted)]">No price history available</p>}
@@ -186,10 +189,10 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
           <p className="mb-2 text-[12px] text-[var(--muted)]">From 10-K filings, USD</p>
           {p.snapshot ? (
             <table className="w-full text-[12px]">
-              <thead><tr className="text-[var(--muted)]"><th className="text-left font-normal" />{p.snapshot.years.slice(-3).map((y) => <th key={y} className="num text-right font-normal">{y}</th>)}</tr></thead>
+              <thead><tr className="text-[var(--term-amber)]"><th className="text-left font-normal" />{p.snapshot.years.slice(-3).map((y) => <th key={y} className="num whitespace-nowrap pl-3 text-right font-normal">{y}</th>)}</tr></thead>
               <tbody>{p.snapshot.rows.map((r) => (
                 <tr key={r.key} className="border-t border-[var(--line)]"><td className="py-1 pr-2">{r.label}</td>
-                  {r.values.slice(-3).map((v, i) => <td key={i} className="num text-right">{bn(v)}</td>)}</tr>))}</tbody>
+                  {r.values.slice(-3).map((v, i) => <td key={i} className={`num whitespace-nowrap pl-3 text-right ${v !== null && v < 0 ? "text-[var(--neg)]" : ""}`}>{bn(v)}</td>)}</tr>))}</tbody>
             </table>
           ) : (
             <div className="text-[12.5px]">
@@ -282,8 +285,8 @@ function Tree({ tree, cik, tick, onOpen }: { tree: NonNullable<Profile["tree"]>;
             return (
               <button key={n.id} onClick={() => click && onOpen(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}
                 aria-disabled={!click} title={s === "missing" ? n.reason ?? "" : s === "locked" ? `Solve first: ${n.requires.join(", ")}` : undefined}
-                className={`absolute rounded-md border px-2.5 py-1.5 text-left transition-[border-color,transform,opacity] duration-200 ${fresh.has(n.id) ? "tick" : ""}
-                  ${s === "solved" ? "border-[var(--accent)] bg-[var(--bg)]" : s === "carried" ? "border-[var(--accent)] border-dashed bg-[var(--bg)] hover:-translate-y-px" : s === "open" ? "border-[var(--ink-2)] bg-[var(--bg)] hover:-translate-y-px hover:border-[var(--accent)]" : "border-dashed border-[var(--line)] opacity-60"}
+                className={`absolute rounded-md border px-2.5 py-1.5 text-left transition-[border-color,opacity] duration-200 ${fresh.has(n.id) ? "tick" : ""}
+                  ${s === "solved" ? "border-[var(--accent)] bg-[var(--bg)]" : s === "carried" ? "border-[var(--accent)] border-dashed bg-[var(--bg)]" : s === "open" ? "border-[var(--ink-2)] bg-[var(--bg)] hover:border-[var(--accent)]" : "border-dashed border-[var(--line)] opacity-60"}
                   ${click ? "cursor-pointer" : "cursor-not-allowed"}`}
                 style={{ left: at.x + 150, top: at.y, width: NW, height: NH }}>
                 <span className="block truncate text-[12.5px] font-semibold">{n.title}</span>
@@ -353,9 +356,10 @@ function Overview({ tick, onPick }: { tick: number; onPick: (cik: string) => voi
             <thead><tr className="text-left text-[var(--muted)]"><th className="py-1.5 font-normal">Company</th><th className="font-normal">Solved</th><th className="font-normal">Score</th><th className="w-1/3 font-normal">Depth</th></tr></thead>
             <tbody className="stagger">
               {sum.companies.map((c, i) => (
-                <tr key={c.key} style={{ "--i": i } as React.CSSProperties} onClick={() => c.cik && onPick(c.cik)}
-                  className={`border-t border-[var(--line)] ${c.cik ? "cursor-pointer hover:bg-[var(--hover)]" : ""}`}>
-                  <td className="py-2"><span className="num font-semibold">{c.label}</span>{!c.cik && <span className="text-[var(--muted)]"> · guided problems</span>}</td>
+                <tr key={c.key} style={{ "--i": i } as React.CSSProperties} className="border-t border-[var(--line)] hover:bg-[var(--hover)]">
+                  <td className="py-2">{c.cik
+                    ? <button onClick={() => onPick(c.cik!)} className="num font-semibold text-[var(--term-amber)] hover:underline">{c.label}</button>
+                    : <><span className="num font-semibold text-[var(--term-amber)]">{c.label}</span><span className="text-[var(--muted)]"> · guided problems</span></>}</td>
                   <td className="num">{c.solved}</td>
                   <td className="num">{c.score}</td>
                   <td><span className="block h-[4px] bg-[var(--line)]"><span className="block h-[4px] bg-[var(--accent)]" style={{ width: `${(c.score / c.max) * 100}%` }} /></span></td>

@@ -1,0 +1,24 @@
+// node scripts/test-pointref.ts
+import { canPoint, findRefs, insertRef, refText } from "../lib/pointref.ts";
+let fails = 0;
+const eq = (name: string, a: unknown, b: unknown) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : `: ${JSON.stringify(a)} != ${JSON.stringify(b)}`}`); };
+eq("plain text never points", canPoint("12", 2, null), false);
+eq("after = points", canPoint("=", 1, null), true);
+eq("after operator points", canPoint("=B2+", 4, null), true);
+eq("after operator and space", canPoint("=B2 + ", 6, null), true);
+eq("after a ref does not", canPoint("=B2", 3, null), false);
+eq("after inserted ref replaces", canPoint("=B2", 3, { start: 1, end: 3 }), true);
+eq("after ( and ,", [canPoint("=SUM(", 5, null), canPoint("=MAX(B2,", 8, null)], [true, true]);
+eq("after a number does not", canPoint("=2", 2, null), false);
+eq("single ref", refText({ r: 2, c: 1 }), "B3");
+eq("range normalises corners", refText({ r: 6, c: 2 }, { r: 2, c: 1 }), "B3:C7");
+eq("insert at caret", insertRef("=+C1", 1, "B3", null), { text: "=B3+C1", span: { start: 1, end: 3 } });
+eq("replace last ref", insertRef("=B3", 3, "D4", { start: 1, end: 3 }), { text: "=D4", span: { start: 1, end: 3 } });
+eq("replace with range", insertRef("=SUM(B3", 7, "B3:B7", { start: 5, end: 7 }), { text: "=SUM(B3:B7", span: { start: 5, end: 10 } });
+eq("refs found and coloured", findRefs("=B3/B4+B3").map((r) => [r.r1, r.c1, r.color]), [[2, 1, 0], [3, 1, 1], [2, 1, 0]]);
+eq("range ref", findRefs("=SUM(B3:C7)").map((r) => [r.r1, r.c1, r.r2, r.c2]), [[2, 1, 6, 2]]);
+eq("absolute refs", findRefs("=$B$3*2").map((r) => [r.r1, r.c1]), [[2, 1]]);
+eq("ignores strings, functions, other sheets", findRefs('="A1"&LOG10(2)+Sheet2!C3+\'P L\'!D4').length, 0);
+eq("positions for colouring", findRefs("=SUM(B3:C7)/D2").map((r) => [r.at, r.len]), [[5, 5], [12, 2]]);
+eq("not a formula", findRefs("B3"), []);
+if (fails) { console.log(`${fails} failed`); process.exit(1); } else console.log("all passed");

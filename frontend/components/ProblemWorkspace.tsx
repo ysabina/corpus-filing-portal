@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animation from "@/components/Animation";
+import FormulaText from "@/components/FormulaText";
 import Grid, { type Selection } from "@/components/Grid";
 import LineScene from "@/components/LineScene";
 import Tex from "@/components/Tex";
@@ -14,6 +15,7 @@ import type { GridCell, Sheet } from "@/lib/sheets";
 type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached?: boolean };
 
 export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems" }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string }) {
+  const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
   const ctx = (s: ProblemSpec | null) => (cik ? { cik, quoteId: s?.quote?.quote_id ?? null } : undefined);
   const [spec, setSpec] = useState<ProblemSpec | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -261,7 +263,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
               })}
             </ul>
             <p className="mt-5 border-t border-[var(--line)] pt-3 text-[12.5px] leading-relaxed text-[var(--muted)]">
-              <span className="text-[var(--input-blue)]">Blue</span> numbers come from filings. <span className="text-[var(--watch)]">Gold</span> cells are yours: type a number or a formula such as <span className="font-mono text-[var(--ink)]">=B3-B4</span>. Empty cells are scratch space.
+              <span className="text-[var(--input-blue)]">Blue</span> numbers come from filings. <span className="text-[var(--watch)]">Gold</span> cells are yours: type a number, or type <span className="font-mono text-[var(--ink)]">=</span> and click the cells you need, as in Excel. Empty cells are scratch space.
             </p>
           </aside>
         )}
@@ -272,10 +274,10 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             {!briefOpen && <button onClick={() => setBriefOpen(true)} className="h-full border-r border-[var(--line)] px-3 text-[var(--muted)]">» Task</button>}
             <div className="flex h-full w-20 items-center border-r border-[var(--line)] px-3 font-mono text-[12px]">{selAddr}</div>
             <div className="flex h-full w-9 items-center justify-center border-r border-[var(--line)] serif italic text-[var(--muted)]">fx</div>
-            <div className="flex-1 truncate px-3 font-mono text-[12px]">{cell?.formula ?? user[selAddr] ?? ""}</div>
+            <div className="flex-1 truncate px-3 font-mono text-[12px]" aria-label="Formula bar"><FormulaText text={draft ?? cell?.formula ?? user[selAddr] ?? ""} /></div>
           </div>
           <div ref={sheetArea} className="relative min-h-0 flex-1">
-            <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} highlights={hl} />
+            <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} highlights={hl} onDraft={setDraft} />
             {/* reference box */}
             <div ref={refBox} className="absolute z-40 w-72" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
               <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">
@@ -293,7 +295,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                     {spec.reference.map((r) => (
                       <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px] text-[var(--ink)]"><Tex tex={r.tex} plain={r.formula} /></div></div>
                     ))}
-                    <div className="border-t border-[var(--line)] pt-2 text-[11px] text-[var(--muted)]">Type to edit, F2 to change a formula, Delete to clear. $B$4 fixes a reference. Functions: SUM, AVERAGE, MIN, MAX, NPV, IRR, PMT, EXP, ABS, IF.</div>
+                    <div className="border-t border-[var(--line)] pt-2 text-[11px] text-[var(--muted)]">Type to edit, F2 to change a formula, Delete to clear. While typing a formula, click or arrow to a cell to insert it; shift-click or drag for a range. $B$4 fixes a reference. Functions: SUM, AVERAGE, MIN, MAX, NPV, IRR, PMT, EXP, ABS, IF.</div>
                   </div>
                 )}
               </div>
