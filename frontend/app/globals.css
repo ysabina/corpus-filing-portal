@@ -247,3 +247,17 @@ section[data-folded] { padding-bottom: .75rem; }
 .ep-card { transition: border-color .2s ease, box-shadow .2s ease; }
 .ep-card:hover { border-color: var(--line-strong); box-shadow: 0 6px 18px var(--shadow); }
 @media (prefers-reduced-motion: reduce) { .ep-fade, .ep-box, .ep-chip { animation: none; } .ep-actor { transition: none; } }
+
+/* Episode villagers: 3D-styled cast that walks in, breathes, hops when they speak and bobs while talking */
+.vl { display: flex; flex-direction: column; align-items: center; position: relative; filter: saturate(.8) brightness(.92); transition: filter .35s ease, transform .35s ease; animation: vl-in .7s cubic-bezier(.2,.8,.3,1.2) both; }
+.vl.is-on { filter: none; transform: scale(1.08); z-index: 2; }
+.vl-img { height: clamp(150px, 30vh, 300px); width: auto; user-select: none; pointer-events: none; filter: drop-shadow(0 10px 14px rgba(0,0,0,.25)); }
+.vl-body { transform-origin: 50% 100%; animation: vl-breathe 3.4s ease-in-out infinite; }
+.vl-body.is-talk { animation: vl-talk .32s ease-in-out infinite; }
+.vl-hop { transform-origin: 50% 100%; animation: vl-hop .45s cubic-bezier(.3,1.6,.5,1); }
+.vl-shadow { width: 55%; height: 12px; margin-top: -8px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.35), transparent 70%); }
+@keyframes vl-in { from { opacity: 0; transform: translateY(26px) scale(.9); } }
+@keyframes vl-breathe { 50% { transform: scaleY(1.018) scaleX(.992); } }
+@keyframes vl-talk { 50% { transform: translateY(-3px) rotate(-1.2deg) scaleY(1.02); } }
+@keyframes vl-hop { 0% { transform: scale(1,1); } 30% { transform: translateY(-14px) scale(.96,1.05); } 60% { transform: scale(1.04,.96); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vl, .vl-body, .vl-body.is-talk, .vl-hop { animation: none; } }

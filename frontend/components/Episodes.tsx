@@ -111,6 +111,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   const me: Character = career.character;
   const isLine = !!beat && "who" in beat;
   const text = beat && "who" in beat ? fill(beat.text) : "";
+  const is3d = ep.image.startsWith("/scenes3d/");
   const picked = beat && "choice" in beat ? picks[i] : undefined;
 
   // typewriter for spoken lines in watch mode
@@ -188,12 +189,12 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
       {mode === "watch" && beat && (
         <div className="relative min-h-0 flex-1 overflow-hidden" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) next(); }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {ep.image && <img src={ep.image} alt="" className="scene-img absolute inset-0 h-full w-full object-cover opacity-70" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0d1b22] via-[#0d1b22]/40 to-transparent" />
+          {ep.image && <img src={ep.image} alt="" className={`scene-img absolute inset-0 h-full w-full object-cover ${is3d ? "" : "opacity-70"}`} />}
+          <div className={`absolute inset-0 bg-gradient-to-t ${is3d ? "from-[#0d1b22]/85 via-transparent" : "from-[#0d1b22] via-[#0d1b22]/40"} to-transparent`} />
           {/* cast on stage */}
-          <div className="absolute inset-x-0 bottom-[13.5rem] flex items-end justify-between px-[8%]">
-            <Actor ch={me} rank={rank} label={name || "You"} sub="You" active={!!(beat && "choice" in beat)} />
-            {ep.cast.map((c) => <Actor key={c.id} ch={c.look} rank={c.id === "boss" ? 5 : 2} label={c.name} sub={c.role} active={"who" in beat && beat.who === c.id} />)}
+          <div className="absolute inset-x-0 bottom-[12.5rem] flex items-end justify-center gap-[6%] px-[6%]">
+            <Actor n={0} beat={i} art={is3d ? "you" : undefined} ch={me} rank={rank} label={name || "You"} sub="You" active={!!(beat && "choice" in beat)} talking={false} />
+            {ep.cast.map((c, k) => { const on = "who" in beat && beat.who === c.id; return <Actor key={c.id} n={k + 1} beat={i} art={is3d ? c.art : undefined} ch={c.look} rank={c.id === "boss" ? 5 : 2} label={c.name} sub={c.role} active={on} talking={on && typed < text.length} />; })}
           </div>
           {/* dialogue */}
           <div className="absolute inset-x-0 bottom-0 px-4 pb-5 md:px-[10%]">
@@ -245,7 +246,19 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   );
 }
 
-function Actor({ ch, rank, label, sub, active }: { ch: Character; rank: number; label: string; sub: string; active: boolean }) {
+function Actor({ ch, rank, label, sub, active, art, talking, n, beat }: { ch: Character; rank: number; label: string; sub: string; active: boolean; art?: string; talking: boolean; n: number; beat: number }) {
+  if (art) return (
+    <div className={`vl ${active ? "is-on" : ""}`} style={{ animationDelay: `${n * 140}ms` }}>
+      <div key={active ? beat : -1} className={active ? "vl-hop" : ""}>
+        <div className={`vl-body ${talking ? "is-talk" : ""}`} style={{ animationDelay: `${n * -0.9}s` }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/villagers/${art}.webp`} alt={label} draggable={false} className="vl-img" />
+        </div>
+      </div>
+      <span className="vl-shadow" aria-hidden />
+      <span className="mt-1 rounded bg-black/55 px-2 py-0.5 text-center text-[12px] leading-tight"><b>{label}</b><br /><span className="text-white/60">{sub}</span></span>
+    </div>
+  );
   return (
     <div className={`ep-actor flex flex-col items-center gap-1.5 ${active ? "is-on" : ""}`}>
       <span className={active ? "av-now" : ""}><Avatar ch={ch} rank={rank} size={active ? 112 : 92} title={label} /></span>

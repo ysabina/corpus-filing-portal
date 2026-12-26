@@ -25,15 +25,15 @@ def ev(label: str, date: str, facts: list[str], sources: list[tuple[str, str]]) 
     return {"label": label, "date": date, "facts": facts, "sources": [{"name": n, "url": u} for n, u in sources]}
 
 
-ELENA = {"id": "boss", "name": "Elena Marsh", "role": "MD, Rates", "look": {"kind": "trader", "hair": "bun", "skin": 1, "accent": "headset"}}
-JONAS = {"id": "fx", "name": "Jonas Weber", "role": "Head of G10 FX", "look": {"kind": "trader", "hair": "short", "skin": 0, "accent": "headset"}}
-SAM = {"id": "peer", "name": "Sam Okoro", "role": "Sales, rates", "look": {"kind": "banker", "hair": "curly", "skin": 3, "accent": "tie"}}
-DANIEL = {"id": "boss", "name": "Daniel Cho", "role": "MD, M&A", "look": {"kind": "banker", "hair": "side", "skin": 2, "accent": "tie"}}
-MAYA = {"id": "peer", "name": "Maya Patel", "role": "Associate, M&A", "look": {"kind": "banker", "hair": "long", "skin": 3, "accent": "tie"}}
-SOFIA = {"id": "boss", "name": "Sofia Ruiz", "role": "Head of Research", "look": {"kind": "analyst", "hair": "long", "skin": 2, "accent": "glasses"}}
-PRIYA = {"id": "boss", "name": "Priya Nair", "role": "Head of Credit", "look": {"kind": "analyst", "hair": "bun", "skin": 3, "accent": "glasses"}}
-VICTOR = {"id": "boss", "name": "Victor Lang", "role": "MD, Restructuring", "look": {"kind": "advisor", "hair": "short", "skin": 0, "accent": "folder"}}
-GRACE = {"id": "boss", "name": "Grace Lin", "role": "Head of Market Risk", "look": {"kind": "analyst", "hair": "bun", "skin": 1, "accent": "glasses"}}
+ELENA = {"id": "boss", "art": "elena", "name": "Elena Marsh", "role": "MD, Rates", "look": {"kind": "trader", "hair": "bun", "skin": 1, "accent": "headset"}}
+JONAS = {"id": "fx", "art": "jonas", "name": "Jonas Weber", "role": "Head of G10 FX", "look": {"kind": "trader", "hair": "short", "skin": 0, "accent": "headset"}}
+SAM = {"id": "peer", "art": "sam", "name": "Sam Okoro", "role": "Sales, rates", "look": {"kind": "banker", "hair": "curly", "skin": 3, "accent": "tie"}}
+DANIEL = {"id": "boss", "art": "daniel", "name": "Daniel Cho", "role": "MD, M&A", "look": {"kind": "banker", "hair": "side", "skin": 2, "accent": "tie"}}
+MAYA = {"id": "peer", "art": "maya", "name": "Maya Patel", "role": "Associate, M&A", "look": {"kind": "banker", "hair": "long", "skin": 3, "accent": "tie"}}
+SOFIA = {"id": "boss", "art": "sofia", "name": "Sofia Ruiz", "role": "Head of Research", "look": {"kind": "analyst", "hair": "long", "skin": 2, "accent": "glasses"}}
+PRIYA = {"id": "boss", "art": "priya", "name": "Priya Nair", "role": "Head of Credit", "look": {"kind": "analyst", "hair": "bun", "skin": 3, "accent": "glasses"}}
+VICTOR = {"id": "boss", "art": "victor", "name": "Victor Lang", "role": "MD, Restructuring", "look": {"kind": "advisor", "hair": "short", "skin": 0, "accent": "folder"}}
+GRACE = {"id": "boss", "art": "grace", "name": "Grace Lin", "role": "Head of Market Risk", "look": {"kind": "analyst", "hair": "bun", "skin": 1, "accent": "glasses"}}
 
 EPISODES: dict[str, list[dict]] = {
     "rates-trader": [
@@ -241,9 +241,16 @@ EPISODES: dict[str, list[dict]] = {
 }
 
 
+ART_POOL = ("daniel", "sofia", "priya", "victor", "grace", "elena")
+PILOT_SCENE = {"trader": "rates-desk", "banker": "mna-board", "analyst": "research", "advisor": "credit-committee"}
+SCENES_3D = {"fx-desk", "rates-desk", "mna-board", "research", "credit-committee", "swap-call", "pe-ic"}
+
+
 def _pilot(career, case, sim) -> dict:
     """A first episode for careers without written ones, built from their first case."""
-    boss = {"id": "boss", "name": sim["md"].split(",")[0], "role": sim["md"].split(", ")[-1], "look": career.character}
+    kind = (career.character or {}).get("kind", "")
+    art = ART_POOL[sum(map(ord, career.id)) % len(ART_POOL)]
+    boss = {"id": "boss", "art": art, "name": sim["md"].split(",")[0], "role": sim["md"].split(", ")[-1], "look": career.character}
     msgs = [m for _, m in sim.get("messages", [])]
     beats = [say("boss", msgs[0] if msgs else "{name}, welcome to the team.")]
     beats.append(pick("Your first week. What do you do first?",
@@ -251,7 +258,7 @@ def _pilot(career, case, sim) -> dict:
                       ("Start building straight away", 0, {"nerve": 1}, "Energy is good. Check direction early."),
                       ("Wait until someone gives you detail", -1, {"nerve": -1}, "Take the first step yourself next time.")))
     beats += [say("boss", m) for m in msgs[1:2]]
-    return {"id": f"{career.id}-e1", "title": "Day One", "tagline": case.title, "scene": "", "cast": [boss], "event": None,
+    return {"id": f"{career.id}-e1", "title": "Day One", "tagline": case.title, "scene": PILOT_SCENE.get(kind, "pe-ic"), "cast": [boss], "event": None,
             "beats": beats, "task": {"kind": "case", "id": case.id, "brief": case.question}}
 
 
@@ -262,6 +269,7 @@ def season(career_id: str) -> list[dict]:
     from corpus.careers.catalog import IMAGES
     out = []
     for i, e in enumerate(eps):
-        img = f"/scenes/{e['scene']}.jpg" if e.get("scene") else IMAGES.get(e["task"]["id"], "")
+        sc = e.get("scene", "")
+        img = f"/scenes3d/{sc}.webp" if sc in SCENES_3D else f"/scenes/{sc}.jpg" if sc else IMAGES.get(e["task"]["id"], "")
         out.append({**e, "n": i + 1, "image": img})
     return out
