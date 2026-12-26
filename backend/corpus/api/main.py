@@ -376,7 +376,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
         password: str = Field(min_length=1, max_length=200)
 
     class Register(Login):
-        code: str = Field(min_length=1, max_length=200)
+        code: str = Field(default="", max_length=200)  # ignored; kept so older clients still work
         name: str = Field(default="", max_length=40)
 
     class NameIn(BaseModel):
@@ -406,9 +406,6 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     @app.post("/v1/auth/register")
     def register(body: Register, s: Session = Depends(db)):
-        import hmac
-        if not settings.signup_code or not hmac.compare_digest(body.code, settings.signup_code):
-            raise ApiError(403, "signup_closed", "Sign-up needs a valid invite code")
         u = auth_call(lambda: auth.create_user(s, body.email, body.password, "learner", body.name))
         rt = auth.issue_refresh(s, u)
         s.commit()

@@ -125,12 +125,10 @@ def test_admin_only_load_and_csrf(session):
     assert bare.post("/v1/auth/login", json={"email": "a@b.co", "password": PW}).json()["error"]["code"] == "csrf"
 
 
-def test_signup_needs_invite(session):
+def test_open_signup(session):
     c = app_client()
-    bad = c.post("/v1/auth/register", json={"email": "n@b.co", "password": PW, "code": "guess"})
-    assert bad.status_code == 403
-    ok = c.post("/v1/auth/register", json={"email": "n@b.co", "password": PW, "code": "invite-123"})
+    ok = c.post("/v1/auth/register", json={"email": "n@b.co", "password": PW, "name": "N"})
     assert ok.status_code == 200 and ok.json()["user"]["role"] == "learner"
-    short = c.post("/v1/auth/register", json={"email": "m@b.co", "password": "short", "code": "invite-123"})
+    short = c.post("/v1/auth/register", json={"email": "m@b.co", "password": "short"})
     assert short.json()["error"]["code"] == "weak_password"
     assert session.query(AppUser).count() == 1

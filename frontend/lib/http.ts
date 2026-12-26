@@ -30,7 +30,7 @@ export type User = { id: number; email: string; role: "learner" | "admin"; name?
 export const authApi = {
   me: () => request<{ user: User }>("/v1/auth/me"),
   login: (email: string, password: string) => request<{ user: User }>("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  register: (email: string, password: string, code: string, name = "") => request<{ user: User }>("/v1/auth/register", { method: "POST", body: JSON.stringify({ email, password, code, name }) }),
+  register: (email: string, password: string, name = "") => request<{ user: User }>("/v1/auth/register", { method: "POST", body: JSON.stringify({ email, password, name }) }),
   setName: (name: string) => request<{ user: User }>("/v1/auth/me/name", { method: "POST", body: JSON.stringify({ name }) }),
   logout: () => request<{ ok: boolean }>("/v1/auth/logout", { method: "POST" }),
   refresh: () => request<{ user: User }>("/v1/auth/refresh", { method: "POST" }),
