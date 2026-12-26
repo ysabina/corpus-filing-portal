@@ -39,7 +39,7 @@ export default function Season({ career, name, rank, solved, onTask }: {
                 <li key={e.id} className={`ep-card overflow-hidden rounded-md border border-[var(--line)] ${s.locked ? "opacity-60" : ""}`}>
                   <figure className="relative m-0 aspect-[16/8] overflow-hidden bg-[var(--hover)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {e.image && <img src={e.image} alt="" loading="lazy" className={`h-full w-full object-cover ${s.locked ? "grayscale" : ""}`} />}
+                    {(e.cover || e.image) && <img src={e.cover || e.image} alt="" loading="lazy" className={`h-full w-full object-cover ${s.locked ? "grayscale" : ""}`} />}
                     <figcaption className="absolute left-2 top-2 rounded-sm bg-black/60 px-1.5 py-px text-[11px] font-semibold text-white">Episode {e.n}</figcaption>
                     {e.event && <span className="absolute right-2 top-2 rounded-sm bg-[var(--term-amber)] px-1.5 py-px text-[10.5px] font-bold text-black">Based on real events</span>}
                   </figure>
@@ -155,7 +155,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
   return (
     <div role="dialog" aria-modal="true" aria-label={`Episode ${ep.n}: ${ep.title}`} className="ep-player fixed inset-0 z-[100] flex flex-col bg-[#0d1b22] text-white">
       {/* top bar */}
-      <div className="flex items-center gap-4 px-5 py-3 text-[13px]">
+      <div className="relative z-10 flex items-center gap-4 px-5 py-3 text-[13px]">
         <span className="text-white/60">Episode {ep.n}</span>
         <span className="font-semibold">{ep.title}</span>
         {(mode === "watch" || mode === "read") && <span className="num text-white/50">{Math.min(i + 1, ep.beats.length)}/{ep.beats.length}</span>}
@@ -163,8 +163,13 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
         <button onClick={onClose} className={`${mode === "watch" ? "" : "ml-auto"} text-white/70 hover:text-white`}>Close</button>
       </div>
 
+      {mode === "intro" && (ep.cover || ep.image) && (<>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ep.cover || ep.image} alt="" className="scene-img pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0d1b22] via-[#0d1b22]/85 to-[#0d1b22]/30" />
+      </>)}
       {mode === "intro" && (
-        <div className="ep-fade mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center overflow-auto px-6 pb-10">
+        <div className="ep-fade relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center overflow-auto px-6 pb-10">
           <p className="text-[13px] text-[var(--term-cyan)]">{career.title}</p>
           <h2 className="mt-1 text-[34px] font-bold leading-tight tracking-[-0.02em]">{ep.title}</h2>
           <p className="mt-2 text-[16px] text-white/80">{ep.tagline}</p>

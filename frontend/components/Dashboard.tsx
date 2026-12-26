@@ -225,7 +225,7 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
             {epNow && (
               <button onClick={() => go("careers", career.id)} className="ep-card flex w-full items-center gap-4 overflow-hidden rounded-md border border-[var(--line)] text-left">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {epNow.ep.image && <img src={epNow.ep.image} alt="" className="h-20 w-36 shrink-0 object-cover" />}
+                {(epNow.ep.cover || epNow.ep.image) && <img src={epNow.ep.cover || epNow.ep.image} alt="" className="h-20 w-36 shrink-0 object-cover" />}
                 <span className="min-w-0 flex-1 py-2">
                   <span className="block text-[12px] text-[var(--term-cyan)]">{epNow.watched ? "Finish the task to unlock the next episode" : "Next episode"}, {epNow.done}/{season!.episodes.length} complete</span>
                   <span className="block text-[15px] font-semibold">Episode {epNow.ep.n}: {epNow.ep.title}</span>
