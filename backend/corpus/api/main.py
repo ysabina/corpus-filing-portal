@@ -532,7 +532,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
     @app.get("/v1/careers")
     def careers_list():
         return {"careers": [careers.public_career(c, full=False) for c in careers.CAREERS],
-                "model_scoring": bool(os.environ.get("PERPLEXITY_API_KEY"))}
+                "model_scoring": bool(os.environ.get("ANTHROPIC_API_KEY"))}
 
     @app.get("/v1/careers/{cid}")
     def career_get(cid: str):

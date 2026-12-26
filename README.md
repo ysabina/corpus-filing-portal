@@ -133,4 +133,4 @@ Learners can do everything except load new filings, which needs an admin. Solvin
 
 The Dashboard shows progress across problems, companies, cases and interviews. Careers covers eight roles (rates and FX trading, credit, M&A, equity research, private equity, FP&A, project finance and valuation advisory), each with the job, the skills it tests, fictional simulation cases graded in code, and a spoken mock interview.
 
-Interview scoring uses the Perplexity Agent API when `PERPLEXITY_API_KEY` is set (see decision 0009), and falls back to a labelled rubric scorer otherwise. Scoring needs sign-in and is capped per user and per day.
+Interview scoring uses Claude (Anthropic API) when `ANTHROPIC_API_KEY` is set (see decision 0009), and falls back to a labelled rubric scorer otherwise. Scoring needs sign-in and is capped per user and per day.
