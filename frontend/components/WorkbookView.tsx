@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory, useUndoKeys } from "@/lib/undo";
-import FormulaText from "@/components/FormulaText";
+import FormulaBar from "@/components/FormulaBar";
+import type { GridCtl } from "@/components/Grid";
 import Grid, { type Selection } from "@/components/Grid";
 import SandboxDialog from "@/components/SandboxDialog";
 import { display, Evaluator, isErr, parseAddr, toAddr, type Val } from "@/lib/formula";
@@ -15,6 +16,7 @@ const START: Selection = { r: 2, c: 1, r2: 2, c2: 1 };
 
 export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Company[]) => void }) {
   const [companies, setCompanies] = useState<Company[]>([]);
+  const gridCtl = useRef<GridCtl | null>(null);
   const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
   const [cik, setCik] = useState<string>("");
   const [asOf, setAsOf] = useState(today());
@@ -257,14 +259,14 @@ export default function WorkbookView({ onCompanies }: { onCompanies?: (c: Compan
       <div className="flex h-8 items-center border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="flex h-full w-28 items-center border-r border-[var(--line)] px-2 text-[12px] font-medium" aria-label="Name box">{selLabel}</div>
         <div className="flex h-full w-10 items-center justify-center border-r border-[var(--line)] font-serif text-[14px] italic text-[var(--muted)]">fx</div>
-        <div className="flex-1 truncate px-2 font-mono text-[12px]" aria-label="Formula bar"><FormulaText text={draft ?? wbRaw(sel.r, sel.c) ?? cell?.formula ?? ""} /></div>
+        <FormulaBar ctl={gridCtl} draft={draft} text={wbRaw(sel.r, sel.c) ?? cell?.formula ?? ""} canEdit={wbEditable(sel.r, sel.c)} />
       </div>
 
       {/* Grid + inspector */}
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
           {error && <div className="absolute inset-x-0 top-0 z-40 border-b border-[var(--bad-line)] bg-[var(--bad-soft)] px-3 py-1.5 text-[var(--bad)]">{error}</div>}
-          {sheet ? <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={wbEditable} rawOf={wbRaw} onEditAt={wbEditAt} onEditMany={(es) => { const drivers = es.filter((e) => baseSheet?.rows[e.r]?.[e.c]?.edit); drivers.forEach((e) => wbEditAt(e.r, e.c, e.text)); const rest = es.filter((e) => !baseSheet?.rows[e.r]?.[e.c]?.edit); if (rest.length && baseSheet) setUserCells((u) => ({ ...u, [baseSheet.id]: { ...(u[baseSheet.id] ?? {}), ...Object.fromEntries(rest.map((e) => [toAddr(e.c, e.r), e.text])) } })); }} status={false} onDraft={setDraft} />
+          {sheet ? <Grid ctl={gridCtl} sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={wbEditable} rawOf={wbRaw} onEditAt={wbEditAt} onEditMany={(es) => { const drivers = es.filter((e) => baseSheet?.rows[e.r]?.[e.c]?.edit); drivers.forEach((e) => wbEditAt(e.r, e.c, e.text)); const rest = es.filter((e) => !baseSheet?.rows[e.r]?.[e.c]?.edit); if (rest.length && baseSheet) setUserCells((u) => ({ ...u, [baseSheet.id]: { ...(u[baseSheet.id] ?? {}), ...Object.fromEntries(rest.map((e) => [toAddr(e.c, e.r), e.text])) } })); }} status={false} onDraft={setDraft} />
             : <div className="p-6 text-[var(--muted)]">{error ? "" : "Loading workbook"}</div>}
         </div>
         {inspectorOpen && (

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animation from "@/components/Animation";
-import FormulaText from "@/components/FormulaText";
+import FormulaBar from "@/components/FormulaBar";
+import type { GridCtl } from "@/components/Grid";
 import Grid, { type Selection } from "@/components/Grid";
 import LineScene from "@/components/LineScene";
 import Tex from "@/components/Tex";
@@ -18,6 +19,7 @@ type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached
 // A custom source lets other features (your own statement) reuse the workspace without the problem API.
 export type WorkspaceSource = { get: () => Promise<ProblemSpec>; submit: (values: Record<string, number | null>, reveal: boolean) => Promise<GradeRes> };
 export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource }) {
+  const gridCtl = useRef<GridCtl | null>(null);
   const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
   const ctx = (s: ProblemSpec | null) => (cik ? { cik, quoteId: s?.quote?.quote_id ?? null } : undefined);
   const [spec, setSpec] = useState<ProblemSpec | null>(null);
@@ -313,10 +315,10 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             {!briefOpen && <button onClick={() => setBriefOpen(true)} className="h-full border-r border-[var(--line)] px-3 text-[var(--muted)]">» Task</button>}
             <div className="flex h-full w-20 items-center border-r border-[var(--line)] px-3 font-mono text-[12px]">{selAddr}</div>
             <div className="flex h-full w-9 items-center justify-center border-r border-[var(--line)] serif italic text-[var(--muted)]">fx</div>
-            <div className="flex-1 truncate px-3 font-mono text-[12px]" aria-label="Formula bar"><FormulaText text={draft ?? cell?.formula ?? user[selAddr] ?? ""} /></div>
+            <FormulaBar ctl={gridCtl} draft={draft} text={rawOf(sel.r, sel.c) ?? cell?.formula ?? user[selAddr] ?? ""} canEdit={editable(sel.r, sel.c)} />
           </div>
           <div ref={sheetArea} className="relative min-h-0 flex-1">
-            <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} onEditMany={onEditMany} highlights={hl} onDraft={setDraft} />
+            <Grid ctl={gridCtl} sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} onEditMany={onEditMany} highlights={hl} onDraft={setDraft} />
             {/* reference box */}
             <div ref={refBox} className="absolute z-40 w-72" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
               <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">

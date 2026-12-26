@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { canPoint, findRefs, insertRef, refText, type Pt, type Span } from "@/lib/pointref";
 import { colLetter, toTSV, type GridCell, type Sheet } from "@/lib/sheets";
 import { fillSeries, parseTSV, shiftFormula, stats, toggleAbs } from "@/lib/sheetops";
@@ -47,15 +47,18 @@ function cellClass(cell: GridCell | undefined): string {
   }
 }
 
-export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, rawOf, onEditAt, onEditMany, highlights, onDraft, status = true }: {
-  onEditMany?: (edits: Edit[]) => void; status?: boolean;
+export type GridCtl = { begin: () => boolean; setText: (t: string) => void; commit: (move: boolean) => void; cancel: () => void;
+  editing: () => boolean; owns: (el: Element | null) => boolean };
+
+export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, rawOf, onEditAt, onEditMany, highlights, onDraft, status = true, ctl }: {
+  onEditMany?: (edits: Edit[]) => void; status?: boolean; ctl?: React.RefObject<GridCtl | null>;
   sheet: Sheet; sel: Selection; onSelect: (s: Selection) => void; onCopy: (msg: string) => void;
   onEdit?: (cell: GridCell, text: string) => void;
   editable?: (r: number, c: number) => boolean; rawOf?: (r: number, c: number) => string | undefined;
   onEditAt?: (r: number, c: number, text: string) => void; highlights?: Set<string>;
   onDraft?: (text: string | null) => void;
 }) {
-  const [editing, setEditing] = useState<{ r: number; c: number; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ r: number; c: number; text: string; bar?: boolean } | null>(null);
   // point mode: the reference inserted last, and the cells it spans
   const point = useRef<{ span: Span; anchor: Pt; head: Pt } | null>(null);
   const pointDrag = useRef(false);
@@ -72,16 +75,16 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
   const refs = editing ? findRefs(editing.text) : [];
   useEffect(() => { onDraft?.(editing ? editing.text : null); }, [editing, onDraft]);
   const refColor = (r: number, c: number) => refs.find((x) => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2);
-  const startEdit = (r: number, c: number, initial?: string) => {
+  const startEdit = (r: number, c: number, initial?: string, bar = false) => {
     const cell = sheet.rows[r]?.[c];
     if (editable && onEditAt) {
       if (!editable(r, c)) return false;
       point.current = null;
-      setEditing({ r, c, text: initial ?? rawOf?.(r, c) ?? "" });
+      setEditing({ r, c, text: initial ?? rawOf?.(r, c) ?? "", bar });
       return true;
     }
     if (!cell?.edit || !onEdit) return false;
-    setEditing({ r, c, text: initial ?? (cell.value !== undefined ? (cell.value * 100).toFixed(2) : "") });
+    setEditing({ r, c, bar, text: initial ?? (cell.value !== undefined ? (cell.value * 100).toFixed(2) : "") });
     return true;
   };
   const commit = (move: boolean) => {
@@ -94,6 +97,9 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
     root.current?.focus();
     if (move) onSelect({ r: Math.min(editing.r + 1, nRows - 1), c: editing.c, r2: Math.min(editing.r + 1, nRows - 1), c2: editing.c });
   };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  const clearRef = useRef<() => void>(() => {});
   const nRows = sheet.rows.length + EXTRA_ROWS;
   const nCols = sheet.colWidths.length + EXTRA_COLS;
   const [widths, setWidths] = useState<number[]>(sheet.colWidths);
@@ -104,6 +110,38 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
 
   useEffect(() => setWidths(sheet.colWidths), [sheet.id, sheet.colWidths]);
   useEffect(() => { root.current?.focus(); }, [sheet.id]);
+
+  // Formula bar control: the bar edits the selected cell through these.
+  const live = useRef({ editing, sel });
+  live.current = { editing, sel };
+  useImperativeHandle(ctl, () => ({
+    begin: () => live.current.editing ? true : startEdit(live.current.sel.r, live.current.sel.c, undefined, true),
+    setText: (t: string) => setEditing((e) => e ? { ...e, text: t } : e),
+    commit: (move: boolean) => { commitRef.current(move); live.current.editing = null; },
+    cancel: () => { live.current.editing = null; setEditing(null); point.current = null; },
+    editing: () => !!live.current.editing,
+    owns: (el: Element | null) => !!el && !!root.current?.contains(el),
+  }));
+
+  // Type anywhere: if nothing else has focus (or focus sits on a plain button or panel), keys go to the grid,
+  // so typing with a cell selected edits that cell, as in Excel.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || live.current.editing) return;
+      const t = e.target as HTMLElement | null;
+      if (!t || root.current?.contains(t)) return;
+      if (t.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")) return;
+      const printable = e.key.length === 1 && e.key !== " ";
+      const del = e.key === "Delete" || e.key === "Backspace";
+      if (!printable && !del && e.key !== "F2") return;
+      if (t.tagName === "BUTTON" && e.key === "Enter") return;
+      const { r, c } = live.current.sel;
+      if (del) { if (editable && onEditAt) { e.preventDefault(); root.current?.focus(); clearRef.current(); } return; }
+      if (startEdit(r, c, e.key === "F2" ? undefined : e.key)) e.preventDefault();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
 
   const width = (c: number) => widths[c] ?? 96;
   const r1 = Math.min(sel.r, sel.r2), r2 = Math.max(sel.r, sel.r2);
@@ -170,6 +208,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
     if (clip) pasteBlock(clip.raw, { r: clip.r1, c: clip.c1 }, valuesOnly);
   };
   const clearSel = () => { const e: Edit[] = []; for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) e.push({ r, c, text: "" }); apply(e); };
+  clearRef.current = clearSel;
   // Fill a target block from a source block in one direction (Ctrl+D, Ctrl+R, the fill handle).
   const fillTo = (src: { r1: number; c1: number; r2: number; c2: number }, dst: { r2: number; c2: number }) => {
     const edits: Edit[] = [];
@@ -380,7 +419,7 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditT
   refColor: (r: number, c: number) => { r1: number; c1: number; r2: number; c2: number; color: number } | undefined;
   onPointKey: (e: React.KeyboardEvent<HTMLInputElement>) => boolean;
   r: number; sheet: Sheet; cols: number[]; active: boolean; inSel: (r: number, c: number) => boolean;
-  sel: Selection; editing: { r: number; c: number; text: string } | null; setEditText: (t: string) => void;
+  sel: Selection; editing: { r: number; c: number; text: string; bar?: boolean } | null; setEditText: (t: string) => void;
   commit: (move: boolean) => void; cancel: () => void; onDouble: (c: number) => void; onDown: (c: number, e: React.MouseEvent) => void; onEnter: (c: number) => void; onRowHeader: () => void;
 }) {
   const frozenTop = r < 2; // header rows freeze under the column letters
@@ -430,7 +469,7 @@ function Row({ r, sheet, cols, active, inSel, sel, editing, highlights, setEditT
                 borderLeft: c === f.c1 ? `2px solid ${col}` : undefined, borderRight: c === f.c2 ? `2px solid ${col}` : undefined }} />;
             })()}
             {editing && editing.c === c && (
-              <input ref={inputRef} autoFocus value={editing.text} onChange={(e) => setEditText(e.target.value)} aria-label="Edit cell"
+              <input ref={inputRef} autoFocus={!editing.bar} value={editing.text} onChange={(e) => setEditText(e.target.value)} aria-label="Edit cell"
                 spellCheck={false} autoComplete="off"
                 onKeyDown={(e) => { e.stopPropagation(); if (onPointKey(e)) return;
                   if (e.key === "F4") { e.preventDefault(); const el = e.currentTarget; const t = toggleAbs(el.value, el.selectionStart ?? el.value.length); setEditText(t.text); requestAnimationFrame(() => el.setSelectionRange(t.caret, t.caret)); return; } if (e.key === "Enter") commit(true); if (e.key === "Escape") cancel(); if (e.key === "Tab") { e.preventDefault(); commit(false); } }}
