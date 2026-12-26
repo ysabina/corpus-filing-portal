@@ -7,7 +7,8 @@ from urllib.parse import urlparse
 
 import httpx
 
-ALLOWED_HOSTS = frozenset({"www.sec.gov", "data.sec.gov"})
+# en.wikipedia.org serves the public S&P 500 constituents table (CC BY-SA), used only for membership and sector.
+ALLOWED_HOSTS = frozenset({"www.sec.gov", "data.sec.gov", "en.wikipedia.org"})
 HARD_MAX_RPS = 10.0
 RETRY_STATUS = {429, 500, 502, 503, 504}
 

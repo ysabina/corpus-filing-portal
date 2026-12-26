@@ -42,6 +42,13 @@ TEX: dict[str, str] = {
     "Sum PV(FCF) + PV(TV)": r"\text{EV} = \sum_{t=1}^{N} \frac{FCF_t}{(1+r)^t} + \frac{TV}{(1+r)^N}",
     "TV = FCF_N x (1 + g) / (r - g)": r"TV = \frac{FCF_N (1 + g)}{r - g}",
     "u = e^sigma, d = 1/u": r"u = e^{\sigma}, \quad d = \frac{1}{u}",
+    "Price x Shares": r"\text{Market cap} = \text{Price} \times \text{Shares}",
+    "Market cap + Debt - Cash": r"\text{EV} = \text{Market cap} + \text{Debt} - \text{Cash}",
+    "EV / EBITDA": r"\frac{\text{EV}}{\text{EBITDA}}",
+    "Market cap / Net income": r"\text{P/E} = \frac{\text{Market cap}}{\text{Net income}}",
+    "Capex_base - Capex_t": r"\text{Spend}_t = \text{Capex}_{\text{base}} - \text{Capex}_t",
+    "CFO_t - CFO_base": r"\text{Uplift}_t = \text{CFO}_t - \text{CFO}_{\text{base}}",
+    "Sum CF_t / (1 + r)^t": r"\text{NPV} = \sum_{t=1}^{5} \frac{CF_t}{(1 + r)^t}",
 }
 
 

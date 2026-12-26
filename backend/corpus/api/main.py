@@ -276,28 +276,31 @@ def make_app(database_url: str | None = None) -> FastAPI:
                 "data_ranking": [{"ticker": e.ticker, "name": e.name, "coverage": n / t} for e, n, t in ranked],
                 "notice": NOTICE}
 
-    def load_problem(pid: str, as_of: date, cik: str | None, s: Session):
+    def load_problem(pid: str, as_of: date, cik: str | None, s: Session, quote_id: int | None = None):
         if pid not in BY_ID:
             raise ApiError(404, "problem_not_found", f"No problem {pid}")
         try:
-            return ch.get(s, pid, as_of, cik)
+            return ch.get(s, pid, as_of, cik, quote_id)
         except Missing as m:
             raise ApiError(409, "problem_data_missing", str(m)) from None
 
     @app.get("/v1/problems/{pid}")
-    def problem(pid: str, as_of: date = Query(default_factory=date.today), cik: str | None = None, s: Session = Depends(db)):
-        spec, built, ent, cov = load_problem(pid, as_of, cik, s)
-        return ch.public(spec, built, ent, cov, as_of) | {"notice": NOTICE}
+    def problem(pid: str, as_of: date = Query(default_factory=date.today), cik: str | None = None,
+                quote_id: int | None = None, s: Session = Depends(db)):
+        spec, built, ent, cov = load_problem(pid, as_of, cik, s, quote_id)
+        s.commit()  # keep a freshly fetched quote so grading can reuse it by id
+        return ch.public(spec, built, ent, cov, as_of, getattr(built, "market", None)) | {"notice": NOTICE}
 
     class Submission(BaseModel):
         as_of: date
         cik: str | None = None
         values: dict[str, float | None]
         reveal: bool = False
+        quote_id: int | None = None
 
     @app.post("/v1/problems/{pid}/submit")
     def submit(pid: str, sub: Submission, s: Session = Depends(db)):
-        _, built, _, _ = load_problem(pid, sub.as_of, sub.cik, s)
+        _, built, _, _ = load_problem(pid, sub.as_of, sub.cik, s, sub.quote_id)
         return ch.grade(built, sub.values, sub.reveal)
 
     class Question(BaseModel):
@@ -306,10 +309,11 @@ def make_app(database_url: str | None = None) -> FastAPI:
         question: str = Field(min_length=1, max_length=500)
         focus: str | None = Field(None, pattern=r"^[A-Z]{1,2}\d{1,3}$")
         values: dict[str, float | None] = Field(default_factory=dict)
+        quote_id: int | None = None
 
     @app.post("/v1/problems/{pid}/assistant")
     def assistant(pid: str, q: Question, s: Session = Depends(db)):
-        _, built, ent, _ = load_problem(pid, q.as_of, q.cik, s)
+        _, built, ent, _ = load_problem(pid, q.as_of, q.cik, s, q.quote_id)
         from corpus.challenges.framework import check
         solved = {t.addr for t in built.targets if check(t, q.values.get(t.addr))}  # server decides what is solved
         return assistant_ask(s, pid, ent.cik, q.as_of.isoformat(), built, q.question, q.focus, solved)
@@ -318,6 +322,76 @@ def make_app(database_url: str | None = None) -> FastAPI:
     def picture(cik: str, as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
         ent = entity(cik, s)
         return {"company": ent_json(ent), "as_of": as_of.isoformat(), **company_picture(s, ent.id, as_of), "notice": NOTICE}
+
+    # ------------------------------------------------------------ catalogue and company workspace
+    from corpus.catalog import universe as cat
+    from corpus.challenges.tree import company_tree
+    from corpus.db import CatalogCompany
+    from corpus.ingest.fetcher import Fetcher, RateLimiter
+    from corpus.market import quotes as mk
+
+    _fetcher: list[Fetcher] = []
+
+    def fetcher() -> Fetcher:
+        if not _fetcher:
+            _fetcher.append(Fetcher(settings.sec_user_agent, RateLimiter(settings.max_requests_per_second)))
+        return _fetcher[0]
+
+    def cat_json(c: CatalogCompany) -> dict:
+        return {"cik": c.cik, "ticker": c.ticker, "name": c.name, "exchange": c.exchange, "in_sp500": c.in_sp500,
+                "sector": c.sector, "industry": c.industry, "status": c.load_status, "detail": c.load_detail,
+                "loaded_at": c.loaded_at.isoformat() if c.loaded_at else None}
+
+    @app.get("/v1/catalog")
+    def catalog(q: str = Query("", max_length=80), sp500: bool | None = None, sector: str | None = Query(None, max_length=80),
+                loaded: bool | None = None, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), s: Session = Depends(db)):
+        total, rows = cat.search(s, q, sp500, sector, loaded, limit, offset)
+        sectors = sorted(x for x in s.scalars(select(CatalogCompany.sector).where(CatalogCompany.sector.is_not(None)).distinct()) if x)
+        counts = {"all": s.query(CatalogCompany).count(), "sp500": s.query(CatalogCompany).filter(CatalogCompany.in_sp500).count(),
+                  "loaded": s.query(CatalogCompany).filter(CatalogCompany.load_status == "loaded").count()}
+        return {"total": total, "companies": [cat_json(c) for c in rows], "sectors": sectors, "counts": counts}
+
+    @app.get("/v1/catalog/movers")
+    def catalog_movers(kind: Literal["gainers", "losers", "active"] = "gainers", s: Session = Depends(db)):
+        rows = mk.movers(kind)
+        tick = [r["ticker"] for r in rows]
+        known = {c.ticker.upper(): c for c in s.scalars(select(CatalogCompany).where(CatalogCompany.ticker.in_(tick)))}
+        for r in rows:
+            c = known.get((r["ticker"] or "").upper())
+            r["cik"], r["status"], r["in_sp500"] = (c.cik, c.load_status, c.in_sp500) if c else (None, "not_in_sec", False)
+        return {"kind": kind, "movers": rows, "source": "Yahoo Finance via yfinance, delayed, personal use",
+                "note": None if rows else "Yahoo Finance did not return a movers list. Try again in a few minutes."}
+
+    @app.post("/v1/catalog/{cik}/load")
+    def catalog_load(cik: str, s: Session = Depends(db)):
+        if not cik.isdigit() or len(cik) != 10:
+            raise ApiError(422, "bad_cik", "CIK must be 10 digits")
+        try:
+            res = cat.load_company(s, fetcher(), settings.raw_dir, cik)
+        except KeyError:
+            raise ApiError(404, "not_in_catalog", f"No catalogue company {cik}") from None
+        s.commit()
+        return res
+
+    @app.get("/v1/catalog/{cik}/profile")
+    def catalog_profile(cik: str, as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
+        c = s.get(CatalogCompany, cik)
+        if c is None:
+            raise ApiError(404, "not_in_catalog", f"No catalogue company {cik}")
+        q = mk.get_quote(s, settings.raw_dir, c.ticker)
+        s.commit()
+        out = {"company": cat_json(c), "quote": mk.quote_dict(q), "history": mk.history(c.ticker), "notice": NOTICE}
+        ent = cat.entity_for(s, cik)
+        if ent is None or c.load_status != "loaded":
+            return out | {"snapshot": None, "tree": None}
+        ctx = make_ctx(s, ent.id, ent.name, False, as_of)
+        keys = [("revenue", "Revenue"), ("operating_income", "Operating income"), ("net_income", "Net income"),
+                ("cfo", "Operating cash flow"), ("capex", "Capex"), ("cash", "Cash"), ("long_term_debt", "Long-term debt"),
+                ("total_assets", "Total assets"), ("total_equity", "Equity")]
+        years = ctx.periods[-5:]
+        snap = {"years": [ctx.fy(d) for d in years],
+                "rows": [{"key": k, "label": lbl, "values": [(ctx.facts[(k, d)].value if (k, d) in ctx.facts else None) for d in years]} for k, lbl in keys]}
+        return out | {"snapshot": snap, "tree": company_tree(s, ent, as_of, q is not None)}
 
     return app
 

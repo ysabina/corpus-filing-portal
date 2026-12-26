@@ -10,7 +10,13 @@ export type ProblemSpec = Omit<ProblemMeta, "company"> & {
   targets: { addr: string; label: string; fmt: string; hint: string }[];
   background: { title: string; text: string; animation: string }[];
   reference: { name: string; formula: string; tex?: string | null }[]; notice: string;
+  quote?: { quote_id: number; price: number; currency: string | null; market_time: string | null; source: string } | null;
 };
+// company mode: a problem built on one catalogue company, graded against the same stored quote
+export type PCtx = { cik?: string; quoteId?: number | null };
+const qs = (c?: PCtx) => (c?.cik ? `?cik=${c.cik}${c.quoteId ? `&quote_id=${c.quoteId}` : ""}` : "");
+const extra = (c?: PCtx) => (c?.cik ? { cik: c.cik, quote_id: c.quoteId ?? null } : {});
+export const progressKey = (id: string, cik?: string) => (cik ? `${id}@${cik}` : id);
 export type Interp = { shows: string; used_for: string; decision: string; health: { label: string; level: "good" | "watch" | "bad" | "info" }; why: string[] };
 export type GradeRes = { solved: boolean; correct: number; total: number; results: { addr: string; label: string; correct: boolean; submitted: number | null; expected?: number; solution?: string }[]; interpretation?: Interp };
 export type AssistantRes = { answer: string; highlights: string[]; kind: string; provider: string; cached: boolean };
@@ -24,11 +30,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const papi = {
   list: () => call<{ problems: ProblemMeta[]; data_ranking: { ticker: string; name: string; coverage: number }[] }>("/v1/problems"),
-  get: (id: string) => call<ProblemSpec>(`/v1/problems/${id}`),
-  submit: (id: string, asOf: string, values: Record<string, number | null>, reveal = false) =>
-    call<GradeRes>(`/v1/problems/${id}/submit`, { method: "POST", body: JSON.stringify({ as_of: asOf, values, reveal }) }),
-  ask: (id: string, asOf: string, question: string, focus: string | null, values: Record<string, number | null>) =>
-    call<AssistantRes>(`/v1/problems/${id}/assistant`, { method: "POST", body: JSON.stringify({ as_of: asOf, question, focus, values }) }),
+  get: (id: string, c?: PCtx) => call<ProblemSpec>(`/v1/problems/${id}${qs(c)}`),
+  submit: (id: string, asOf: string, values: Record<string, number | null>, reveal = false, c?: PCtx) =>
+    call<GradeRes>(`/v1/problems/${id}/submit`, { method: "POST", body: JSON.stringify({ as_of: asOf, values, reveal, ...extra(c) }) }),
+  ask: (id: string, asOf: string, question: string, focus: string | null, values: Record<string, number | null>, c?: PCtx) =>
+    call<AssistantRes>(`/v1/problems/${id}/assistant`, { method: "POST", body: JSON.stringify({ as_of: asOf, question, focus, values, ...extra(c) }) }),
   picture: (cik: string) => call<Picture>(`/v1/companies/${encodeURIComponent(cik)}/picture`),
 };
 

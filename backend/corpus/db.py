@@ -132,6 +132,41 @@ def get_engine(url: str | None = None) -> Engine:
     return create_engine(url or get_settings().database_url, pool_pre_ping=True, pool_size=5)
 
 
+class CatalogCompany(Base):
+    """Every SEC ticker, with S&P 500 membership. Loading its filings creates an Entity."""
+    __tablename__ = "catalog_company"
+    cik: Mapped[str] = mapped_column(String(10), primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(200))
+    exchange: Mapped[str | None] = mapped_column(String(20))
+    in_sp500: Mapped[bool] = mapped_column(Boolean, default=False)
+    sector: Mapped[str | None] = mapped_column(String(80))
+    industry: Mapped[str | None] = mapped_column(String(120))
+    load_status: Mapped[str] = mapped_column(String(20), default="not_loaded")  # not_loaded | loaded | failed
+    load_detail: Mapped[str | None] = mapped_column(Text)
+    loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_record_id: Mapped[int | None] = mapped_column(ForeignKey("source_record.id"))
+    __table_args__ = (Index("ix_catalog_ticker", "ticker"), Index("ix_catalog_sp500", "in_sp500"))
+
+
+class MarketQuote(Base):
+    """A delayed quote from Yahoo Finance via yfinance. Personal-use data; never stored as a fact."""
+    __tablename__ = "market_quote"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    market_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    price: Mapped[float | None] = mapped_column(Numeric(20, 6))
+    previous_close: Mapped[float | None] = mapped_column(Numeric(20, 6))
+    currency: Mapped[str | None] = mapped_column(String(10))
+    market_cap: Mapped[float | None] = mapped_column(Numeric(24, 2))
+    shares: Mapped[float | None] = mapped_column(Numeric(24, 2))
+    beta: Mapped[float | None] = mapped_column(Numeric(10, 4))
+    profile: Mapped[dict] = mapped_column(JSON, default=dict)
+    source_record_id: Mapped[int] = mapped_column(ForeignKey("source_record.id"))
+    __table_args__ = (Index("ix_quote_ticker_time", "ticker", "fetched_at"),)
+
+
 def session_factory(url: str | None = None) -> sessionmaker:
     return sessionmaker(bind=get_engine(url), expire_on_commit=False)
 

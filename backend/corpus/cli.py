@@ -30,12 +30,64 @@ def ingest() -> None:
         print(f"SYN   {ent.name} ({ent.cik})")
 
 
+def catalog_sync() -> None:
+    """Load every SEC ticker and the S&P 500 membership, then mark companies already in the database."""
+    from sqlalchemy import select
+
+    from corpus.catalog.universe import sync_sp500, sync_tickers
+    from corpus.db import CatalogCompany, Entity, Fact
+    st = get_settings()
+    create_all()
+    fetcher = Fetcher(st.sec_user_agent, RateLimiter(st.max_requests_per_second))
+    with session_factory()() as s:
+        n = sync_tickers(s, fetcher, st.raw_dir)
+        m = sync_sp500(s, fetcher, st.raw_dir)
+        have = {e.cik for e in s.scalars(select(Entity).join(Fact, Fact.entity_id == Entity.id).distinct())}
+        for c in s.scalars(select(CatalogCompany).where(CatalogCompany.cik.in_(have))):
+            c.load_status = "loaded"
+        s.commit()
+        total = s.query(CatalogCompany).count()
+    print(f"catalogue: {total} companies ({n} new), S&P 500 members: {m}, already loaded: {len(have)}")
+
+
+def preload(limit: int | None, only_sp500: bool = True) -> None:
+    """Fetch and normalise filings for S&P 500 members not loaded yet. Safe to stop and re-run."""
+    from sqlalchemy import select
+
+    from corpus.catalog.universe import load_company
+    from corpus.db import CatalogCompany
+    st = get_settings()
+    fetcher = Fetcher(st.sec_user_agent, RateLimiter(st.max_requests_per_second))
+    factory = session_factory()
+    with factory() as s:
+        q = select(CatalogCompany.cik).where(CatalogCompany.load_status != "loaded")
+        if only_sp500:
+            q = q.where(CatalogCompany.in_sp500)
+        todo = list(s.scalars(q.order_by(CatalogCompany.ticker)))[: limit or None]
+    ok = failed = 0
+    t_all = time.perf_counter()
+    for i, cik in enumerate(todo, 1):
+        t0 = time.perf_counter()
+        with factory() as s:
+            r = load_company(s, fetcher, st.raw_dir, cik)
+            s.commit()
+        ok += r["status"] == "loaded"
+        failed += r["status"] != "loaded"
+        print(f"[{i}/{len(todo)}] {r['ticker']:6} {r['status']:7} facts {r['facts']:5}  {time.perf_counter() - t0:4.1f}s {r.get('detail') or ''}", flush=True)
+    print(f"done: {ok} loaded, {failed} failed in {time.perf_counter() - t_all:.0f}s")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="corpus")
-    ap.add_argument("command", choices=["ingest"])
+    ap.add_argument("command", choices=["ingest", "catalog-sync", "preload"])
+    ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
     if args.command == "ingest":
         ingest()
+    elif args.command == "catalog-sync":
+        catalog_sync()
+    elif args.command == "preload":
+        preload(args.limit)
 
 
 if __name__ == "__main__":

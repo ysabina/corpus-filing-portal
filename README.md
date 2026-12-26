@@ -78,3 +78,12 @@ See `docs/PLAN.md`.
 
 ![Problems](docs/screenshot-problems.png)
 ![Workspace](docs/screenshot-workspace.png)
+
+## Companies and the analysis tree
+
+```
+cd backend && uv run python -m corpus.cli catalog-sync   # SEC filers + S&P 500 membership
+uv run python -m corpus.cli preload                     # S&P 500 filings, safe to re-run
+```
+
+Open Companies in the menu: search any SEC filer, filter the S&P 500 by sector, or browse today's movers. A company page shows a delayed Yahoo Finance price (personal use, never stored as a fact), a one-year chart, 10-K figures and a tree of analyses that unlock as you solve them. See `docs/decisions/0007-catalogue-market-data-tree.md`.

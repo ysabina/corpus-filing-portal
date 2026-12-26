@@ -828,6 +828,129 @@ def p_abandon(c: Ctx) -> Built:
                  interp, [300, 110, 110, 110])
 
 
+# ------------------------------------------------------------------ Company workspace: market and implied projects
+def p_market(c: Ctx) -> Built:
+    q = c.market
+    if not q or not q.get("price") or not q.get("shares"):
+        raise Missing("no delayed quote is available for this company right now")
+    price, shares_m = q["price"], q["shares"] / M
+    ni, ebit, da = g(c, "net_income"), g(c, "operating_income"), g(c, "depreciation")
+    debt, cash = g(c, "long_term_debt"), g(c, "cash")
+    mcap = price * shares_m
+    ev = mcap + debt - cash
+    ebitda = ebit + da
+    when = (q.get("market_time") or q.get("fetched_at") or "")[:10]
+    ysrc = {"note": f"Yahoo Finance via yfinance, delayed, {when}. Personal-use data, not from a filing.", "source_record_id": q.get("source_record_id")}
+    b = SheetBuilder(2)
+    b.header(f"Market inputs ({q.get('currency') or 'USD'})", ["Value"])
+    b.given("px", "Share price", price, "num", sources=[ysrc])
+    b.given("sh", "Shares outstanding (millions)", shares_m, "num", sources=[ysrc])
+    b.blank()
+    b.header(f"From the {c.fy(c.last)} 10-K (USD millions)", ["Value"])
+    b.given("ni", "Net income", ni, "usd_m", sources=[src(c, "net_income")])
+    b.given("ebit", "Operating income", ebit, "usd_m", sources=[src(c, "operating_income")])
+    b.given("da", "Depreciation and amortisation", da, "usd_m", sources=[src(c, "depreciation")])
+    b.given("debt", "Long-term debt", debt, "usd_m", sources=[src(c, "long_term_debt")])
+    b.given("cash", "Cash", cash, "usd_m", sources=[src(c, "cash")])
+    b.blank()
+    b.header("What the market is paying", ["Value"])
+    b.target("mcap", "Market capitalisation", mcap, "usd_m", "Price x shares (in millions).", "={px:B}*{sh:B}", bold=True)
+    b.target("ev", "Enterprise value", ev, "usd_m", "Market cap + debt - cash.", "={mcap:B}+{debt:B}-{cash:B}", bold=True)
+    b.target("ebitda", "EBITDA", ebitda, "usd_m", "Operating income + D&A.", "={ebit:B}+{da:B}")
+    b.target("evx", "EV / EBITDA", ev / ebitda, "x", "Enterprise value divided by EBITDA.", "={ev:B}/{ebitda:B}", bold=True)
+    b.target("pe", "Price / earnings", mcap / ni, "x", "Market cap divided by net income.", "={mcap:B}/{ni:B}", bold=True)
+    b.target("ey", "Earnings yield", ni / mcap, "pct", "Net income divided by market cap: the inverse of P/E.", "={ni:B}/{mcap:B}")
+    b.resolve()
+
+    def interp(_: dict) -> Interpretation:
+        x = ev / ebitda
+        lvl = "info" if 6 <= x <= 20 else "watch"
+        return Interpretation(
+            f"Investors pay {x:.1f}x last year's EBITDA for the whole business and {mcap / ni:.1f}x its earnings for the shares.",
+            "Trading multiples are the first sanity check in equity research and in banking pitch books: a DCF far away from them needs a reason.",
+            "Compare these with peers in the same industry and with your DCF. A multiple is a price, not a value: it says what the market expects, not whether it is right.",
+            H(f"EV/EBITDA {x:.1f}x" + ("" if lvl == "info" else ", unusual"), lvl),
+            [f"The price is a delayed Yahoo Finance quote from {when}; the earnings are from the {c.fy(c.last)} 10-K, so they are a year apart.",
+             "Enterprise value adds debt and subtracts cash so it prices the business before financing, which is why it pairs with EBITDA."])
+
+    return Built("Market check: what investors pay", "Combine a delayed share price with the latest 10-K to compute market value, enterprise value and the two multiples analysts quote first.",
+                 b.cells, b.targets,
+                 [{"title": "Price versus value", "animation": "leverage",
+                   "text": "The share price times the shares gives the market value of equity. Add debt and subtract cash to price the whole business, the enterprise value. Dividing by earnings turns those prices into multiples you can compare across companies."}],
+                 [{"name": "Market cap", "formula": "Price x Shares"}, {"name": "Enterprise value", "formula": "Market cap + Debt - Cash"},
+                  {"name": "EV / EBITDA", "formula": "EV / EBITDA"}, {"name": "P/E", "formula": "Market cap / Net income"}],
+                 interp, [300, 140], [("Quote", f"{price} {q.get('currency')} on {when}")])
+
+
+def p_implied_project(c: Ctx) -> Built:
+    ps = c.periods
+    if len(ps) < 6:
+        raise Missing("needs six fiscal years to rebuild and test a past program")
+    yrs = ps[-6:]
+    capex = [g(c, "capex", d) for d in yrs]  # negative: cash spent
+    cfo = [g(c, "cfo", d) for d in yrs]
+    rev = [g(c, "revenue", d) for d in yrs]
+    gcx = [capex[0] - capex[i] for i in (1, 2)]  # spend above the base year's level
+    if sum(gcx) <= 0:
+        raise Missing("capex did not rise above the base year, so there is no program to rebuild")
+    dcfo = [cfo[i] - cfo[0] for i in range(1, 6)]
+    gr = (rev[1] / rev[0] - 1 + rev[2] / rev[1] - 1) / 2
+    fc = [dcfo[1] * (1 + gr) ** k for k in (1, 2, 3)]
+    r = 0.08
+    disc = [(1 + r) ** t for t in range(1, 6)]
+    npv_f = -gcx[0] / disc[0] - gcx[1] / disc[1] + sum(fc[k] / disc[k + 2] for k in range(3))
+    npv_a = -gcx[0] / disc[0] - gcx[1] / disc[1] + sum(dcfo[k + 2] / disc[k + 2] for k in range(3))
+    sf, sa = sum(fc), sum(dcfo[2:])
+    sm = 2 * abs(sf - sa) / (abs(sf) + abs(sa)) if (sf or sa) else 0.0
+    cols = [c.fy(d) for d in yrs]
+    b = SheetBuilder(7)
+    b.header("Reported (USD millions)", [f"{cols[0]} base"] + cols[1:])
+    b.given("capex", "Capital expenditure (cash out, negative)", capex, "usd_m", sources=[src(c, "capex", d) for d in yrs])
+    b.given("cfo", "Operating cash flow", cfo, "usd_m", sources=[src(c, "cfo", d) for d in yrs])
+    b.given("rev", "Revenue", rev, "usd_m", sources=[src(c, "revenue", d) for d in yrs])
+    b.blank()
+    b.header("Rebuild the program (implied, not a disclosed project)", ["", cols[1], cols[2], cols[3], cols[4], cols[5]])
+    b.target("gcx", "Spend above base-year capex", gcx, "usd_m", "Base capex minus this year's capex (both negative).", "={capex:B}-{capex}", start_col=2)
+    b.target("dcfo", "Operating cash flow above base year", dcfo, "usd_m", "This year's CFO minus the base year's.", "={cfo}-{cfo:B}", start_col=2)
+    b.blank()
+    b.header(f"Forecast made with data filed by {cols[2]}", ["", "", cols[2], cols[3], cols[4], cols[5]])
+    b.target("g", "Mean revenue growth to the cutoff", gr, "pct", "Average of the two growth rates from the base year.", "=AVERAGE({rev:C}/{rev:B}-1,{rev:D}/{rev:C}-1)", start_col=3)
+    b.target("fc", "Forecast extra cash flow", fc, "usd_m", f"Start from the {cols[2]} uplift and grow it at the mean rate each year.",
+             ["={dcfo:D}*(1+{g:D})", "={fc:E}*(1+{g:D})", "={fc:F}*(1+{g:D})"], start_col=4)
+    b.given("r", "Hurdle rate (assumption, not from a filing)", r, "pct", source="Assumption: 8% hurdle rate, editable in your own copy.")
+    b.target("npvf", "NPV of the program as forecast", npv_f, "usd_m", "Spend in years 1-2 is negative; forecast uplifts in years 3-5; discount year t by (1 + r)^t.",
+             "=-{gcx:C}/(1+{r:B})-{gcx:D}/(1+{r:B})^2+{fc:E}/(1+{r:B})^3+{fc:F}/(1+{r:B})^4+{fc:G}/(1+{r:B})^5", bold=True)
+    b.blank()
+    b.header("Backtest against what was later reported", ["Value"])
+    b.target("npva", "NPV of the program as it turned out", npv_a, "usd_m", "Same as the forecast NPV, using the reported uplifts.",
+             "=-{gcx:C}/(1+{r:B})-{gcx:D}/(1+{r:B})^2+{dcfo:E}/(1+{r:B})^3+{dcfo:F}/(1+{r:B})^4+{dcfo:G}/(1+{r:B})^5", bold=True)
+    b.target("sm", "sMAPE of forecast vs reported uplift (years 3-5 total)", sm, "pct", "2|F - A| / (|F| + |A|) on the three-year sums.",
+             "=2*ABS(SUM({fc:E}:{fc:G})-SUM({dcfo:E}:{dcfo:G}))/(ABS(SUM({fc:E}:{fc:G}))+ABS(SUM({dcfo:E}:{dcfo:G})))")
+    b.resolve()
+
+    def interp(_: dict) -> Interpretation:
+        lvl = "good" if npv_a > 0 and sm < 0.25 else "watch" if npv_a > 0 else "bad"
+        return Interpretation(
+            f"Treating the {cols[1]}-{cols[2]} capex step-up as one project, it was worth {npv_f:,.0f}m at an 8% hurdle on the forecast and {npv_a:,.0f}m on what was reported; the forecast missed the uplift by {sm:.0%}.",
+            "Post-investment reviews and capital allocation reports compare what a program promised with what it delivered; lenders run the same test before refinancing a project.",
+            ("The program paid back above the hurdle." if npv_a > 0 else "On these numbers the program did not clear the hurdle.") + " Because every dollar of cash flow growth is credited to it, this is an upper bound: acquisitions, pricing and the cycle also move operating cash flow.",
+            H(("Cleared the hurdle" if npv_a > 0 else "Below the hurdle") + (", forecast close" if sm < 0.25 else ", forecast far off"), lvl),
+            ["Implied, not disclosed: filings report total capex, not one project's cash flows.",
+             f"The forecast used only figures for {cols[0]} to {cols[2]}; {cols[3]} to {cols[5]} were revealed after it was made.",
+             "The 8% hurdle rate is an assumption. Use the WACC problem's result for this company to replace it in your own copy."])
+
+    return Built("Implied project: rebuild and backtest a capex program",
+                 "Treat a past rise in capital spending as one project, forecast its cash payoff with only the data filed at the time, then test the forecast against what the company later reported.",
+                 b.cells, b.targets,
+                 [{"title": "A project hidden in the statements", "animation": "waterfall",
+                   "text": "Filings show total capital spending, not each project. When spending steps up for two years, you can treat the extra spend as one program and the later rise in operating cash flow as its payoff. That credits all growth to the program, so it is an upper bound."},
+                  {"title": "Forecast first, then look", "animation": "forecast",
+                   "text": "Stand at the end of year 2 and forecast the payoff using only what had been filed. Then reveal years 3 to 5 and score the forecast. This is how a post-investment review works."}],
+                 [{"name": "Spend above base", "formula": "Capex_base - Capex_t"}, {"name": "Uplift", "formula": "CFO_t - CFO_base"},
+                  {"name": "NPV", "formula": "Sum CF_t / (1 + r)^t"}, {"name": "sMAPE", "formula": "2|F - A| / (|F| + |A|)"}],
+                 interp, [330, 120, 110, 110, 110, 110, 110], [("Hurdle", "8% assumption")])
+
+
 @dataclass
 class Spec:
     id: str
@@ -839,6 +962,8 @@ class Spec:
     builder: object
     fictional: bool = False
     unlocks: str = ""
+    needs_market: bool = False
+    workspace_only: bool = False  # shown in a company's analysis tree, not in the 16-problem ladder
 
 
 CATALOGUE: list[Spec] = [
@@ -858,5 +983,9 @@ CATALOGUE: list[Spec] = [
     Spec("project-finance", "Project finance: debt coverage", "Expert", "Project finance", "Waterfall and coverage", (), p_project, True, "project"),
     Spec("option-expand", "Real option to expand", "Expert", "Real options", "Binomial call", (), p_expand, True, "options"),
     Spec("option-abandon", "Real option to abandon", "Expert", "Real options", "American put", (), p_abandon, True, "options"),
+    Spec("market-check", "Market check: what investors pay", "Medium", "Valuation", "Market multiples",
+         ("net_income", "operating_income", "depreciation", "long_term_debt", "cash"), p_market, unlocks="market", needs_market=True, workspace_only=True),
+    Spec("implied-project", "Implied project: rebuild and backtest", "Hard", "Project finance", "Implied program backtest",
+         ("capex", "cfo", "revenue"), p_implied_project, unlocks="project-backtest", workspace_only=True),
 ]
 BY_ID = {s.id: s for s in CATALOGUE}

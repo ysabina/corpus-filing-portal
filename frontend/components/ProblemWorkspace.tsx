@@ -8,12 +8,13 @@ import Tex from "@/components/Tex";
 import Modal from "@/components/Modal";
 import { ApiError, filingUrl } from "@/lib/api";
 import { display, Evaluator, isErr, parseAddr, toAddr, type Val } from "@/lib/formula";
-import { fmtSpec, HEALTH_STYLE, LEVEL, loadCells, papi, saveCells, saveProgress, type GradeRes, type ProblemSpec } from "@/lib/problems";
+import { fmtSpec, HEALTH_STYLE, LEVEL, loadCells, papi, progressKey, saveCells, saveProgress, type GradeRes, type ProblemSpec } from "@/lib/problems";
 import type { GridCell, Sheet } from "@/lib/sheets";
 
 type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached?: boolean };
 
-export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string; onBack: () => void; onSolved: () => void }) {
+export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems" }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string }) {
+  const ctx = (s: ProblemSpec | null) => (cik ? { cik, quoteId: s?.quote?.quote_id ?? null } : undefined);
   const [spec, setSpec] = useState<ProblemSpec | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [user, setUser] = useState<Record<string, string>>({});
@@ -93,7 +94,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
   const chatEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    papi.get(id).then((s) => {
+    papi.get(id, cik ? { cik } : undefined).then((s) => {
       setSpec(s);
       setUser(loadCells(id, s.company.cik));
       const seen = localStorage.getItem(`corpus.bg.${id}`);
@@ -101,7 +102,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
       const first = parseAddr(s.targets[0]?.addr ?? "B2");
       if (first) setSel({ r: first.row, c: first.col, r2: first.row, c2: first.col });
     }).catch((e) => setErr(e instanceof ApiError ? e.message : "Could not load the problem"));
-  }, [id]);
+  }, [id, cik]);
 
   useEffect(() => { if (spec) saveCells(id, spec.company.cik, user); }, [user, spec, id]);
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, thinking]);
@@ -170,9 +171,10 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
   const submit = async (reveal = false) => {
     if (!spec) return;
     try {
-      const g = await papi.submit(spec.id, spec.as_of, values, reveal);
+      const g = await papi.submit(spec.id, spec.as_of, values, reveal, ctx(spec));
+      const pk = progressKey(spec.id, cik);
       setGrade(g); setShowResult(true);
-      const prog = saveProgress(spec.id, { attempts: 1 + ((JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[spec.id]?.attempts) ?? 0), ...(reveal ? { revealed: true } : {}),
+      const prog = saveProgress(pk, { attempts: 1 + ((JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[pk]?.attempts) ?? 0), ...(reveal ? { revealed: true } : {}),
         ...(g.solved ? { solved: true, interpretation: g.interpretation, company: spec.company.name, solvedAt: new Date().toISOString().slice(0, 10) } : {}) });
       if (g.solved) onSolved();
       void prog;
@@ -186,7 +188,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
     setQ(""); setThinking(true); setAskOpen(true);
     const started = Date.now();
     try {
-      const r = await papi.ask(spec.id, spec.as_of, question, focus, values);
+      const r = await papi.ask(spec.id, spec.as_of, question, focus, values, ctx(spec));
       await new Promise((res) => setTimeout(res, Math.max(0, 650 - (Date.now() - started))));
       setMsgs((m) => [...m, { role: "assistant", text: r.answer, provider: r.provider, cached: r.cached }]);
       const set = new Set<string>();
@@ -209,12 +211,13 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
     <div className="flex h-full min-h-0 flex-col">
       {/* header */}
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-4 py-2">
-        <button onClick={onBack} className="h-8 rounded-md px-2 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">← Problems</button>
+        <button onClick={onBack} className="h-8 rounded-md px-2 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">← {backLabel}</button>
         <h1 className="text-[15px] font-semibold">{spec.title}</h1>
         <span className="text-[12.5px] text-[var(--muted)]"><span className="num">L{LEVEL[spec.difficulty]}</span> {spec.difficulty} · {spec.track}</span>
         <span className="text-[12.5px]">
           {spec.company.is_synthetic && <span className="font-semibold text-[var(--watch)]">FICTIONAL </span>}
           <span className="font-semibold">{spec.company.ticker ?? spec.company.name}</span>
+          {spec.quote && <span className="num text-[var(--muted)]"> · price {spec.quote.price.toFixed(2)} {spec.quote.currency ?? ""}, Yahoo Finance, delayed</span>}
           {spec.data_coverage !== null && <span className="num text-[var(--muted)]"> {Math.round(spec.data_coverage * 100)}% coverage</span>}
         </span>
         <div className="ml-auto flex items-center gap-2">

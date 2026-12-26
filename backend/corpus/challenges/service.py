@@ -20,7 +20,9 @@ def data_scores(session: Session, as_of: date) -> list[tuple[Entity, int, int]]:
     """Share of mapped concepts reported over the last five fiscal years, per real company."""
     cmap = load_concept_map()
     out = []
-    for e in session.scalars(select(Entity).where(Entity.is_synthetic.is_(False))):
+    # The guided ladder stays on the five pilot companies so levels stay stable as the catalogue grows.
+    from corpus.ingest.edgar import PILOT_COMPANIES
+    for e in session.scalars(select(Entity).where(Entity.is_synthetic.is_(False), Entity.cik.in_(list(PILOT_COMPANIES)))):
         f = load_facts(session, e.id, as_of)
         ps = fiscal_year_ends(f, 5)
         n = sum(1 for c in cmap.concepts for d in ps if (c, d) in f)
@@ -56,13 +58,15 @@ def assign(session: Session, spec: Spec, as_of: date) -> tuple[Entity | None, fl
     return None, None
 
 
-def build(session: Session, spec: Spec, ent: Entity, as_of: date) -> Built:
+def build(session: Session, spec: Spec, ent: Entity, as_of: date, market: dict | None = None) -> Built:
     ctx = make_ctx(session, ent.id, ent.name, ent.is_synthetic, as_of)
+    ctx.market = market
     return spec.builder(ctx)  # type: ignore[operator]
 
 
-def public(spec: Spec, built: Built, ent: Entity, coverage: float | None, as_of: date) -> dict:
+def public(spec: Spec, built: Built, ent: Entity, coverage: float | None, as_of: date, market: dict | None = None) -> dict:
     return {
+        "quote": ({k: market.get(k) for k in ("quote_id", "price", "currency", "market_time", "source")} if market else None),
         "id": spec.id, "title": built.title, "difficulty": spec.difficulty, "track": spec.track, "pattern": spec.pattern,
         "fictional": spec.fictional, "unlocks": spec.unlocks, "as_of": as_of.isoformat(),
         "company": {"cik": ent.cik, "name": ent.name, "ticker": ent.ticker, "is_synthetic": ent.is_synthetic},
@@ -90,7 +94,7 @@ def grade(built: Built, values: dict[str, float | None], reveal: bool) -> dict:
 
 def catalogue_list(session: Session, as_of: date) -> list[dict]:
     out = []
-    for spec in sorted(CATALOGUE, key=lambda s: DIFF_ORDER[s.difficulty]):
+    for spec in sorted((s for s in CATALOGUE if not s.workspace_only), key=lambda s: DIFF_ORDER[s.difficulty]):
         ent, cov = assign(session, spec, as_of)
         out.append({"id": spec.id, "title": spec.title, "difficulty": spec.difficulty, "track": spec.track,
                     "pattern": spec.pattern, "fictional": spec.fictional, "unlocks": spec.unlocks,
@@ -99,7 +103,27 @@ def catalogue_list(session: Session, as_of: date) -> list[dict]:
     return out
 
 
-def get(session: Session, pid: str, as_of: date, cik: str | None = None) -> tuple[Spec, Built, Entity, float | None]:
+def market_for(session: Session, spec: Spec, ent: Entity, quote_id: int | None) -> dict | None:
+    """The quote a market problem is built on. Grading reuses the same stored quote by id, so the answer
+    cannot move between opening the sheet and checking it."""
+    if not spec.needs_market:
+        return None
+    from corpus.config import get_settings
+    from corpus.db import MarketQuote
+    from corpus.market.quotes import get_quote, quote_dict
+    if quote_id is not None:
+        q = session.get(MarketQuote, quote_id)
+        if q is None or q.ticker != (ent.ticker or "").replace(".", "-").upper():
+            raise Missing("that quote does not belong to this company")
+    else:
+        q = get_quote(session, get_settings().raw_dir, ent.ticker or "") if ent.ticker else None
+    d = quote_dict(q)
+    if d:
+        d["quote_id"] = q.id  # type: ignore[union-attr]
+    return d
+
+
+def get(session: Session, pid: str, as_of: date, cik: str | None = None, quote_id: int | None = None) -> tuple[Spec, Built, Entity, float | None]:
     spec = BY_ID[pid]
     if cik:
         ent = session.scalar(select(Entity).where(Entity.cik == cik))
@@ -110,4 +134,9 @@ def get(session: Session, pid: str, as_of: date, cik: str | None = None) -> tupl
         ent, cov = assign(session, spec, as_of)
         if ent is None:
             raise Missing("no company has the data this problem needs")
-    return spec, build(session, spec, ent, as_of), ent, cov
+    if spec.workspace_only and not cik:
+        raise Missing("open this problem from a company's analysis tree")
+    m = market_for(session, spec, ent, quote_id)
+    built = build(session, spec, ent, as_of, m)
+    built.market = m  # type: ignore[attr-defined]
+    return spec, built, ent, cov

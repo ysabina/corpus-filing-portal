@@ -31,6 +31,7 @@ class Ctx:
     as_of: date
     facts: FactTable
     periods: list[date]
+    market: dict | None = None  # a delayed quote (Yahoo Finance), only for problems that need a price
 
     @property
     def last(self) -> date:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Companies from "@/components/Companies";
 import Picture from "@/components/Picture";
 import ProblemList from "@/components/ProblemList";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
@@ -9,16 +10,17 @@ import Toolkit from "@/components/Toolkit";
 import WorkbookView from "@/components/WorkbookView";
 import { api, type Company } from "@/lib/api";
 
-type View = "problems" | "workbook" | "picture" | "toolkit";
+type View = "problems" | "companies" | "workbook" | "picture" | "toolkit";
 
 const NAV: { id: View; label: string; icon: React.ReactNode }[] = [
   { id: "problems", label: "Problems", icon: <path d="M4 5h12M4 10h12M4 15h7" /> },
+  { id: "companies", label: "Companies", icon: <><path d="M3 17h14M5 17V7l5-3 5 3v10" /><path d="M8 10h1M11 10h1M8 13h1M11 13h1" /></> },
   { id: "workbook", label: "Workbook", icon: <><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 8h14M8 3v14" /></> },
   { id: "picture", label: "Company picture", icon: <path d="M3 16l4-5 3 3 4-6 3 4" /> },
   { id: "toolkit", label: "Toolkit", icon: <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5v7M6.5 10h7" /></> },
 ];
 
-const ORDER: View[] = ["problems", "workbook", "picture", "toolkit"];
+const ORDER: View[] = ["problems", "companies", "workbook", "picture", "toolkit"];
 
 export default function App() {
   const [view, setView] = useState<View>("problems");
@@ -104,6 +106,7 @@ export default function App() {
           {view === "problems" && (problem
             ? <ProblemWorkspace key={problem} id={problem} onBack={closeProblem} onSolved={() => setTick((t) => t + 1)} />
             : <ProblemList onOpen={openProblem} tick={tick} />)}
+          {view === "companies" && <Companies tick={tick} onSolved={() => setTick((t) => t + 1)} />}
           {view === "workbook" && <WorkbookView onCompanies={onCompanies} />}
           {view === "picture" && <Picture companies={companies} tick={tick} />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
