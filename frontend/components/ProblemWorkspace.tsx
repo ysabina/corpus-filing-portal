@@ -23,6 +23,65 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
   const [grade, setGrade] = useState<GradeRes | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [refOpen, setRefOpen] = useState(true);
+  // The Formulas box can be dragged anywhere inside the sheet area; null means the default top-right spot.
+  const sheetArea = useRef<HTMLDivElement>(null);
+  const refBox = useRef<HTMLDivElement>(null);
+  const [refPos, setRefPos] = useState<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("corpus.formulas.pos") ?? "null");
+      if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) setRefPos({ x: v.x, y: v.y });
+    } catch { localStorage.removeItem("corpus.formulas.pos"); }
+  }, []);
+  const placeRef = useCallback((x: number, y: number, save = false) => {
+    const area = sheetArea.current, box = refBox.current;
+    if (!area || !box) return;
+    const p = { x: Math.max(0, Math.min(x, area.clientWidth - box.offsetWidth)), y: Math.max(0, Math.min(y, area.clientHeight - 40)) };
+    setRefPos(p);
+    if (save) localStorage.setItem("corpus.formulas.pos", JSON.stringify(p));
+  }, []);
+  // Keep the box reachable when the sheet area shrinks (window resize, assistant panel opening, smaller screen than last time).
+  useEffect(() => {
+    const area = sheetArea.current;
+    if (!area || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setRefPos((p) => {
+      const box = refBox.current;
+      if (!p || !box) return p;
+      const x = Math.max(0, Math.min(p.x, area.clientWidth - box.offsetWidth)), y = Math.max(0, Math.min(p.y, area.clientHeight - 40));
+      return x === p.x && y === p.y ? p : { x, y };
+    }));
+    ro.observe(area);
+    return () => ro.disconnect();
+  }, [spec]);
+  const resetRef = () => { setRefPos(null); localStorage.removeItem("corpus.formulas.pos"); };
+  const startDrag = (e: React.PointerEvent) => {
+    const area = sheetArea.current, box = refBox.current;
+    if (!area || !box || e.button !== 0) return;
+    const a = area.getBoundingClientRect(), b = box.getBoundingClientRect();
+    drag.current = { dx: e.clientX - b.left, dy: e.clientY - b.top };
+    placeRef(b.left - a.left, b.top - a.top);
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const area = sheetArea.current;
+    if (!drag.current || !area) return;
+    const a = area.getBoundingClientRect();
+    placeRef(e.clientX - a.left - drag.current.dx, e.clientY - a.top - drag.current.dy);
+  };
+  const endDrag = () => {
+    if (drag.current) setRefPos((p) => { if (p) localStorage.setItem("corpus.formulas.pos", JSON.stringify(p)); return p; });
+    drag.current = null;
+  };
+  const keyMove = (e: React.KeyboardEvent) => {
+    const area = sheetArea.current, box = refBox.current;
+    if (!area || !box) return;
+    const step = e.shiftKey ? 64 : 16;
+    const cur = refPos ?? { x: area.clientWidth - box.offsetWidth - 12, y: 12 };
+    const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (d[e.key]) { e.preventDefault(); placeRef(cur.x + d[e.key][0], cur.y + d[e.key][1], true); }
+    else if (e.key === "Home") { e.preventDefault(); resetRef(); }
+  };
   const [briefOpen, setBriefOpen] = useState(true);
   const [askOpen, setAskOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -212,15 +271,20 @@ export default function ProblemWorkspace({ id, onBack, onSolved }: { id: string;
             <div className="flex h-full w-9 items-center justify-center border-r border-[var(--line)] serif italic text-[var(--muted)]">fx</div>
             <div className="flex-1 truncate px-3 font-mono text-[12px]">{cell?.formula ?? user[selAddr] ?? ""}</div>
           </div>
-          <div className="relative min-h-0 flex-1">
+          <div ref={sheetArea} className="relative min-h-0 flex-1">
             <Grid sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} highlights={hl} />
             {/* reference box */}
-            <div className="absolute right-3 top-3 z-40 w-72">
+            <div ref={refBox} className="absolute z-40 w-72" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
               <div className="rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">
-                <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} className="flex h-9 w-full items-center justify-between px-3">
-                  <span className="text-[13px] font-semibold">Formulas</span>
-                  <span className="text-[var(--muted)]">{refOpen ? "−" : "+"}</span>
-                </button>
+                <div className="flex h-9 items-center">
+                  <button onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onKeyDown={keyMove} onDoubleClick={resetRef}
+                    aria-label="Move the Formulas box. Arrow keys move it, Home puts it back." title="Drag to move. Double-click to put it back."
+                    className="flex h-full flex-1 cursor-grab touch-none items-center gap-2 pl-2 pr-1 text-left active:cursor-grabbing">
+                    <svg viewBox="0 0 10 16" className="h-3.5 w-2 shrink-0 text-[var(--muted)]" fill="currentColor" aria-hidden="true">{[3, 8, 13].flatMap((y) => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.1" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.1" />])}</svg>
+                    <span className="text-[13px] font-semibold">Formulas</span>
+                  </button>
+                  <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} aria-label={refOpen ? "Collapse formulas" : "Expand formulas"} className="h-full px-3 text-[var(--muted)] hover:text-[var(--ink)]">{refOpen ? "−" : "+"}</button>
+                </div>
                 {refOpen && (
                   <div className="fade-in space-y-2 border-t border-[var(--line)] px-3 py-2.5">
                     {spec.reference.map((r) => (
