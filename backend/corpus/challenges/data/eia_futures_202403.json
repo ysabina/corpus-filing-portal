@@ -1,0 +1,19 @@
+{
+ "source": "U.S. Energy Information Administration, NYMEX WTI futures contracts 1 to 4 (series discontinued after 5 Apr 2024)",
+ "url": "https://www.eia.gov/dnav/pet/pet_pri_fut_s1_d.htm",
+ "files": {
+  "cl1": "https://www.eia.gov/dnav/pet/hist_xls/RCLC1d.xls",
+  "cl2": "https://www.eia.gov/dnav/pet/hist_xls/RCLC2d.xls",
+  "cl3": "https://www.eia.gov/dnav/pet/hist_xls/RCLC3d.xls",
+  "cl4": "https://www.eia.gov/dnav/pet/hist_xls/RCLC4d.xls"
+ },
+ "file_sha256": {
+  "cl1": "5a041a1f5d692d5fc810194c0ffe276028c82aac0e46cc419fa13f07ef4bb09d",
+  "cl2": "a8f7c4026d99b09cec8ad2157ea28dafa8dfb71cf15fcdd4a92edb4651cce03b",
+  "cl3": "62dd2afc4bd94752972e31579fb7dae4dc6ad34d1f3652c6dc2c3ee795028f9b",
+  "cl4": "b8d06c025671a9cfa140b9c469513afeb789c3a7340bb066e18bd1bedeb9c7f2"
+ },
+ "fetched_at": "2026-12-27T14:10:45Z",
+ "sha256": "21b8a946d4baa0d97d33dc30228e9daf3f0463c66bef802d1bbe7d3f12da9f3c",
+ "note": "Rows extracted from the EIA spreadsheets unchanged; only dates in range where every series reports are kept."
+}

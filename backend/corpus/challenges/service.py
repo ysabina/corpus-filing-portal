@@ -38,7 +38,15 @@ def _has(session: Session, e: Entity, spec: Spec, as_of: date) -> bool:
     return all((c, ps[-1]) in f for c in spec.requires)
 
 
-MARKET = {"cik": "UST", "name": "U.S. Treasury par curve", "ticker": "UST", "is_synthetic": False}
+MARKET_BY_TRACK = {
+    "Fixed income": {"cik": "UST", "name": "U.S. Treasury par curve", "ticker": "UST", "is_synthetic": False},
+    "FX": {"cik": "H10", "name": "Federal Reserve H.10 exchange rates", "ticker": "Fed H.10", "is_synthetic": False},
+    "Commodities": {"cik": "EIA", "name": "U.S. EIA petroleum prices", "ticker": "EIA", "is_synthetic": False},
+}
+
+
+def market_host(spec: Spec) -> dict:
+    return MARKET_BY_TRACK[spec.track]
 
 
 def assign(session: Session, spec: Spec, as_of: date) -> tuple[Entity | None, float | None]:
@@ -72,7 +80,7 @@ def public(spec: Spec, built: Built, ent: Entity, coverage: float | None, as_of:
         "quote": ({k: market.get(k) for k in ("quote_id", "price", "currency", "market_time", "source")} if market else None),
         "id": spec.id, "title": built.title, "difficulty": spec.difficulty, "track": spec.track, "pattern": spec.pattern,
         "fictional": spec.fictional, "unlocks": spec.unlocks, "as_of": as_of.isoformat(),
-        "company": (MARKET if spec.market_only else {"cik": ent.cik, "name": ent.name, "ticker": ent.ticker, "is_synthetic": ent.is_synthetic}),
+        "company": (market_host(spec) if spec.market_only else {"cik": ent.cik, "name": ent.name, "ticker": ent.ticker, "is_synthetic": ent.is_synthetic}),
         "data_coverage": coverage, "brief": built.brief, "cells": built.cells, "col_widths": built.col_widths,
         "targets": [{"addr": t.addr, "label": t.label, "fmt": t.fmt, "hint": t.hint} for t in built.targets],
         "background": built.background, "reference": with_tex(built.reference),
@@ -101,7 +109,7 @@ def catalogue_list(session: Session, as_of: date) -> list[dict]:
         ent, cov = assign(session, spec, as_of)
         out.append({"id": spec.id, "title": spec.title, "difficulty": spec.difficulty, "track": spec.track,
                     "pattern": spec.pattern, "fictional": spec.fictional, "unlocks": spec.unlocks,
-                    "company": MARKET if spec.market_only else ({"cik": ent.cik, "name": ent.name, "ticker": ent.ticker, "is_synthetic": ent.is_synthetic} if ent else None),
+                    "company": market_host(spec) if spec.market_only else ({"cik": ent.cik, "name": ent.name, "ticker": ent.ticker, "is_synthetic": ent.is_synthetic} if ent else None),
                     "data_coverage": cov})
     return out
 

@@ -1,0 +1,19 @@
+{
+ "source": "U.S. Energy Information Administration, daily spot prices (WTI Cushing, Brent, NY Harbor conventional gasoline, NY Harbor ULSD)",
+ "url": "https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm",
+ "files": {
+  "wti": "https://www.eia.gov/dnav/pet/hist_xls/RWTCd.xls",
+  "brent": "https://www.eia.gov/dnav/pet/hist_xls/RBRTEd.xls",
+  "gasoline_nyh": "https://www.eia.gov/dnav/pet/hist_xls/EER_EPMRU_PF4_Y35NY_DPGd.xls",
+  "ulsd_nyh": "https://www.eia.gov/dnav/pet/hist_xls/EER_EPD2DXL0_PF4_Y35NY_DPGd.xls"
+ },
+ "file_sha256": {
+  "wti": "8229016478be787d7e8f6b20cb154cec6bb28d741dad6f5c34786e7bfb53fe68",
+  "brent": "11e7040fdc654d448992f91199a2ab7432c6ce6a56911538e2f0173d829609a5",
+  "gasoline_nyh": "010b8d5116fe2e2410a118b8df6365d6ff39c0d7cea91c47c5fa79eb716c7f9e",
+  "ulsd_nyh": "8e710361f4c3ac33f9c7e518634724c098ddc0a25c8954f29b361508b14f6fbc"
+ },
+ "fetched_at": "2026-12-27T14:10:45Z",
+ "sha256": "1b93f0fd0d56e6bc3cfe9b89f01e876a17900acc79f7a0fb834fea208332d480",
+ "note": "Rows extracted from the EIA spreadsheets unchanged; only dates in range where every series reports are kept."
+}

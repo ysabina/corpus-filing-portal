@@ -110,7 +110,7 @@ def test_state_sync_merges_safely(session):
 def test_new_careers_meta_and_images():
     from corpus.careers.catalog import CAREERS, IMAGES, SIM
     from corpus.challenges.problems import BY_ID
-    assert len(CAREERS) == 12
+    assert len(CAREERS) == 15
     for c in CAREERS:
         assert c.department and c.offices and c.side_effects and c.tickers and c.character
         assert all(p in BY_ID for p in c.skills)

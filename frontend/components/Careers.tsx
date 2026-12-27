@@ -11,7 +11,7 @@ import Roadmap, { stopsFor } from "@/components/Roadmap";
 import Simulation from "@/components/Simulation";
 import { getCareer, getName, setCareer } from "@/lib/me";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerSpec, type CaseSpec } from "@/lib/careers";
-import { LEVEL, loadProgress, papi, type ProblemMeta } from "@/lib/problems";
+import { loadProgress, papi, type ProblemMeta } from "@/lib/problems";
 import { rankOf, xpOf } from "@/lib/rank";
 
 const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-side", "Corporate", "Risk"];
@@ -171,21 +171,35 @@ function Job({ spec, problems, solved, missing, onOpen, onCases }: { spec: Caree
           {spec.day.map((d, i) => <li key={d} className="flex gap-3"><span className="num w-4 shrink-0 text-[var(--muted)]">{i + 1}</span>{d}</li>)}
         </ol>
         <h3 className="mt-6 text-[13.5px] font-semibold">Skills this role tests</h3>
-        <ul className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]">
-          {spec.skills.map((id) => {
-            const p = problems.get(id);
-            const ok = solved.has(id);
-            return (
-              <li key={id}>
-                <button onClick={() => onOpen(id)} className="flex w-full items-center gap-3 py-2 text-left hover:bg-[var(--hover)]">
-                  <span className={`w-14 shrink-0 text-[12px] ${ok ? "text-[var(--pos)]" : "text-[var(--muted)]"}`}>{ok ? "Solved" : "To do"}</span>
-                  <span className="flex-1 text-[14px]">{p?.title ?? id}</span>
-                  {p && <span className="num text-[12px] text-[var(--muted)]">L{LEVEL[p.difficulty]} {p.track}</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {(spec.levels?.length ? spec.levels : [{ name: "", skills: spec.skills }]).map((lv, li, all) => {
+          const locked = li > 0 && !all[li - 1].skills.every((id) => solved.has(id));
+          const done = lv.skills.filter((id) => solved.has(id)).length;
+          return (
+            <section key={lv.name || "all"} className="mt-3">
+              {lv.name && (
+                <p className="flex items-baseline justify-between text-[12.5px] font-semibold text-[var(--ink-2)]">
+                  <span>{lv.name}</span>
+                  <span className="num font-normal text-[var(--muted)]">{locked ? `Finish ${all[li - 1].name.split(":")[0]} first` : `${done} of ${lv.skills.length}`}</span>
+                </p>
+              )}
+              <ul className={`mt-1 divide-y divide-[var(--line)] border-y border-[var(--line)] ${locked ? "opacity-50" : ""}`}>
+                {lv.skills.map((id) => {
+                  const p = problems.get(id);
+                  const ok = solved.has(id);
+                  return (
+                    <li key={id}>
+                      <button disabled={locked} onClick={() => onOpen(id)} className="flex w-full items-center gap-3 py-2 text-left enabled:hover:bg-[var(--hover)] disabled:cursor-not-allowed">
+                        <span className={`w-14 shrink-0 text-[12px] ${ok ? "text-[var(--pos)]" : "text-[var(--muted)]"}`}>{ok ? "Solved" : locked ? "Locked" : "To do"}</span>
+                        <span className="flex-1 text-[14px]">{p?.title ?? id}</span>
+                        {p && <span className="num text-[12px] text-[var(--muted)]">{p.fictional ? "FICTIONAL · " : ""}{p.track}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </div>
       <aside className="space-y-6 text-[13.5px]">
         <div>

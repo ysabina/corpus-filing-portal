@@ -76,6 +76,7 @@ class Career:
     character: dict = field(default_factory=dict)
     side_effects: list[dict] = field(default_factory=list)
     tickers: list[str] = field(default_factory=list)
+    levels: list[tuple[str, list[str]]] = field(default_factory=list)  # ordered tiers; skills is their union
 
 
 def _swap_case() -> tuple[int, str]:
@@ -157,7 +158,7 @@ BEH = "behavioural"
 
 CAREERS: list[Career] = [
     Career(
-        "rates-trader", "Rates and FX trader (FICC)", "Investment bank sales and trading desk",
+        "rates-trader", "Rates trader (fixed income)", "Investment bank sales and trading desk",
         "You make prices in government bonds, swaps and FX forwards for clients, manage the risk you take on, and run a book within limits. The job is fast, numerical and macro-driven: every data release and central bank meeting moves your P&L.",
         ["Before the open: read overnight moves, central bank speakers and the data calendar.",
          "Quote clients and hedge the risk you take, usually in DV01 terms.",
@@ -172,7 +173,9 @@ CAREERS: list[Career] = [
          Case("rt-fx", "A dealer quote looks off", "FICTIONAL. Spot EUR/USD is 1.0850, six-month USD rates are 5.25% and EUR 3.50%. A dealer offers to buy EUR six months forward at 1.0960.",
               ["fx-forward"], "What do you do?", ["Ignore it, the quote is fair", "Sell EUR forward to the dealer and hedge synthetically", "Buy EUR forward from the dealer"], _fx_case),
          Case("rt-hedge", "Hedge a new position before the payrolls release", "FICTIONAL. You bought 50 million of a 10-year bond (price 97.80, modified duration 7.9). Your only liquid hedge is a 5-year bond (price 101.20, duration 4.3).",
-              ["dv01-hedge"], "How much 5-year do you sell?", ["50 million, the same face", "About 25 million", "About 89 million"], _hedge_case)],
+              ["dv01-hedge"], "How much 5-year do you sell?", ["50 million, the same face", "About 25 million", "About 89 million"], _hedge_case),
+         Case("rt-real", "Why did a hedged 10-year still lose?", "Official data. You bought 10m of the 10-year on 15 Dec 2026 and sold 2-years DV01-neutral against it. On 24 Dec the desk head asks why the book is down.",
+              ["ust-flattener-dec26"], "What lost the money?", ["Yields rose", "The curve steepened", "The hedge was the wrong size"], lambda: _ust_case())],
         [Question("rt1", TECH, "Walk me through what happens to a bond's price when yields rise, and how you would measure it.",
                   ["price and yield move inversely", "modified duration gives the percentage change", "convexity makes losses smaller for large moves", "DV01 for dollar risk"]),
          Question("rt2", TECH, "What is carry and roll-down, and why does a trader care?",
@@ -461,6 +464,125 @@ CAREERS += [
         ["Damodaran, Investment Valuation", "Fund manager letters"]),
 ]
 
+from corpus.challenges import markets_real as _mr  # noqa: E402
+from corpus.challenges import rates_real as _rr  # noqa: E402
+
+
+def _tv(builder, label: str) -> float:
+    return _val(builder, label)
+
+
+def _fx_cross_case():
+    eu, uj = _tv(_mr.p_fx_cross, "EUR/USD change"), _tv(_mr.p_fx_cross, "USD/JPY change")
+    i = 0 if abs(eu) > abs(uj) else 1
+    return i, f"EUR/USD moved {eu:+.2%} and USD/JPY {uj:+.2%}. The bigger leg drove EUR/JPY; the yen leg partly offset it."
+
+
+def _fx_var_case():
+    v = _tv(_mr.p_fx_var, "One-day 99% value at risk")
+    return (0 if v <= 750_000 else 1), f"One-day 99% VaR is about {v:,.0f} dollars against a 750,000 limit."
+
+
+def _crack_case():
+    h = _tv(_mr.p_crack, "Gain from selling the crack")
+    return (0 if h > 0 else 1), f"The crack narrowed, so the short crack hedge made {h:,.0f} dollars on 300,000 barrels."
+
+
+def _curve_case():
+    e = _val(_mr.p_oil_curve, "Contract 2 less contract 1, less carry ($/bbl) (C)")
+    return (1 if e < 0 else 0), f"After storage and financing, buying prompt and selling contract 2 earns {e:.2f} dollars a barrel."
+
+
+def _basis_case():
+    f = _tv(_mr.p_basis, "Share of the cargo loss the hedge covered")
+    return 1, f"The WTI hedge covered only {f:.0%} of the cargo loss because Brent fell far more than WTI: the Brent-WTI basis moved against you."
+
+
+def _tca_case():
+    sv = _tv(_mr.p_tca, "Slippage against VWAP")
+    return (1 if sv > 0 else 0), f"You paid {sv:.1f} bp worse than VWAP; most of the shortfall came from the price running up from arrival."
+
+
+def _beta_case():
+    a = _tv(_mr.p_beta_hedge, "Return not explained by the market")
+    return (1 if a < 0 else 0), f"After removing beta, the portfolio's own return was {a:+.2%}: the stocks lagged."
+
+
+def _pairs_case():
+    z = _tv(_mr.p_pairs, "Z-score today")
+    return (0 if z > 2 else 2 if z < -2 else 1), f"The z-score is {z:.2f}, beyond the 2.0 trigger, so the rule sells A and buys B."
+
+
+def _ust_case():
+    h = _tv(_rr.p_ust_flattener, "P&L, hedged position")
+    return 1, f"The hedge removed the level move; the 2 bp steepening still cost {-h:,.0f} dollars."
+
+
+_REAL = "Official data. "
+CAREERS += [
+    Career(
+        "fx-trader", "FX trader", "Bank or fund FX desk (spot, forwards and options)",
+        "You make prices in currencies for corporates and funds, hedge what you take on, and run a book across spot, forwards and options. "
+        "Moves come from rate differentials, central banks and flows, and most crosses are priced through the dollar.",
+        ["Before the open: overnight moves, fixings and the central bank calendar.", "Quote spot and forwards; hedge each trade through the dollar legs.",
+         "Watch volatility and VaR against limits.", "End of day: P&L explain by currency and a note for sales."],
+        ["Prices and hedges", "P&L explain by currency", "Trade ideas with carry and risk"],
+        [],
+        [Case("fx-cross", "A client asks what hit their EUR/JPY position", _REAL + "Use the Fed's H.10 noon rates for 1 and 18 Dec 2026. A fund held EUR/JPY over the period and wants to know which leg moved it.",
+              ["fx-cross-dec26"], "What drove EUR/JPY?", ["The euro leg", "The yen leg"], _fx_cross_case),
+         Case("fx-risk", "Does the position fit the VaR limit?", _REAL + "Risk caps a long 100m USD/JPY position at 750,000 dollars of one-day 99% VaR, measured on the last 20 business days of H.10 rates.",
+              ["fx-var-dec26"], "Is the position inside the limit?", ["Yes, inside the limit", "No, cut it"], _fx_var_case)],
+        [_Q("fx1", TECH, "How do you price EUR/JPY if you only see EUR/USD and USD/JPY?", ["multiply the legs", "bid and offer sides chain together", "the dollar is the vehicle currency", "cross spreads are wider"]),
+         _Q("fx2", TECH, "Why does a currency with higher interest rates trade at a forward discount?", ["covered interest parity", "no arbitrage", "the forward is not a forecast", "points from the rate differential"]),
+         _Q("fx3", TECH, "How would you set a VaR limit for an FX book, and what are its weaknesses?", ["volatility from recent returns", "confidence level and horizon", "fat tails and jumps", "back-testing", "stressed VaR"]),
+         _Q("fx4", MKT, "What moves USD/JPY right now?", ["rate differentials", "Bank of Japan policy", "intervention risk", "risk sentiment and carry"]),
+         _Q("fx5", MKT, "Pitch me an FX trade.", ["macro view and catalyst", "instrument: spot, forward or option", "carry", "stop and target", "what proves it wrong"]),
+         _Q("fx6", BEH, "Tell me about a time you had to change your mind quickly.", ["situation", "new information", "decision", "result"])],
+        ["Fed H.10 release", "BIS Triennial Survey", "Central bank statements"]),
+    Career(
+        "commodities-trader", "Commodities trader (energy)", "Bank commodities desk or trading house",
+        "You trade crude oil and refined products in futures, swaps and physical cargoes. Margins between products and crude, the shape of the futures curve "
+        "and the gap between regional benchmarks drive most of your P&L.",
+        ["Read supply, refinery and shipping news.", "Price spreads: cracks, time spreads and Brent-WTI.", "Hedge physical cargoes while they are at sea.",
+         "Explain the day's P&L by spread."],
+        ["Spread prices", "Cargo hedges", "Daily P&L by spread"],
+        [],
+        [Case("cm-crack", "Did the refiner's hedge earn its keep?", _REAL + "Use EIA's daily NY Harbor and WTI spot prices for December 2026. A refiner sold the 3:2:1 crack on 1 Dec for 300,000 barrels.",
+              ["oil-crack-dec26"], "Did the hedge help?", ["Yes, the crack narrowed", "No, the crack widened"], _crack_case),
+         Case("cm-curve", "Should we store oil and sell it forward?", _REAL + "Use the WTI futures curve EIA last published, for 5 Apr 2024, with storage at 0.40 a barrel a month and 5.3% financing.",
+              ["oil-curve-2024"], "Do you put on cash and carry?", ["Yes, the curve pays for storage", "No, the curve is backwardated"], _curve_case),
+         Case("cm-basis", "Why did the hedged cargo still lose money?", _REAL + "A trader bought a Brent-priced cargo on 1 Dec 2026 and sold WTI against it, then sold the cargo on 22 Dec.",
+              ["oil-basis-dec26"], "What went wrong?", ["The hedge was too small", "The hedge used the wrong benchmark", "Nothing, it was fully hedged"], _basis_case)],
+        [_Q("cm1", TECH, "What is the 3:2:1 crack spread and who trades it?", ["two gasoline plus one diesel less three crude", "convert gallons to barrels", "refiners lock margins", "traders take views on margins"]),
+         _Q("cm2", TECH, "Explain backwardation and contango, and what each means for an index investor.", ["prompt above or below deferred", "physical tightness", "roll yield", "storage and financing costs"]),
+         _Q("cm3", TECH, "What is basis risk? Give an example.", ["hedge and exposure prices differ", "cross hedge", "Brent versus WTI or location", "residual P&L"]),
+         _Q("cm4", MKT, "What would you watch to forecast oil prices over the next month?", ["inventories", "OPEC+ decisions", "refinery margins", "the dollar and risk sentiment", "curve shape"]),
+         _Q("cm5", MKT, "Pitch me a spread trade in energy.", ["which spread", "why it is mispriced", "entry and size", "risk and stop", "catalyst"]),
+         _Q("cm6", BEH, "Tell me about a time a plan did not survive contact with reality.", ["situation", "what changed", "how they adapted", "result"])],
+        ["EIA Today in Energy", "CME Group crack spread guide", "IEA Oil Market Report"]),
+    Career(
+        "equity-trader", "Equity trader (execution)", "Bank cash equities desk or buy-side trading desk",
+        "You work large client or portfolio orders in stocks without moving the price too much, using algorithms and blocks, and you prove the result with "
+        "transaction cost analysis. On a portfolio desk you also hedge market risk and run relative-value trades.",
+        ["Pre-open: client orders, news and expected volume.", "Choose the algorithm and participation rate for each order.",
+         "Hedge market risk with index futures.", "After the close: TCA against VWAP and arrival price."],
+        ["Execution plan", "Transaction cost report", "Hedges and pair trades"],
+        [],
+        [Case("eq-exec", "The client says you underperformed", "FICTIONAL. A pension fund's 400,000-share buy order finished at 12% participation and the client is asking about cost.",
+              ["eq-tca"], "Did you beat VWAP?", ["Yes, below VWAP", "No, above VWAP"], _tca_case),
+         Case("eq-hedge", "A bad week: market or stock picking?", "FICTIONAL. A 120m portfolio with beta 1.15 fell 4.1% while the index fell 3%. It was hedged with index futures.",
+              ["eq-beta-hedge"], "What caused the hedged loss?", ["The market", "The stocks themselves"], _beta_case),
+         Case("eq-pair", "The pair has stretched", "FICTIONAL. Two stocks in the same industry have drifted apart over 12 days. The desk's rule trades when the z-score passes 2.",
+              ["eq-pairs"], "What does the rule say?", ["Sell A, buy B", "Do nothing", "Buy A, sell B"], _pairs_case)],
+        [_Q("eq1", TECH, "VWAP versus implementation shortfall: what does each measure?", ["VWAP against the day's volume", "shortfall against arrival price", "opportunity cost of unfilled shares", "which suits which order"]),
+         _Q("eq2", TECH, "How do you hedge a portfolio's market risk with futures?", ["beta-weighted notional", "contract value", "whole contracts", "residual alpha"]),
+         _Q("eq3", TECH, "How would you choose a participation rate for a large order?", ["urgency", "share of average daily volume", "market impact", "information leakage"]),
+         _Q("eq4", MKT, "What is the market telling you today?", ["index level and volatility", "sector moves", "flows", "news"]),
+         _Q("eq5", MKT, "Pitch me a relative-value equity trade.", ["the pair and why they are linked", "how stretched", "sizing", "stop", "what breaks it"]),
+         _Q("eq6", BEH, "Tell me about a time you made a mistake under time pressure.", ["what happened", "how they owned it", "fix", "lesson"])],
+        ["Harris, Trading and Exchanges", "SEC market structure releases", "Exchange volume reports"]),
+]
+
 _SE = {
     "markets": [{"label": "Up at 5:30", "up": False}, {"label": "Caffeine on tap", "up": False}, {"label": "Reflexes like a hawk", "up": True}, {"label": "Home by 7", "up": True}],
     "banking": [{"label": "4 hours of sleep", "up": False}, {"label": "OCD about formatting", "up": False}, {"label": "Weekend? What weekend", "up": False}, {"label": "Deal tombstones", "up": True}],
@@ -482,8 +604,29 @@ META = {
     "asset-management": ("Buy-side", ["London", "Hong Kong"], "buyside", ["BLK", "TROW", "SPY"], {"kind": "investor", "hair": "bun", "skin": 4, "accent": "glasses"}),
     "project-finance": ("Corporate", ["London", "Hong Kong"], "corporate", ["NEE", "BEP", "ICLN"], {"kind": "engineer", "hair": "curly", "skin": 2, "accent": "hardhat"}),
     "corp-dev-fpa": ("Corporate", ["New York", "Hong Kong"], "corporate", ["XLI", "SPY"], {"kind": "corporate", "hair": "short", "skin": 1, "accent": "lanyard"}),
+    "fx-trader": ("Markets", ["London", "New York", "Hong Kong"], "markets", ["EURUSD=X", "JPY=X", "GBPUSD=X"], {"kind": "trader", "hair": "long", "skin": 3, "accent": "headset"}),
+    "commodities-trader": ("Markets", ["London", "Houston", "Singapore"], "markets", ["CL=F", "BZ=F", "RB=F"], {"kind": "trader", "hair": "curly", "skin": 2, "accent": "headset"}),
+    "equity-trader": ("Markets", ["New York", "London", "Hong Kong"], "markets", ["SPY", "QQQ", "^VIX"], {"kind": "trader", "hair": "bun", "skin": 1, "accent": "headset"}),
     "market-risk": ("Risk", ["London", "New York"], "risk", ["^VIX", "TLT", "SPY"], {"kind": "analyst", "hair": "curly", "skin": 1, "accent": "glasses"}),
 }
+LEVELS = {
+    "rates-trader": [("Level 1: price a bond", ["discounting", "bond-price", "duration"]),
+                     ("Level 2: curves and hedges", ["bootstrap", "dv01-hedge", "carry-roll", "swap-value", "fx-forward"]),
+                     ("Level 3: real Treasury curve", ["ust-flattener-dec26", "ust-10s30s-dec26", "ust-2s5s-dec26"])],
+    "fx-trader": [("Level 1: forward pricing", ["discounting", "fx-forward"]),
+                  ("Level 2: real crosses", ["fx-cross-dec26"]),
+                  ("Level 3: risk and limits", ["fx-var-dec26", "dv01-hedge"])],
+    "commodities-trader": [("Level 1: real spreads", ["oil-crack-dec26"]),
+                           ("Level 2: the futures curve", ["oil-curve-2024"]),
+                           ("Level 3: hedging cargoes", ["oil-basis-dec26"])],
+    "equity-trader": [("Level 1: execution", ["eq-tca"]),
+                      ("Level 2: hedging", ["eq-beta-hedge", "beta"]),
+                      ("Level 3: relative value", ["eq-pairs", "comps"])],
+}
+for _c in CAREERS:
+    if _c.id in LEVELS:
+        _c.levels = LEVELS[_c.id]
+        _c.skills = list(dict.fromkeys(p for _, ids in _c.levels for p in ids))
 for _c in CAREERS:
     _d, _o, _s, _t, _ch = META[_c.id]
     _c.department, _c.offices, _c.side_effects, _c.tickers, _c.character = _d, _o, _SE[_s], _t, _ch
@@ -495,6 +638,7 @@ QUESTIONS = {q.id: (c, q) for c in CAREERS for q in c.questions}
 
 def public_career(c: Career, full: bool = True) -> dict:
     out = {"id": c.id, "title": c.title, "where": c.where, "nature": c.nature, "skills": c.skills,
+           "levels": [{"name": n, "skills": ids} for n, ids in c.levels],
            "department": c.department, "offices": c.offices, "character": c.character, "side_effects": c.side_effects,
            "cases": [{"id": k.id, "title": k.title, "image": IMAGES.get(k.id, "")} for k in c.cases]}
     if full:
@@ -607,3 +751,38 @@ IMAGES = {k: f"/scenes/{v}.jpg" for k, v in IMAGES.items()}
 
 def sim_owns(case_id: str) -> list[str]:
     return SIM.get(case_id, {}).get("owns", [])
+
+
+for _k, _v in {
+    "rt-real": {"md": "Elena Marsh, MD Rates", "minutes": 10, "scene": "rates-desk",
+                "owns": ["Size the 2-year hedge", "Mark both legs", "Explain what the hedge left behind"],
+                "messages": [(0, "{name}, the 10s we bought on the 15th are hedged. Why is the book down?"), (8, "One line for risk, please.")]},
+    "fx-cross": {"md": "Priya Nair, Head of G10 FX", "minutes": 8, "scene": "fx-desk",
+                 "owns": ["Build the crosses from H.10", "Split EUR/JPY by leg", "Answer the client"],
+                 "messages": [(0, "{name}, the fund lost on EUR/JPY. Was it the euro or the yen?"), (6, "Client is on the line.")]},
+    "fx-risk": {"md": "Priya Nair, Head of G10 FX", "minutes": 12, "scene": "fx-desk",
+                "owns": ["Measure 20-day volatility", "Compute one-day VaR", "Back-test against the worst day"],
+                "messages": [(0, "{name}, risk wants the yen position inside 750k of VaR. Are we?"), (10, "Limit committee in two.")]},
+    "cm-crack": {"md": "Tomas Reyes, Head of Oil Trading", "minutes": 12, "scene": "rates-desk",
+                 "owns": ["Convert products to dollars a barrel", "Build the daily 3:2:1 crack", "Value the refiner's hedge"],
+                 "messages": [(0, "{name}, the refinery wants to know if selling the crack on the 1st was worth it."), (9, "They call at four.")]},
+    "cm-curve": {"md": "Tomas Reyes, Head of Oil Trading", "minutes": 8, "scene": "rates-desk",
+                 "owns": ["Read the curve's shape", "Compute roll yield", "Price cash and carry"],
+                 "messages": [(0, "{name}, we have tank space. Does the curve pay us to fill it?"), (6, "Storage desk needs an answer.")]},
+    "cm-basis": {"md": "Tomas Reyes, Head of Oil Trading", "minutes": 10, "scene": "rates-desk",
+                 "owns": ["Mark the cargo and the hedge", "Measure the basis move", "Explain the loss"],
+                 "messages": [(0, "{name}, the North Sea cargo was hedged. Why did we lose five million?"), (8, "Write it up for the review.")]},
+    "eq-exec": {"md": "Marcus Bell, Head of Execution", "minutes": 12, "scene": "research",
+                "owns": ["Build the blotter", "Measure VWAP slippage", "Compute implementation shortfall"],
+                "messages": [(0, "{name}, the pension fund says we cost them money on that buy. Did we?"), (10, "TCA call in two.")]},
+    "eq-hedge": {"md": "Marcus Bell, Head of Execution", "minutes": 8, "scene": "research",
+                 "owns": ["Size the futures hedge", "Split P&L into market and stocks", "Tell the PM"],
+                 "messages": [(0, "{name}, PM says the market killed us this week. Did it?"), (6, "Need the split now.")]},
+    "eq-pair": {"md": "Marcus Bell, Head of Execution", "minutes": 8, "scene": "research",
+                "owns": ["Build the price ratio", "Compute the z-score", "Size both legs"],
+                "messages": [(0, "{name}, the pair screen is flashing. Do we trade it?"), (6, "Make the call.")]},
+}.items():
+    SIM[_k] = _v
+IMAGES.update({"rt-real": "/scenes/rates-desk.jpg", "fx-cross": "/scenes/fx-desk.jpg", "fx-risk": "/scenes/fx-desk.jpg", "cm-crack": "/scenes/rates-desk.jpg",
+               "cm-curve": "/scenes/rates-desk.jpg", "cm-basis": "/scenes/rates-desk.jpg", "eq-exec": "/scenes/research.jpg",
+               "eq-hedge": "/scenes/research.jpg", "eq-pair": "/scenes/research.jpg"})
