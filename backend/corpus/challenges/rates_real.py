@@ -210,7 +210,99 @@ def p_ust_steepener(_: Ctx) -> Built:
     )
 
 
+E3 = "12/03/2026"
+STOP = -40_000.0
+FACE_2 = 50.0  # millions; chosen for the exercise
+
+
+def p_ust_2s5s(_: Ctx) -> Built:
+    meta, rows = load()
+    days = sorted((d for d in rows if d[6:] + d[:5] >= E3[6:] + E3[:5]), key=lambda d: d[6:] + d[:5])
+    y2 = [rows[d]["2 Yr"] / 100 for d in days]
+    y5 = [rows[d]["5 Yr"] / 100 for d in days]
+    sp = [(b5 - b2) * 1e4 for b2, b5 in zip(y2, y5, strict=True)]
+    dv2, dv5 = 100 * par_mod_duration(y2[0], 2), 100 * par_mod_duration(y5[0], 5)
+    hedge = FACE_2 * dv2 / dv5
+    pos = FACE_2 * dv2
+    pnl = [pos * (x - sp[0]) for x in sp]
+    flag, on = [], 0
+    for v in pnl:
+        on = 1 if (on or v <= STOP) else 0
+        flag.append(on)
+    exitrow = [flag[0] * pnl[0]] + [(flag[i] - flag[i - 1]) * pnl[i] for i in range(1, len(days))]
+    exit_pnl = sum(exitrow)
+    open_days = len(days) - sum(flag)
+    n = len(days)
+    last = "BCDEFGHIJKLMNOPQRSTUVWXYZ"[n - 1]
+
+    def src(col: str, day: str) -> dict:
+        return {"note": f"{meta['source']}, {col} par yield on {_long(day)}", "url": meta["url"], "sha256": meta["sha256"]}
+
+    short = [datetime.strptime(d, "%m/%d/%Y").strftime("%-d %b") for d in days]
+    b = SheetBuilder(n + 1)
+    b.header("U.S. Treasury par yields (official)", short)
+    b.given("y2", "2-year par yield", y2, "pct", sources=[src("2 Yr", d) for d in days])
+    b.given("y5", "5-year par yield", y5, "pct", sources=[src("5 Yr", d) for d in days])
+    b.blank()
+    b.header("Desk inputs (chosen for the exercise)", ["Value"])
+    b.given("face", "Long 2-year face (millions)", FACE_2, "num", source="Position size chosen for the exercise")
+    b.given("stop", "Stop-loss on the trade (USD)", STOP, "num", source="Risk limit chosen for the exercise")
+    b.blank()
+    b.header(f"Size the steepener on {_long(E3)}", ["Value"])
+    b.target("dv2", "2-year DV01 per 1m face (USD)", dv2, "num", "Par bond: duration from yield and term, semiannual coupons",
+             "=100*(1-(1+{y2:B}/2)^(-4))/{y2:B}", abs_tol=0.5)
+    b.target("dv5", "5-year DV01 per 1m face (USD)", dv5, "num", "Same for the 5-year", "=100*(1-(1+{y5:B}/2)^(-10))/{y5:B}", abs_tol=0.5)
+    b.target("h", "5-year face to sell (millions)", hedge, "num", "Equal dollar risk on both legs", "={face}*{dv2}/{dv5}", abs_tol=0.05)
+    b.target("pos", "Trade DV01: dollars per bp of steepening", pos, "num", "What one basis point of 2s5s is worth to you",
+             "={face}*{dv2}", bold=True, abs_tol=1)
+    b.blank()
+    b.header("Daily risk report", short)
+    b.target("sp", "2s5s spread (bp)", sp, "num", "5-year less 2-year", "=({y5}-{y2})*10000", abs_tol=0.05)
+    b.target("pnl", "Trade P&L since entry (USD)", pnl, "num", "Trade DV01 times the steepening since entry",
+             "={pos:B}*({sp}-{sp:B})", abs_tol=20)
+    b.target("flag", "Stopped out? (1 once the stop is hit, and it stays 1)", [float(f) for f in flag], "num",
+             "Once you are out you stay out", ["=IF({pnl}<={stop:B},1,0)"] + ["=IF(OR({flag:-1}=1,{pnl}<={stop:B}),1,0)"] * (n - 1), abs_tol=0.01)
+    b.target("ex", "P&L booked on the stop-out day (USD)", exitrow, "num", "Non-zero only on the day the flag turns on",
+             ["={flag}*{pnl}"] + ["=({flag}-{flag:-1})*{pnl}"] * (n - 1), abs_tol=20)
+    b.blank()
+    b.header("Review", ["Value"])
+    b.target("dd", "Worst mark during the period (USD)", min(pnl), "num", "The lowest daily P&L", f"=MIN({{pnl:B}}:{{pnl:{last}}})", abs_tol=20)
+    b.target("days", "Business days from entry to stop-out", float(open_days), "num", "Count the days you were still in",
+             f"={n}-SUM({{flag:B}}:{{flag:{last}}})", abs_tol=0.01)
+    b.target("xp", "Realised P&L with the stop (USD)", exit_pnl, "num", "What you booked when you got out",
+             f"=SUM({{ex:B}}:{{ex:{last}}})", bold=True, abs_tol=20)
+    b.target("slip", "Loss beyond the stop level (USD)", exit_pnl - STOP, "num", "Did you get out at your limit?", "={xp}-{stop}", abs_tol=20)
+    b.target("hold", f"P&L if held to {_long(days[-1])} (USD)", pnl[-1], "num", "The last mark", f"={{pnl:{last}}}", bold=True, abs_tol=20)
+    b.resolve()
+
+    big = max(abs(sp[i] - sp[i - 1]) for i in range(1, n))
+    stop_day = days[flag.index(1)] if 1 in flag else None
+    interp = Interpretation(
+        f"2s5s was {sp[0]:.0f} bp on {_long(E3)}, fell to {min(sp):.0f} bp and ended at {sp[-1]:.0f} bp. At {pos:,.0f} dollars per bp, "
+        + (f"the trade gapped through its {-STOP:,.0f}-dollar stop on {_long(stop_day)}, booking {exit_pnl:,.0f}, {-(exit_pnl - STOP):,.0f} worse than the limit. " if stop_day else "the stop was never hit. ")
+        + f"Held to the end it would have lost {-pnl[-1]:,.0f}.",
+        "Desks run curve trades against a stop and review every exit: was the limit sized for the trade's daily range, and did the thesis change?",
+        "A stop caps a loss only if prices move in small steps. Size the stop against the spread's typical daily move, or size the trade smaller.",
+        Health("Stopped out" if stop_day else "Held", "watch"),
+        ["Holding beat the stop here, but only in hindsight.", f"The largest one-day move in 2s5s was {big:.0f} bp, worth {big * pos:,.0f} dollars at this size, against a stop only {-STOP / pos:.1f} bp away."])
+    return Built(
+        "Real curve: run a 2s5s steepener against a stop",
+        f"Official U.S. Treasury par yields, every business day from {_long(E3)} to {_long(days[-1])}. On {_long(E3)} you buy 50m face of the "
+        "2-year and sell 5-years against it, DV01-neutral, betting 2s5s steepens. The desk sets a 40,000-dollar stop. Build the daily risk report, "
+        "find when and where the stop fired, and compare that with holding. Position size and stop were chosen for the exercise; every yield is official.",
+        b.cells, b.targets,
+        [{"title": "Stops are checked once a day", "text": "Most curve trades are marked on closing levels. If the spread jumps past the stop between two marks, "
+          "the loss booked is bigger than the limit. This task uses daily closing par yields and a first-order mark, so it shows that gap clearly."}],
+        [{"name": "Par bond DV01 per 1m", "formula": "DV01 = 100 x (1 - (1 + y/2)^(-2T)) / y"},
+         {"name": "DV01-neutral hedge", "formula": "N_5 = N_2 x DV01_2 / DV01_5"},
+         {"name": "Curve trade P&L", "formula": "P&L_t = N_2 x DV01_2 x (spread_t - spread_0)"}],
+        lambda _v: interp, [360] + [72] * n,
+        [("snapshot", f"{meta['source']} fetched {meta['fetched_at']}, sha256 {meta['sha256'][:12]}")],
+    )
+
+
 REAL_RATES = [
     ("ust-flattener-dec26", "Real curve: hedge a 10-year with 2-years", "Fixed income", "Real curve hedge", p_ust_flattener),
     ("ust-10s30s-dec26", "Real curve: a 10s30s steepener in a rally", "Fixed income", "Full revaluation", p_ust_steepener),
+    ("ust-2s5s-dec26", "Real curve: run a 2s5s steepener against a stop", "Fixed income", "Trade management", p_ust_2s5s),
 ]

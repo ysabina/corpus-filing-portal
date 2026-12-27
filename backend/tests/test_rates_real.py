@@ -49,3 +49,14 @@ def test_steepener_reconciles_and_is_short_convexity():
     assert 10 * t["10-year DV01 per 1m face (USD)"] == pytest.approx(t["30-year face to sell (millions)"] * t["30-year DV01 per 1m face (USD)"])
     gap = t["Full revaluation less the DV01 estimate (USD)"]
     assert gap < 0 and abs(gap) < 0.05 * t["Steepener P&L, full revaluation (USD)"]
+
+
+def test_2s5s_stop_gaps_through_and_stays_out():
+    b = BY_ID["ust-2s5s-dec26"].builder(None)
+    t = {x.label: x.expected for x in b.targets}
+    flags = [x.expected for x in b.targets if x.label.startswith("Stopped out?")]
+    assert flags == sorted(flags) and flags[0] == 0 and flags[-1] == 1  # never re-enters
+    assert t["Business days from entry to stop-out"] == 4  # 3 Dec entry, stop fires on 9 Dec
+    assert t["Realised P&L with the stop (USD)"] < t["P&L if held to 24 Dec 2026 (USD)"] < -40_000
+    assert t["Realised P&L with the stop (USD)"] == pytest.approx(-6 * t["Trade DV01: dollars per bp of steepening"])
+    assert t["Worst mark during the period (USD)"] == pytest.approx(-8 * t["Trade DV01: dollars per bp of steepening"])
