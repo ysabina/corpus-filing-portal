@@ -37,3 +37,15 @@ def test_par_duration_matches_cash_flow_sum():
     cfs = [(k / 2, (y / 2 + (k == 2 * n)) / (1 + y / 2) ** k) for k in range(1, 2 * n + 1)]
     mac = sum(tt * pv for tt, pv in cfs) / sum(pv for _, pv in cfs)
     assert rates_real.par_mod_duration(y, n) == pytest.approx(mac / (1 + y / 2), rel=1e-9)
+
+
+def test_steepener_reconciles_and_is_short_convexity():
+    b = BY_ID["ust-10s30s-dec26"].builder(None)
+    t = {x.label: x.expected for x in b.targets}
+    assert t["10s30s spread (bp) (B)"] == pytest.approx(34) and t["10s30s spread (bp) (C)"] == pytest.approx(40)
+    # A bond priced at its own yield is at par.
+    assert rates_real.bond_price(0.0508, 0.0508, 10) == pytest.approx(100)
+    # DV01-neutral: both legs carry the same dollar risk at entry.
+    assert 10 * t["10-year DV01 per 1m face (USD)"] == pytest.approx(t["30-year face to sell (millions)"] * t["30-year DV01 per 1m face (USD)"])
+    gap = t["Full revaluation less the DV01 estimate (USD)"]
+    assert gap < 0 and abs(gap) < 0.05 * t["Steepener P&L, full revaluation (USD)"]

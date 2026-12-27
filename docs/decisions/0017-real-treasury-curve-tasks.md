@@ -7,3 +7,5 @@ Choice: Rates tasks read a stored snapshot of the official U.S. Treasury daily p
 Reason: Real data gives real gold answers, and a stored snapshot keeps answers stable and replayable. The live fetcher's host allow-list stays unchanged for now.
 
 Alternatives: Fetching live on each request (answers would drift, and home.treasury.gov would join the allow-list); FRED series (an extra key, and the same data at one remove).
+
+Update 27 Dec 2026: the second task, ust-10s30s-dec26, uses the same snapshot (3 to 15 Dec 2026). It measures DV01 by bumping yields and marks the trade by full revaluation, so the learner sees the convexity a DV01-neutral steepener is short.

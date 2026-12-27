@@ -111,6 +111,106 @@ def p_ust_flattener(_: Ctx) -> Built:
     )
 
 
+def bond_price(c: float, y: float, years: int) -> float:
+    """Price per 100 of a semiannual bond with coupon c at yield y, on a coupon date."""
+    n, r = 2 * years, y / 2
+    return 100 * (c / 2) * (1 - (1 + r) ** -n) / r + 100 * (1 + r) ** -n
+
+
+def _px(cpn: str, y: str, n: int) -> str:
+    return f"=100*{cpn}/2*(1-(1+{y}/2)^(-{n}))/({y}/2)+100*(1+{y}/2)^(-{n})"
+
+
+E2, M2 = "12/03/2026", "12/15/2026"
+
+
+def p_ust_steepener(_: Ctx) -> Built:
+    meta, rows = load()
+    e, m = rows[E2], rows[M2]
+    a, bq, c, d = e["10 Yr"] / 100, e["30 Yr"] / 100, m["10 Yr"] / 100, m["30 Yr"] / 100
+    bp = 0.0001
+    dv10 = (bond_price(a, a - bp, 10) - bond_price(a, a + bp, 10)) / 2 * 1e4  # USD per bp per 1m
+    dv30 = (bond_price(bq, bq - bp, 30) - bond_price(bq, bq + bp, 30)) / 2 * 1e4
+    hedge = FACE_10 * dv10 / dv30
+    p10, p30 = bond_price(a, c, 10), bond_price(bq, d, 30)
+    pl10 = FACE_10 * 1e4 * (p10 - 100)
+    pl30 = -hedge * 1e4 * (p30 - 100)
+    exact = pl10 + pl30
+    d10, d30 = (c - a) * 1e4, (d - bq) * 1e4
+    est = FACE_10 * dv10 * (d30 - d10)
+
+    def src(col: str, day: str) -> dict:
+        return {"note": f"{meta['source']}, {col} par yield on {_long(day)}", "url": meta["url"], "sha256": meta["sha256"]}
+
+    b = SheetBuilder(3)
+    b.header("U.S. Treasury par yields (official)", [_long(E2), _long(M2)])
+    b.given("y10", "10-year par yield", [a, c], "pct", sources=[src("10 Yr", E2), src("10 Yr", M2)])
+    b.given("y30", "30-year par yield", [bq, d], "pct", sources=[src("30 Yr", E2), src("30 Yr", M2)])
+    b.given("face", "Long 10-year face (millions, set by the desk)", FACE_10, "num", source="Position size chosen for the exercise")
+    b.given("bp", "One basis point", bp, "num")
+    b.blank()
+    b.header("Curve", [_long(E2), _long(M2)])
+    b.target("sp", "10s30s spread (bp)", [(bq - a) * 1e4, (d - c) * 1e4], "num", "30-year less 10-year, in basis points",
+             "=({y30}-{y10})*10000", abs_tol=0.05)
+    b.blank()
+    b.header(f"Size the steepener on {_long(E2)}: bump each bond 1 bp both ways", ["Value"])
+    b.target("u10", "10-year price, yield down 1 bp", bond_price(a, a - bp, 10), "num", "Reprice the bond, coupon unchanged",
+             _px("{y10:B}", "({y10:B}-{bp:B})", 20), abs_tol=0.0005)
+    b.target("w10", "10-year price, yield up 1 bp", bond_price(a, a + bp, 10), "num", "Same, other way",
+             _px("{y10:B}", "({y10:B}+{bp:B})", 20), abs_tol=0.0005)
+    b.target("u30", "30-year price, yield down 1 bp", bond_price(bq, bq - bp, 30), "num", "The 30-year has 60 coupons",
+             _px("{y30:B}", "({y30:B}-{bp:B})", 60), abs_tol=0.0005)
+    b.target("w30", "30-year price, yield up 1 bp", bond_price(bq, bq + bp, 30), "num", "Same, other way",
+             _px("{y30:B}", "({y30:B}+{bp:B})", 60), abs_tol=0.0005)
+    b.target("dv10", "10-year DV01 per 1m face (USD)", dv10, "num", "Half the price gap, scaled from 100 face to 1m",
+             "=({u10}-{w10})/2*10000", abs_tol=0.5)
+    b.target("dv30", "30-year DV01 per 1m face (USD)", dv30, "num", "Same for the 30-year", "=({u30}-{w30})/2*10000", abs_tol=0.5)
+    b.target("h", "30-year face to sell (millions)", hedge, "num", "Match the dollar risk of the 10-year leg",
+             "={face}*{dv10}/{dv30}", bold=True, abs_tol=0.02)
+    b.blank()
+    b.header(f"Full revaluation on {_long(M2)} (ignore accrued interest and the 12 days of roll)", ["Value"])
+    b.target("p10", "10-year price at the new yield", p10, "num", "Same bond, same coupon, new yield",
+             _px("{y10:B}", "{y10:C}", 20), abs_tol=0.0005)
+    b.target("p30", "30-year price at the new yield", p30, "num", "Same for the 30-year", _px("{y30:B}", "{y30:C}", 60), abs_tol=0.0005)
+    b.target("pl10", "P&L, long 10-year leg (USD)", pl10, "num", "Price change per 100, on your face", "={face}*10000*({p10}-100)", abs_tol=50)
+    b.target("pl30", "P&L, short 30-year leg (USD)", pl30, "num", "You are short, so a price rise costs you",
+             "=-{h}*10000*({p30}-100)", abs_tol=50)
+    b.target("ex", "Steepener P&L, full revaluation (USD)", exact, "num", "Both legs", "={pl10}+{pl30}", bold=True, abs_tol=50)
+    b.blank()
+    b.header("Was DV01 enough?", ["Value"])
+    b.target("est", "Steepener P&L estimated from DV01 (USD)", est, "num", "A DV01-neutral steepener earns its DV01 times the steepening",
+             "={face}*{dv10}*({sp:C}-{sp:B})", abs_tol=50)
+    b.target("gap", "Full revaluation less the DV01 estimate (USD)", exact - est, "num", "What did the linear estimate miss?",
+             "={ex}-{est}", bold=True, abs_tol=5)
+    b.resolve()
+
+    gap = exact - est
+    interp = Interpretation(
+        f"From {_long(E2)} to {_long(M2)} the 10-year fell {-d10:.0f} bp and the 30-year {-d30:.0f} bp, so 10s30s steepened "
+        f"from {(bq - a) * 1e4:.0f} to {(d - c) * 1e4:.0f} bp. Long 10m 10-years against {hedge:.2f}m short 30-years made about "
+        f"{exact:,.0f} dollars on full revaluation; DV01 alone said {est:,.0f}.",
+        "Long-end curve trades are sized in DV01, but the 30-year's convexity is large enough that desks check them by full revaluation.",
+        f"The gap of {gap:,.0f} dollars is convexity: the short 30-year gains price faster than DV01 says when yields fall, so a DV01-neutral steepener is short convexity.",
+        Health(f"10s30s {((d - c) - (bq - a)) * 1e4:+.0f} bp", "good" if exact > 0 else "watch"),
+        ["DV01-neutral is not convexity-neutral.", "In a big rally or sell-off the short long-bond leg drags the trade below the linear estimate."])
+    return Built(
+        "Real curve: a 10s30s steepener in a rally",
+        f"Official U.S. Treasury par yields, {_long(E2)} to {_long(M2)}. On {_long(E2)} you expect the long end to lag a rally, so you buy "
+        "10m face of the 10-year at par and sell 30-years against it, DV01-neutral. Measure DV01 by bumping each bond, mark the trade by full "
+        "revaluation, and find out what a DV01-only estimate misses. The position size was chosen for the exercise; every yield is official.",
+        b.cells, b.targets,
+        [{"title": "Why a long-bond trade needs full revaluation", "text": "A 30-year par bond has about twice the duration of a 10-year (14.7 against 7.8 on 3 Dec 2026) and about four and a half times the convexity (327 against 73). "
+          "Matching DV01 cancels a small parallel move, but in a 20 bp rally the short 30-year's price rises faster than its DV01 predicts. "
+          "Bumping the yield and repricing measures risk without a duration formula, which is how most risk systems do it."}],
+        [{"name": "Bond price, semiannual", "formula": "P = 100 (c/2) (1 - (1 + y/2)^(-n)) / (y/2) + 100 (1 + y/2)^(-n)"},
+         {"name": "Bumped DV01 per 1m", "formula": "DV01 = (P(y - 1bp) - P(y + 1bp)) / 2 x 10,000"},
+         {"name": "DV01-neutral hedge", "formula": "N_30 = N_10 x DV01_10 / DV01_30"}],
+        lambda _v: interp, [400, 130, 130],
+        [("snapshot", f"{meta['source']} fetched {meta['fetched_at']}, sha256 {meta['sha256'][:12]}")],
+    )
+
+
 REAL_RATES = [
     ("ust-flattener-dec26", "Real curve: hedge a 10-year with 2-years", "Fixed income", "Real curve hedge", p_ust_flattener),
+    ("ust-10s30s-dec26", "Real curve: a 10s30s steepener in a rally", "Fixed income", "Full revaluation", p_ust_steepener),
 ]
