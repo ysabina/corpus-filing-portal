@@ -76,7 +76,6 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   const [desk, setDesk] = useState<CareerNews[] | null>(null);
   const [lvl, setLvl] = useState<number | null>(null);
   const [season, setSeason] = useState<SeasonT | null>(null);
-  const [fxOpen, setFxOpen] = useState(true);
   // every section folds from its title; the choice is kept in this browser
   const [folded, setFolded] = useState<Set<string>>(new Set());
   useEffect(() => { try { setFolded(new Set(JSON.parse(localStorage.getItem("corpus.dash.folded") ?? "[]"))); } catch { /* ignore */ } }, []);
@@ -379,27 +378,7 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
             <button onClick={() => setLvl(null)} aria-label="Close" className="ml-2 text-[var(--muted)] hover:text-[var(--ink)]">×</button>
           </div>
         )}
-        {career && career.side_effects.length > 0 && (
-          <aside aria-label="Side effects of this career" className="fixed bottom-14 right-4 z-30 w-60 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 shadow-md">
-            <button onClick={() => setFxOpen((o) => !o)} aria-expanded={fxOpen} className="flex w-full items-center justify-between text-[12.5px] font-semibold">
-              <span>Side effects, {rank.name.toLowerCase()}</span><span className="text-[var(--muted)]">{fxOpen ? "Hide" : "Show"}</span>
-            </button>
-            {fxOpen && (
-              <ul className="mt-2 space-y-1.5">
-                {career.side_effects.map((f, i) => {
-                  const level = f.up ? Math.min(5, 1 + rank.i) : Math.min(5, 2 + Math.floor(rank.i * 0.6));
-                  return (
-                    <li key={f.label} className="fx-chip" style={{ animationDelay: `${i * 80}ms` }}>
-                      <span className="flex items-center justify-between text-[12.5px]"><span>{f.label}</span><span className={`text-[11px] ${f.up ? "text-[var(--pos)]" : "text-[var(--term-amber)]"}`}>{f.up ? "Upside" : "Cost"}</span></span>
-                      <span className="meter mt-0.5 block"><i style={{ width: `${level * 20}%`, background: f.up ? "var(--pos)" : "var(--term-amber)" }} /></span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </aside>
-        )}
-        <p className="mt-8 text-[12px] text-[var(--muted)]">Side effects are playful and grow with rank. XP = 10 × level per solved problem + 25 per case + best simulation scores ÷ 4. Educational only, not investment advice. Cases use fictional data.</p>
+        <p className="mt-8 text-[12px] text-[var(--muted)]">XP = 10 × level per solved problem + 25 per case + best simulation scores ÷ 4. Each career sets its own rank thresholds from the XP it can award. Educational only, not investment advice. Cases use fictional data.</p>
       </div>
     </div>
   );
