@@ -63,12 +63,12 @@ function Hair({ style, c }: { style: string; c: string }) {
   }
 }
 
-export function RankStrip({ ch, rank }: { ch: Character; rank: number }) {
+export function RankStrip({ ch, rank, at }: { ch: Character; rank: number; at?: number[] }) {
   return (
     <ol className="flex flex-wrap items-end gap-3" aria-label="Your character at each rank">
       {RANKS.map(([xp, label], i) => (
         <li key={label} className="flex flex-col items-center gap-1">
-          <span className={i === rank ? "av-now" : ""}><Avatar ch={ch} rank={i} size={i === rank ? 52 : 40} locked={i > rank} title={`${label}${i > rank ? `, unlocks at ${xp} XP` : ""}`} /></span>
+          <span className={i === rank ? "av-now" : ""}><Avatar ch={ch} rank={i} size={i === rank ? 52 : 40} locked={i > rank} title={`${label}${i > rank ? `, unlocks at ${at?.[i] ?? xp} career XP` : ""}`} /></span>
           <span className={`text-[11px] ${i === rank ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>{label === "Managing director" ? "MD" : label === "Vice president" ? "VP" : label}</span>
         </li>
       ))}

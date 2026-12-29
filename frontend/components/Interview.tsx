@@ -26,8 +26,7 @@ export default function Interview({ career, signedIn, onSignIn, onDone }: { care
     if (!voice || typeof window === "undefined" || !window.speechSynthesis) return;
     say(text, career.title);
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (q && !res) speak(q.text); }, [i, res]);
+   
   useEffect(() => () => { rec.current?.stop(); window.speechSynthesis?.cancel(); }, []);
 
   useEffect(() => {
@@ -88,7 +87,7 @@ export default function Interview({ career, signedIn, onSignIn, onDone }: { care
       <div key={q.id} className="rise mt-4 border-l-2 border-[var(--term-cyan)] pl-4">
         <p className="text-[12.5px] font-medium text-[var(--term-cyan)]">{KIND[q.kind]}</p>
         <p className="mt-1 max-w-2xl text-[16px] leading-snug">{q.text}</p>
-        <button onClick={() => speak(q.text)} className="mt-2 text-[12.5px] text-[var(--muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline">Hear it again</button>
+        <button onClick={() => speak(q.text)} className="mt-2 text-[12.5px] text-[var(--muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline">Read it aloud</button>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {supported ? (listening

@@ -9,7 +9,7 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], 
 
 export const metadata: Metadata = {
   title: "Corpus",
-  description: "Filing-to-lesson portal: statements built from SEC filings, every number traceable.",
+  description: "Real data. Real desks. Finance training on SEC filings and official market data, every number traceable.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

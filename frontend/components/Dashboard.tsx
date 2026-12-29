@@ -5,7 +5,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import Avatar, { RankStrip } from "@/components/Avatar";
 import Logo from "@/components/Logo";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
-import { markRank, RANKS, rankOf, seenRank, xpOf } from "@/lib/rank";
+import { careerRank, markRank, RANKS, seenRank, xpOf } from "@/lib/rank";
 import { careerEp, eapi, status as epStatus, type Season as SeasonT } from "@/lib/episodes";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerNews } from "@/lib/careers";
 import { authApi, cachedGet, type User } from "@/lib/http";
@@ -108,11 +108,11 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   const companies = new Set(Object.entries(prog).filter(([k, p]) => p?.solved && k.includes("@")).map(([k]) => k.split("@")[1])).size;
   const cases = careers.flatMap((c) => c.cases).filter((k) => solvedIds.has(caseKey(k.id))).length;
   const xp = xpOf(problems, careers, prog, sims);
-  const rank = rankOf(xp);
   useEffect(() => { if (problems.length && careers.length) logXp(xp); }, [xp, problems.length, careers.length]);
   const history = useMemo(() => xpHistory(prog, pmap, careers, getXpLog()), [prog, pmap, careers, xp]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = streak(prog);
   const career = careers.find((c) => c.id === mine) ?? null;
+  const rank = career ? careerRank(career, problems, prog, sims) : { i: 0, name: RANKS[0][1], xp: 0, max: 0, at: [0], next: undefined };
   const r = career ? readiness(career, prog, ivs[career.id]?.best) : null;
   const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best) : [];
   const next = career ? stops.find((s) => !s.done) : problems.find((p) => !solvedIds.has(p.id));
@@ -128,10 +128,11 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   // level-up: celebrate once when the rank rises past the highest one shown before
   useEffect(() => {
     if (!problems.length || !careers.length) return;
-    const seen = seenRank();
+    if (!career) return;
+    const seen = seenRank(career.id);
     if (seen >= 0 && rank.i > seen) setLvl(rank.i);
-    if (rank.i > seen) markRank(rank.i);
-  }, [rank.i, problems.length, careers.length]);
+    if (rank.i > seen) markRank(career.id, rank.i);
+  }, [rank.i, problems.length, careers.length, career]);
   useEffect(() => { if (lvl == null) return; const t = setTimeout(() => setLvl(null), 6000); return () => clearTimeout(t); }, [lvl]);
 
   // to-dos follow the chosen career: its next three roadmap stops are written into the list,
@@ -194,14 +195,20 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
           </div>
           <div className="flex items-center gap-6">
             <div className="text-right">
-              <p className="text-[12px] text-[var(--muted)]">Rank</p>
+              <p className="text-[12px] text-[var(--muted)]">Total XP</p>
+              <p className="text-[17px] font-bold"><span key={xp} className="num tick inline-block">{xp}</span></p>
+            </div>
+            {career ? (<>
+            <div className="text-right">
+              <p className="text-[12px] text-[var(--muted)]">{career.title.split(" (")[0]} rank</p>
               <p className="text-[17px] font-bold text-[var(--term-amber)]">{rank.name}</p>
             </div>
             <div className="w-40">
-              <p className="flex justify-between text-[12px] text-[var(--muted)]"><span><span key={xp} className="num tick inline-block text-[var(--ink)]">{xp}</span> XP</span>{rank.next && <span className="num">{rank.next[0]}</span>}</p>
-              <span className="meter mt-1 block"><i style={{ width: `${rank.next ? Math.max(2, ((xp - RANKS[rank.i][0]) / (rank.next[0] - RANKS[rank.i][0])) * 100) : 100}%` }} /></span>
-              <p className="mt-1 text-[11.5px] text-[var(--muted)]">{rank.next ? `${rank.next[0] - xp} XP to ${rank.next[1]}` : "Top rank"}</p>
-            </div>
+              <p className="flex justify-between text-[12px] text-[var(--muted)]"><span><span className="num text-[var(--ink)]">{rank.xp}</span> career XP</span>{rank.next && <span className="num">{rank.next[0]}</span>}</p>
+              <span className="meter mt-1 block"><i style={{ width: `${rank.next ? Math.max(2, ((rank.xp - rank.at[rank.i]) / Math.max(1, rank.next[0] - rank.at[rank.i])) * 100) : 100}%` }} /></span>
+              <p className="mt-1 text-[11.5px] text-[var(--muted)]">{rank.next ? `${rank.next[0] - rank.xp} XP to ${rank.next[1]}` : "Top rank"}</p>
+            </div></>) : (
+            <div className="text-right"><p className="text-[12px] text-[var(--muted)]">Rank</p><p className="text-[13px] text-[var(--muted)]">Pick a career to rank</p></div>)}
             <div className="text-right">
               <p className="text-[12px] text-[var(--muted)]">Streak</p>
               <p className="text-[17px] font-bold"><span className="num">{st}</span> day{st === 1 ? "" : "s"}</p>
@@ -219,9 +226,9 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
           <section aria-labelledby="looks" data-folded={folded.has("looks") || undefined} className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] py-5">
             <div>
               <h2 id="looks" role="button" tabIndex={0} aria-expanded={!folded.has("looks")} onClick={() => fold("looks")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("looks"); } }} className="fold-h text-[15px] font-semibold">Your {career.title.split(" (")[0].toLowerCase()} career</h2>
-              <p className="mt-1 max-w-sm text-[13px] text-[var(--ink-2)]">Each rank unlocks a new look. {rank.next ? `${rank.next[0] - xp} XP to ${rank.next[1]}.` : "You have every look."}</p>
+              <p className="mt-1 max-w-sm text-[13px] text-[var(--ink-2)]">Each rank unlocks a new look. {rank.next ? `${rank.next[0] - rank.xp} XP to ${rank.next[1]}.` : "You have every look."}</p>
             </div>
-            <RankStrip ch={career.character} rank={rank.i} />
+            <RankStrip ch={career.character} rank={rank.i} at={rank.at} />
             {epNow && (
               <button onClick={() => go("careers", career.id)} className="ep-card flex w-full items-center gap-4 overflow-hidden rounded-md border border-[var(--line)] text-left">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

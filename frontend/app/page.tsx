@@ -173,7 +173,7 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
           <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M3 5.5h18M12 5.5V20" /><path d="M5.5 10h4M5.5 13.5h3M14.5 10h4M14.5 13.5h4M14.5 17h2.5" strokeWidth="1.2" />
           </svg>
-          <div className="rail-label min-w-0"><div className="text-[16px] font-bold leading-none tracking-[-0.01em]">Corpus</div><div className="mt-0.5 whitespace-nowrap text-[11.5px] text-[var(--muted)]">Finance on real filings</div></div>
+          <div className="rail-label min-w-0"><div className="text-[16px] font-bold leading-none tracking-[-0.01em]">Corpus</div><div className="mt-0.5 whitespace-nowrap text-[11.5px] text-[var(--muted)]">Real data. Real desks.</div></div>
         </div>
         {NAV.map((n) => (
           <button key={n.id} onClick={() => go(n.id)} aria-current={view === n.id ? "page" : undefined}
@@ -199,7 +199,7 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
             </button>
           )}
           <div className="rail-label mt-3 space-y-2 px-2 text-[11px] leading-relaxed text-[var(--muted)]">
-            <p>Every number comes from a 10-K on SEC EDGAR. Fictional companies are labelled.</p>
+            <p>Every number comes from SEC filings or official Treasury, Fed and EIA data. Fictional data is labelled.</p>
             <p className="border-t border-[var(--line)] pt-2 text-[var(--ink-2)]">For learning only. Not investment advice.</p>
           </div>
           {isCollapsed && <p className="mb-2 text-center text-[10.5px] leading-tight text-[var(--ink-2)]" title="For learning only. Not investment advice.">Not advice</p>}

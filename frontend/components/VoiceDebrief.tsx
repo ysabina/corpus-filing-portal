@@ -21,7 +21,7 @@ export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: C
   const canHear = !!getRec();
 
   const say = (t: string) => { setTalking(true); speak(t, k.sim.md, () => setTalking(false)); };
-  useEffect(() => { const t = setTimeout(() => say(ask), 600); return () => { clearTimeout(t); hush(); rec.current?.stop(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { hush(); rec.current?.stop(); }, []);  
 
   function start() {
     const R = getRec(); if (!R) return;
@@ -42,7 +42,7 @@ export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: C
   async function send() {
     stop(); if (!text.trim()) return;
     setBusy(true); setErr(null);
-    try { const r = await capi.debrief(k.id, text.trim(), name); setRes(r); say(r.reply); }
+    try { const r = await capi.debrief(k.id, text.trim(), name); setRes(r); }
     catch (e) { setErr(e instanceof Error ? e.message : "The debrief is unavailable right now."); }
     finally { setBusy(false); }
   }
@@ -55,7 +55,7 @@ export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: C
           <h2 id="vd" className="text-[15px] font-semibold">Voice debrief with {md}</h2>
           <p className="mt-1 text-[14.5px] leading-relaxed">{ask}</p>
           <div className="mt-1 flex items-center gap-3 text-[12px] text-[var(--muted)]">
-            {talking ? <span className="speaking" aria-label={`${first} is speaking`}><i /><i /><i /></span> : <button onClick={() => say(ask)} className="hover:text-[var(--ink)]">Play again</button>}
+            {talking ? <span className="speaking" aria-label={`${first} is speaking`}><i /><i /><i /></span> : <button onClick={() => say(ask)} className="hover:text-[var(--ink)]">Play aloud</button>}
           </div>
         </div>
       </div>
@@ -82,7 +82,7 @@ export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: C
             <div><h3 className="font-semibold text-[var(--pos)]">You covered</h3><ul className="mt-1 space-y-0.5 text-[var(--ink-2)]">{res.covered.length ? res.covered.map((c) => <li key={c}>{c}</li>) : <li>Nothing yet</li>}</ul></div>
             <div><h3 className="font-semibold text-[var(--term-amber)]">Next time add</h3><ul className="mt-1 space-y-0.5 text-[var(--ink-2)]">{res.missing.length ? res.missing.map((c) => <li key={c}>{c}</li>) : <li>Nothing, well done</li>}</ul></div>
           </div>
-          <button onClick={() => { setRes(null); setText(""); say(ask); }} className="mt-3 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">Try the explanation again</button>
+          <button onClick={() => { setRes(null); setText(""); }} className="mt-3 text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">Try the explanation again</button>
         </div>
       )}
     </section>

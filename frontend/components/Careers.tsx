@@ -16,7 +16,7 @@ import Simulation from "@/components/Simulation";
 import { getCareer, getName, setCareer } from "@/lib/me";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerSpec, type CaseSpec } from "@/lib/careers";
 import { loadProgress, papi, type ProblemMeta } from "@/lib/problems";
-import { rankOf, xpOf } from "@/lib/rank";
+import { careerRank } from "@/lib/rank";
 
 const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-side", "Corporate", "Risk"];
 
@@ -62,7 +62,8 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   if (open) return <ProblemWorkspace key={open} id={open} kpiMinutes={openMin} onBack={() => { setOpen(null); setOpenMin(30); }} onSolved={() => setTick((t) => t + 1)} backLabel={spec?.title ?? "Careers"} />;
   if (study) return <CaseWorkspace key={study} id={study} signedIn={signedIn} onSignIn={onSignIn} onBack={() => { setStudy(null); setTick((t) => t + 1); }} titles={new Map([...problems].map(([k, v]) => [k, v.title]))} />;
 
-  const rank = rankOf(xpOf([...problems.values()], list, prog, sims)).i;
+  const rankFor = (c: CareerMeta) => careerRank(c, [...problems.values()], prog, sims).i;
+  const rank = spec ? rankFor(spec as unknown as CareerMeta) : 0;
   const shown = (mine && !more ? list.filter((c) => c.id === mine) : list).filter((c) => mkt === "all" || c.market_side === mkt || c.market_side === "both");
   const groups = DEPTS.map((d) => [d, shown.filter((c) => c.department === d)] as const).filter(([, cs]) => cs.length);
   const r = spec ? readiness(spec, prog, ivs[spec.id]?.best) : null;
@@ -91,7 +92,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                   <li key={c.id}>
                     <button onClick={() => { setSel(c.id); setTab("episodes"); }} aria-current={sel === c.id ? "true" : undefined}
                       className={`flex w-full items-center gap-3 border-l-2 px-4 py-2 text-left ${sel === c.id ? "border-[var(--accent)] bg-[var(--hover)]" : "border-transparent hover:bg-[var(--hover)]"}`}>
-                      <Avatar ch={c.character} rank={c.id === mine ? rank : 0} size={30} title={c.title} />
+                      <Avatar ch={c.character} rank={rankFor(c)} size={30} title={c.title} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13.5px] font-medium leading-snug">{c.title}{c.id === mine && <span className="ml-1.5 text-[11px] text-[var(--pos)]">Yours</span>}</span>
                         <span className="mt-1 flex items-center gap-2">
@@ -126,7 +127,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
           {!spec ? <p className="text-[14px] text-[var(--muted)]">Loading…</p> : (
             <div key={spec.id} className="rise">
               <div className="flex items-center gap-4">
-                <span className={mine === spec.id ? "av-now" : ""}><Avatar ch={spec.character} rank={mine === spec.id ? rank : 0} size={60} title={`${spec.title} character`} /></span>
+                <span className={mine === spec.id ? "av-now" : ""}><Avatar ch={spec.character} rank={rank} size={60} title={`${spec.title} character`} /></span>
                 <div>
                   <p className="text-[13px] font-medium text-[var(--term-cyan)]">{spec.department ? `${spec.department}, ` : ""}{spec.where}</p>
                   <h2 className="display mt-1 text-[31px]">{spec.title}</h2>
@@ -149,7 +150,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
               </div>
               <div className="pt-5">
                 {tab === "episodes" && (
-                  <Season career={spec} name={getName()} rank={mine === spec.id ? rank : 0} solved={solvedIds}
+                  <Season career={spec} name={getName()} rank={rank} solved={solvedIds}
                     onTask={(t) => { if (t.kind === "case") setSim(spec.cases.find((c) => c.id === t.id) ?? null); else setOpen(t.id); }} />
                 )}
                 {tab === "map" && r && (
@@ -159,7 +160,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                         ? <span className="text-[13px] text-[var(--pos)]">This is your chosen career. It shows on your dashboard.</span>
                         : <button onClick={() => { setCareer(spec.id); setMine(spec.id); setMore(false); }} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">Make this my career</button>}
                     </div>
-                    <Roadmap name={getName()} ch={spec.character} rank={mine === spec.id ? rank : 0} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best)}
+                    <Roadmap name={getName()} ch={spec.character} rank={rank} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best)}
                       onOpen={(st) => st.kind === "skill" ? setOpen(st.target) : st.kind === "case" ? setSim(spec.cases.find((c) => c.id === st.target) ?? null) : setTab("interview")} />
                   </div>
                 )}
