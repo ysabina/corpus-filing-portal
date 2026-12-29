@@ -17,7 +17,7 @@ export type TradeRes = { correct: boolean; net: number; why?: string; answer?: n
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 export type ChatRes = { reply: string; resolved: boolean; scripted: boolean };
 
-export type Theory = { points: string[]; formulas: { name: string; tex: string }[]; mistakes: string[]; read: { name: string; url: string }[] };
+export type Theory = { points: string[]; formulas: { name: string; tex: string; where?: string | null }[]; mistakes: string[]; read: { name: string; url: string }[] };
 export type Objective = { id: string; title: string; side: Side; tier: Tier; minutes: number; cases: string[]; study: string | null; why: string;
   case_titles: Record<string, string>; study_title?: string; theory?: Theory };
 export type Objectives = { career: string; side: Side; mastery: number; kpis: { id: string; label: string; threshold: string }[];

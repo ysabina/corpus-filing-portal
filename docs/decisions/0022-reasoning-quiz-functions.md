@@ -28,3 +28,5 @@ Alternatives: a site-wide news feed (not career specific); a ticker (rejected: d
 ## Addendum, 29 Dec: symbol notes
 
 Each reference formula carries a short "where" line naming every symbol (`challenges/tex.py`, `WHERE`), shown under the formula in the sidebar, the pop-out and the full view. A test requires a note for every formula. The forward-rate formula is now shown in its annualised form, raised to 1/(n - m); the task only uses one-year forwards, so its answers are unchanged.
+
+The study guide (career Theory tab) uses the same notes. The rates pricing card adds the bootstrap (spot from par) and annualised forward formulas, and a test requires a note on every theory formula.

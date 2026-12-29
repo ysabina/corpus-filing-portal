@@ -56,3 +56,12 @@ def test_every_career_has_a_watch_playbook():
 def test_every_formula_with_tex_has_symbol_notes():
     from corpus.challenges.tex import TEX, WHERE
     assert set(TEX) <= set(WHERE), sorted(set(TEX) - set(WHERE))
+
+
+def test_every_theory_formula_has_symbol_notes():
+    from corpus.careers.objectives import THEORY
+    names = {f["name"] for v in THEORY.values() for f in v["formulas"]}
+    assert {"Spot from par (bootstrap)", "Forward rate"} <= names
+    for v in THEORY.values():
+        for f in v["formulas"]:
+            assert f["where"], f["name"]

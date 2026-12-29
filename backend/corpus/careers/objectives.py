@@ -93,14 +93,42 @@ UST = {"name": "U.S. Treasury daily par yield curve", "url": "https://home.treas
 EIA_FUT = {"name": "EIA NYMEX futures prices", "url": "https://www.eia.gov/dnav/pet/pet_pri_fut_s1_d.htm"}
 
 
+# What each symbol means, keyed by formula name. Display only.
+WHERE: dict[str, str] = {
+    "Bond price": "P: price per 100 face. c: coupon per period, per 100 face. y: yield per period. n: periods to maturity.",
+    "Modified duration": "D_mod: modified duration. P: price. ∂P/∂y: change in price per unit change in yield.",
+    "Spot from par (bootstrap)": "s_n: n-year spot (zero) rate. c_n: n-year par yield, used as the coupon. s_t: spot rates already found for earlier years. Solve one maturity at a time.",
+    "Forward rate": "f_(m,n): annual rate agreed today for borrowing from year m to year n. s_m, s_n: m and n-year spot rates. The power 1/(n - m) annualises it; it is 1 for a one-year forward.",
+    "DV01": "DV01: dollar change for a 1bp move in yield. D_mod: modified duration. P: price. 0.0001: one basis point.",
+    "Hedge ratio": "N: face of the position. N_hedge: face of the hedge. DV01_pos, DV01_hedge: DV01 per unit face of each.",
+    "Carry": "y: bond yield. r_repo: repo rate paid to finance it.",
+    "Break-even": "Δy*: yield rise that wipes out carry and roll. roll: gain from rolling down the curve. D_mod: modified duration.",
+    "Cross rate": "Each pair is units of the second currency per one of the first, so the dollars cancel.",
+    "Log split": "a, b: percentage moves of the two dollar legs. c: move in the cross. Log returns add; percentages do not.",
+    "Log return": "r_t: log return on day t. S_t, S_(t-1): rate today and yesterday.",
+    "Parametric VaR": "VaR: one-day loss not exceeded 99% of the time. z_0.99: 2.326. σ_d: daily volatility. N: notional.",
+    "Annualise": "σ_a: annual volatility. σ_d: daily volatility. 252: trading days a year.",
+    "3:2:1 crack": "G: gasoline. D: diesel (heating oil). C: crude. All in $/bbl.",
+    "Hedged P&L": "Π: P&L after the hedge. ΔP_cargo: change in the physical price. ΔF_hedge: change in the hedge future. What is left is basis.",
+    "Roll yield": "F_1, F_2: front and second-month futures. 12: monthly to annual. Positive in backwardation.",
+    "VWAP": "p_i, v_i: price and volume of each trade.",
+    "Shortfall": "IS: implementation shortfall. s: +1 for a buy, -1 for a sell. p bar: average fill. p_0: arrival price. p_c: close. q: shares filled. Q: order size.",
+    "Contracts": "N: futures contracts. V: portfolio value. β: portfolio beta. F: futures price. m: contract multiplier.",
+    "Alpha": "α: return not explained by the market. r_p: portfolio return. β: beta. r_m: market (index) return.",
+    "Z-score": "z: standard deviations from the mean. R_t: today's price ratio. R bar, s_R: mean and standard deviation of the ratio.",
+}
+
+
 def _t(points, formulas, mistakes, read=()):
-    return {"points": points, "formulas": [{"name": n, "tex": t} for n, t in formulas], "mistakes": mistakes, "read": list(read)}
+    return {"points": points, "formulas": [{"name": n, "tex": t, "where": WHERE.get(n)} for n, t in formulas], "mistakes": mistakes, "read": list(read)}
 
 
 THEORY: dict[str, dict] = {
     "rt-price": _t(["A bond's price is its cash flows discounted at the yield.", "Modified duration is the percentage price change per unit change in yield.",
                     "Bootstrapping turns par yields into zero rates one maturity at a time."],
-                   [("Bond price", r"P = \sum_{t=1}^{n} \frac{c}{(1+y)^t} + \frac{100}{(1+y)^n}"), ("Modified duration", r"D_{mod} = -\frac{1}{P}\frac{\partial P}{\partial y}")],
+                   [("Bond price", r"P = \sum_{t=1}^{n} \frac{c}{(1+y)^t} + \frac{100}{(1+y)^n}"), ("Modified duration", r"D_{mod} = -\frac{1}{P}\frac{\partial P}{\partial y}"),
+                    ("Spot from par (bootstrap)", r"1 = \sum_{t=1}^{n-1} \frac{c_n}{(1+s_t)^t} + \frac{1 + c_n}{(1+s_n)^n}"),
+                    ("Forward rate", r"f_{m,n} = \left(\frac{(1+s_n)^n}{(1+s_m)^m}\right)^{\frac{1}{n-m}} - 1")],
                    ["Mixing annual and semiannual compounding.", "Reading duration as years to maturity."], [UST]),
     "rt-hedge": _t(["Hedge in DV01, not face value: a 2-year moves far less per bp than a 10-year.", "DV01-neutral removes parallel risk and leaves curve (slope) risk.",
                     "A long 10s, short 2s position is a flattener."],

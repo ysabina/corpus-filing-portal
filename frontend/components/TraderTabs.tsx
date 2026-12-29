@@ -114,7 +114,7 @@ export function Theory({ cid }: { cid: string }) {
             <h3 className="mt-1 text-[15px] font-semibold">{o.title}</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-[13.5px] leading-relaxed">{o.theory!.points.map((p) => <li key={p}>{p}</li>)}</ul>
             <div className="mt-3 space-y-2 rounded-md bg-[var(--bg)] p-3">{o.theory!.formulas.map((f) => (
-              <div key={f.name}><div className="text-[11.5px] font-semibold text-[var(--muted)]">{f.name}</div><div className="overflow-x-auto text-[13px]"><Tex tex={f.tex} plain={f.tex} display /></div></div>))}</div>
+              <div key={f.name}><div className="text-[11.5px] font-semibold text-[var(--muted)]">{f.name}</div><div className="overflow-x-auto text-[13px]"><Tex tex={f.tex} plain={f.tex} display /></div>{f.where && <p className="mt-0.5 text-[12px] leading-snug text-[var(--muted)]">{f.where}</p>}</div>))}</div>
             <p className="mt-3 text-[12px] font-semibold text-[var(--bad)]">Common mistakes</p>
             <ul className="mt-0.5 space-y-0.5 text-[13px] text-[var(--ink-2)]">{o.theory!.mistakes.map((m) => <li key={m}>{m}</li>)}</ul>
             {o.theory!.read.length > 0 && <p className="mt-3 text-[12.5px]">Read: {o.theory!.read.map((r, i) => <span key={r.url}>{i > 0 && ", "}<a href={r.url} target="_blank" rel="noopener noreferrer" className="text-[var(--accent-ink)] underline underline-offset-2">{r.name}</a></span>)}</p>}
