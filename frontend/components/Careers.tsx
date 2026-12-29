@@ -166,8 +166,8 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial, op
                         ? <span className="text-[13px] text-[var(--pos)]">This is your chosen career. It shows on your dashboard.</span>
                         : <button onClick={() => { setCareer(spec.id); setMine(spec.id); setMore(false); }} className="h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">Make this my career</button>}
                     </div>
-                    <Roadmap name={getName()} ch={spec.character} rank={rank} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best)}
-                      onOpen={(st) => st.kind === "skill" ? setOpen(st.target) : st.kind === "case" ? setSim(spec.cases.find((c) => c.id === st.target) ?? null) : setTab("interview")} />
+                    <Roadmap name={getName()} ch={spec.character} rank={rank} stops={stopsFor(spec, prog, problems, ivs[spec.id]?.best, studies)}
+                      onOpen={(st) => st.kind === "skill" ? setOpen(st.target) : st.kind === "case" ? setSim(spec.cases.find((c) => c.id === st.target) ?? null) : st.kind === "study" ? setStudy(st.target) : setTab("interview")} />
                   </div>
                 )}
                 {tab === "job" && r && <Job spec={spec} problems={problems} solved={solvedIds} missing={r.missing} onOpen={setOpen} onCases={() => setTab("cases")} />}

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Avatar, { RankStrip } from "@/components/Avatar";
 import Logo from "@/components/Logo";
-import Roadmap, { stopsFor } from "@/components/Roadmap";
+import Roadmap, { stopsFor, type StudyMeta } from "@/components/Roadmap";
+import { sapi } from "@/lib/studies";
 import { careerRank, markRank, RANKS, seenRank, xpOf } from "@/lib/rank";
 import { careerEp, eapi, status as epStatus, type Season as SeasonT } from "@/lib/episodes";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerNews } from "@/lib/careers";
@@ -113,7 +114,9 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   const career = careers.find((c) => c.id === mine) ?? null;
   const rank = career ? careerRank(career, problems, prog, sims) : { i: 0, name: RANKS[0][1], xp: 0, max: 0, at: [0], next: undefined };
   const r = career ? readiness(career, prog, ivs[career.id]?.best) : null;
-  const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best) : [];
+  const [studies, setStudies] = useState<StudyMeta[]>([]);
+  useEffect(() => { setStudies([]); if (mine) sapi.list(mine).then((r) => setStudies(r.studies)).catch(() => undefined); }, [mine]);
+  const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best, studies) : [];
   const next = career ? stops.find((s) => !s.done) : problems.find((p) => !solvedIds.has(p.id));
   useEffect(() => { setSeason(null); if (mine) eapi.season(mine).then(setSeason).catch(() => undefined); }, [mine]);
   const epNow = (() => {
@@ -271,7 +274,7 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
             {career && r && <span className="text-[13px] text-[var(--ink-2)]"><span className="num font-bold text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}</span>}
           </div>
           {career
-            ? <div className="mt-3"><Roadmap name={name} ch={career.character} rank={rank.i} stops={stops} onOpen={(s) => (s.kind === "skill" ? go("problems", s.target) : go("careers", career.id))} /></div>
+            ? <div className="mt-3"><Roadmap name={name} ch={career.character} rank={rank.i} stops={stops} onOpen={(s) => (s.kind === "skill" ? go("problems", s.target) : s.kind === "study" ? (window.location.href = `/?view=careers&career=${career.id}&study=${s.target}`) : s.kind === "case" ? (window.location.href = `/?view=careers&career=${career.id}&sim=${s.target}`) : go("careers", career.id))} /></div>
             : <ul className="mt-3 flex flex-wrap gap-2">{careers.map((c) => <li key={c.id}><button onClick={() => go("careers", c.id)} className="h-8 rounded-md border border-[var(--line)] px-3 text-[13px] hover:border-[var(--accent)] hover:bg-[var(--hover)]">{c.title}</button></li>)}</ul>}
         </section>
 

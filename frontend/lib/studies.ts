@@ -37,3 +37,8 @@ export const sapi = {
   write: (id: string, stage: string, fields: Record<string, string>) =>
     request<WriteRes>(`/v1/studies/${id}/write`, { method: "POST", body: JSON.stringify({ stage, fields }) }),
 };
+
+// Stage progress per study, written by the case-study view and read by the roadmap.
+const PKEY = "corpus.studyprog.v1";
+export const studyProg = (id: string): { n: number; total: number } | undefined => { try { return JSON.parse(localStorage.getItem(PKEY) || "{}")[id]; } catch { return undefined; } };
+export const saveStudyProg = (id: string, n: number, total: number) => { try { const a = JSON.parse(localStorage.getItem(PKEY) || "{}"); a[id] = { n, total }; localStorage.setItem(PKEY, JSON.stringify(a)); } catch { /* full */ } };

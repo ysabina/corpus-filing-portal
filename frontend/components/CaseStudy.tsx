@@ -4,7 +4,7 @@
 // Every number and answer key comes from the server; this screen only records what the learner does.
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { emptyState, loadStudy, sapi, saveStudy, type ChartTask, type SQ, type Stage, type StudySpec, type StudyState, type WriteRes } from "@/lib/studies";
+import { emptyState, loadStudy, sapi, saveStudy, type ChartTask, type SQ, type Stage, type StudySpec, type StudyState, type WriteRes, saveStudyProg } from "@/lib/studies";
 
 const COLORS = ["var(--accent)", "var(--term-amber)", "var(--input-blue)", "var(--good)"];
 const axis = { stroke: "var(--muted)", tick: { fontSize: 11, fill: "var(--muted)" } } as const;
@@ -29,6 +29,7 @@ export default function CaseStudy({ id, signedIn, solved, titles, onOpenProblem,
     if (s.key === "present") return !!st.passed.present && !!st.results[s.decision.id]?.correct;
     return !!st.passed[s.key];
   };
+  useEffect(() => { if (stages.length) saveStudyProg(id, stages.filter((_, i) => passed(i)).length, stages.length); }); // stage count for the roadmap
   const unlocked = (i: number) => stages.slice(0, i).every((_, j) => passed(j));
   useEffect(() => { const first = stages.findIndex((_, i) => !passed(i)); if (first > 0) setCur(first); }, [spec]); // eslint-disable-line react-hooks/exhaustive-deps
 
