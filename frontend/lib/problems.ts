@@ -2,7 +2,7 @@ import { cachedGet, request } from "./http";
 
 export type Coverage = number | null;
 export type PCompany = { cik: string; name: string; ticker: string | null; is_synthetic: boolean };
-export type ProblemMeta = { id: string; title: string; difficulty: "Easy" | "Medium" | "Hard" | "Expert" | "Professional"; track: string; pattern: string; fictional: boolean; unlocks: string; company: PCompany | null; data_coverage: Coverage };
+export type ProblemMeta = { id: string; title: string; difficulty: "Easy" | "Medium" | "Hard" | "Expert" | "Professional"; track: string; pattern: string; fictional: boolean; unlocks: string; company: PCompany | null; data_coverage: Coverage; concept?: string; area?: string; area_label?: string; skill?: string; tests?: string };
 export type CellSpec = { v: string | number | null; kind: "label" | "section" | "header" | "note" | "given" | "target"; fmt?: string; bold?: boolean; source?: Record<string, string | number> | null };
 export type ProblemSpec = Omit<ProblemMeta, "company"> & {
   company: PCompany;

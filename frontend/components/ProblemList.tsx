@@ -18,6 +18,8 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
   const [ranking, setRanking] = useState<{ ticker: string; name: string; coverage: number }[]>([]);
   const [prog, setProg] = useState<Record<string, Progress & { via?: string }>>({});
   const [track, setTrack] = useState<string>("All");
+  const [by, setBy] = useState<"area" | "level">("area");
+  const [skill, setSkill] = useState("all");
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -40,7 +42,9 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
   }, [tick]);
 
   const tracks = useMemo(() => ["All", ...new Set(items.map((i) => i.track))], [items]);
-  const shown = items.filter((i) => track === "All" || i.track === track);
+  const SKILL: Record<string, string> = { measure: "Measure", value: "Value", size: "Size", diagnose: "Diagnose", decide: "Decide" };
+  const shown = items.filter((i) => (track === "All" || i.track === track) && (skill === "all" || i.skill === skill));
+  const areas = useMemo(() => [...new Map(items.filter((i) => i.area).map((i) => [i.area!, i.area_label!])).entries()], [items]);
   const solved = items.filter((i) => prog[i.id]?.solved).length;
   const next = items.find((i) => !prog[i.id]?.solved);
 
@@ -83,7 +87,17 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
         {/* one list, grouped by level; each group says which company it runs on, once */}
         <div className="mt-7 flex items-center gap-3">
           <h2 className="text-[13px] font-semibold">All problems</h2>
-          <label className="ml-auto flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
+          <div role="radiogroup" aria-label="Group by" className="ml-auto flex h-8 items-center rounded-md border border-[var(--line)] p-0.5 text-[12.5px]">
+            {([["area", "By knowledge"], ["level", "By level"]] as const).map(([k, l]) => (
+              <button key={k} role="radio" aria-checked={by === k} onClick={() => setBy(k)} className={`h-full rounded px-2.5 ${by === k ? "bg-[var(--accent)] font-semibold text-[var(--surface)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{l}</button>))}
+          </div>
+          <label className="flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
+            Skill
+            <select value={skill} onChange={(e) => setSkill(e.target.value)} className="h-8 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]">
+              <option value="all">All</option>{Object.entries(SKILL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
             Track
             <select value={track} onChange={(e) => setTrack(e.target.value)} className="h-8 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-[13px] text-[var(--ink)]">
               {tracks.map((t) => <option key={t}>{t}</option>)}
@@ -95,7 +109,38 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
         {loading && <p className="mt-4 text-[13px] text-[var(--muted)]">Loading problems…</p>}
         {!loading && !err && shown.length === 0 && <p className="mt-4 text-[13px] text-[var(--muted)]">No problems in this track. Choose All to see every problem.</p>}
 
-        <div key={track} className="stagger mt-2">
+        {by === "area" && <div key={`a${track}${skill}`} className="stagger mt-2">
+          {areas.map(([a, label], gi) => {
+            const rows = shown.filter((p) => p.area === a).sort((x, y) => LEVEL[x.difficulty] - LEVEL[y.difficulty]);
+            if (!rows.length) return null;
+            const done = rows.filter((p) => prog[p.id]?.solved).length;
+            return (
+              <section key={a} style={{ "--i": gi } as React.CSSProperties} className="mt-5">
+                <header className="flex items-baseline gap-2 border-b border-[var(--line)] pb-1.5">
+                  <h3 className="text-[13.5px] font-semibold">{label}</h3>
+                  <span className="num ml-auto text-[12px] text-[var(--muted)]">{done}/{rows.length}</span>
+                </header>
+                <ul>
+                  {rows.map((p) => { const pr = prog[p.id]; return (
+                    <li key={p.id}>
+                      <button onClick={() => onOpen(p.id)} className="grid w-full grid-cols-[20px_1fr_auto] items-center gap-3 border-b border-[var(--line)] py-2.5 text-left hover:bg-[var(--hover)]">
+                        <Status pr={pr} />
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{p.title}</span>
+                          <span className="block text-[12px] text-[var(--muted)]">Tests: {p.tests ?? p.pattern}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[11.5px]">
+                          {p.skill && <span className="rounded-full border border-[var(--line-strong)] px-1.5 py-px text-[var(--ink-2)]">{SKILL[p.skill]}</span>}
+                          <span className="num text-[var(--muted)]">L{LEVEL[p.difficulty]}</span>
+                        </span>
+                      </button>
+                    </li>); })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>}
+        {by === "level" && <div key={track} className="stagger mt-2">
           {DIFFS.map((d, gi) => {
             const rows = shown.filter((p) => p.difficulty === d);
             if (!rows.length) return null;
@@ -131,7 +176,7 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
               </section>
             );
           })}
-        </div>
+        </div>}
       </div>
     </div>
   );

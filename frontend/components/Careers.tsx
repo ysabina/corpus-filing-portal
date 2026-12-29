@@ -1,7 +1,7 @@
 "use client";
 
 import { ResizeBar, usePanelSize } from "@/components/Resize";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import Season from "@/components/Episodes";
 import CaseWorkspace from "@/components/CaseWorkspace";
@@ -22,7 +22,7 @@ const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-sid
 
 type Tab = "episodes" | "studies" | "tasks" | "theory" | "watch" | "drills" | "map" | "job" | "cases" | "interview";
 
-export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null }) {
+export default function Careers({ tick, setTick, signedIn, onSignIn, initial, openStudy, openSim }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null; openStudy?: string | null; openSim?: string | null }) {
   const [list, setList] = useState<CareerMeta[]>([]);
   const [sel, setSel] = useState<string | null>(initial ?? null);
   const [spec, setSpec] = useState<CareerSpec | null>(null);
@@ -49,6 +49,12 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   }, []);
   useEffect(() => { if (sel) { setSpec(null); capi.get(sel).then(setSpec).catch(() => setErr("This career did not load.")); } }, [sel]);
   useEffect(() => { if (initial) setSel(initial); }, [initial]);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !spec || spec.id !== initial) return;
+    if (openSim) { const k = spec.cases.find((c) => c.id === openSim); if (k) { opened.current = true; setSim(k); } }
+    if (openStudy && studies.some((x) => x.id === openStudy)) { opened.current = true; setStudy(openStudy); }
+  }, [spec, studies, initial, openSim, openStudy]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const prog = useMemo(() => loadProgress(), [tick, open]);

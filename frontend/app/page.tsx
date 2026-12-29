@@ -107,6 +107,7 @@ export default function App() {
 function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: User | null; onAccount: (u: User) => void; tick: number; setTick: React.Dispatch<React.SetStateAction<number>>; onSignIn: () => void; onSignOut: () => void }) {
   const [view, setView] = useState<View>("dashboard");
   const [careerSel, setCareerSel] = useState<string | null>(null);
+  const [careerOpen, setCareerOpen] = useState<{ study: string | null; sim: string | null }>({ study: null, sim: null });
   const [problem, setProblem] = useState<string | null>(null);
   // a company opened from the market strip
   const [openCik, setOpenCik] = useState<{ cik: string; n: number } | null>(null);
@@ -129,6 +130,7 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
     const p = q.get("problem");
     if (p) { setView("problems"); setProblem(p); }
     if (q.get("cik") || q.get("sheet")) setView("workbook");
+    if (q.get("career")) { setView("careers"); setCareerSel(q.get("career")); setCareerOpen({ study: q.get("study"), sim: q.get("sim") }); }
     const saved = localStorage.getItem("corpus.rail.collapsed");
     setCollapsed(saved === null ? window.innerWidth < 1100 : saved === "1");
     api.companies().then((r) => setCompanies(r.companies)).catch(() => undefined);
@@ -223,7 +225,7 @@ function Shell({ user, onAccount, tick, setTick, onSignIn, onSignOut }: { user: 
                 onBack={() => { setDir("back"); setPicProblem(null); }} onSolved={() => setTick((t) => t + 1)} />
             : <Picture companies={companies} tick={tick} onOpen={(id, cik) => { setDir("fwd"); setPicProblem({ id, cik }); }} />)}
           {view === "dashboard" && <Dashboard tick={tick} signedIn={!!user} account={user} onAccount={onAccount} go={(v, arg) => { go(v); if (v === "problems" && arg) setProblem(arg); if (v === "careers") setCareerSel(arg ?? null); }} />}
-          {view === "careers" && <Careers tick={tick} setTick={setTick} signedIn={!!user} onSignIn={onSignIn} initial={careerSel} />}
+          {view === "careers" && <Careers tick={tick} setTick={setTick} signedIn={!!user} onSignIn={onSignIn} initial={careerSel} openStudy={careerOpen.study} openSim={careerOpen.sim} />}
           {view === "own" && <Own />}
           {view === "toolkit" && <div className="h-full bg-[var(--surface)]"><Toolkit companyFcf={null} /></div>}
         </div>

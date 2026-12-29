@@ -324,9 +324,46 @@ def make_app(database_url: str | None = None) -> FastAPI:
     @app.get("/v1/problems")
     def problems(as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
         ranked = ch.data_scores(s, as_of)
-        return {"problems": ch.catalogue_list(s, as_of),
+        from corpus.learning import reasoning as rz
+        items = ch.catalogue_list(s, as_of)
+        for it in items:
+            cid = rz.concept_of(BY_ID[it["id"]].pattern) if it.get("id") in BY_ID else None
+            if cid:
+                c = rz.CONCEPTS[cid]
+                it |= {"concept": cid, "area": c["area"], "area_label": rz.AREAS[c["area"]], "skill": c["skill"], "tests": c["tests"]}
+        return {"problems": items, "areas": rz.AREAS, "skills": rz.SKILLS,
                 "data_ranking": [{"ticker": e.ticker, "name": e.name, "coverage": n / t} for e, n, t in ranked],
                 "notice": NOTICE}
+
+    class ReasonCheck(BaseModel):
+        part: str = Field(max_length=40, pattern=r"^(frame|choose|[a-z-]+:\d)$")
+        choice: int = Field(ge=0, le=9)
+
+    @app.get("/v1/problems/{pid}/reasoning")
+    def problem_reasoning(pid: str):
+        from corpus.learning import reasoning as rz
+        cid = rz.concept_of(BY_ID[pid].pattern) if pid in BY_ID else None
+        if not cid:
+            raise ApiError(404, "no_reasoning", f"No reasoning for {pid}")
+        return rz.public(cid)
+
+    @app.get("/v1/problems/{pid}/quiz")
+    def problem_quiz(pid: str, seed: int = 0):
+        from corpus.learning import reasoning as rz
+        cid = rz.concept_of(BY_ID[pid].pattern) if pid in BY_ID else None
+        if not cid:
+            raise ApiError(404, "no_reasoning", f"No quiz for {pid}")
+        return {"concept": cid, "area_label": rz.AREAS[rz.CONCEPTS[cid]["area"]], "questions": rz.quiz(cid, seed)}
+
+    @app.post("/v1/reasoning/{cid}/check")
+    def reasoning_check(cid: str, body: ReasonCheck):
+        from corpus.learning import reasoning as rz
+        if cid not in rz.CONCEPTS:
+            raise ApiError(404, "no_concept", f"No concept {cid}")
+        try:
+            return rz.check(cid, body.part, body.choice)
+        except (KeyError, IndexError, ValueError):
+            raise ApiError(400, "bad_part", "Unknown question") from None
 
     def load_problem(pid: str, as_of: date, cik: str | None, s: Session, quote_id: int | None = None):
         if pid not in BY_ID:

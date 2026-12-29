@@ -9,6 +9,9 @@ import Grid, { type Selection } from "@/components/Grid";
 import LineScene from "@/components/LineScene";
 import Tex from "@/components/Tex";
 import Modal from "@/components/Modal";
+import Analyze from "@/components/Analyze";
+import FnHelp from "@/components/FnHelp";
+import QuizNext from "@/components/QuizNext";
 import { ApiError, filingUrl } from "@/lib/api";
 import { display, Evaluator, isErr, parseAddr, toAddr, type Val } from "@/lib/formula";
 import { useHistory, useUndoKeys } from "@/lib/undo";
@@ -24,6 +27,10 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource;
     dock?: DockTab[]; dockTab?: string; onDockTab?: (k: string) => void; top?: ReactNode; kpiMinutes?: number; noHints?: boolean; onGraded?: (g: GradeRes) => void }) {
   const t0 = useRef(Date.now());
+  const [unlocked, setUnlocked] = useState(true);
+  const [quizOpen, setQuizOpen] = useState(false);
+  useEffect(() => { if (!unlocked) setBriefOpen(true); }, [unlocked]);  
+  const [fnOpen, setFnOpen] = useState(false);
   const [tabOwn, setTabOwn] = useState(dock?.length ? dock[0].key : "assistant");
   const tab = dockTab ?? tabOwn;
   const setTab = (k: string) => { setTabOwn(k); onDockTab?.(k); };
@@ -230,7 +237,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     return { id: spec.id, name: spec.title, rows, colWidths: spec.col_widths };
   }, [spec, evaluator, user, status]);
 
-  const editable = useCallback((r: number, c: number) => { const k = spec?.cells[toAddr(c, r)]?.kind; return !k || k === "target"; }, [spec]);
+  const editable = useCallback((r: number, c: number) => { if (!unlocked) return false; const k = spec?.cells[toAddr(c, r)]?.kind; return !k || k === "target"; }, [spec, unlocked]);
   const rawOf = useCallback((r: number, c: number) => user[toAddr(c, r)], [user]);
   const onEditAt = useCallback((r: number, c: number, text: string) => { setUser((u) => ({ ...u, [toAddr(c, r)]: text })); setGrade(null); }, [setUser]);
   // one undo step for a paste, fill or clear of many cells
@@ -287,6 +294,15 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       const t = ts[(at + dir * k + ts.length * 2) % ts.length];
       if (values[t.addr] === null || status.get(t.addr) === false) { const p = parseAddr(t.addr)!; setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col }); return; }
     }
+  };
+  const insertFn = (n: string) => {
+    if (!unlocked) { setToast("Analyse the problem first"); return; }
+    const g = gridCtl.current;
+    if (!g || !editable(sel.r, sel.c)) { setToast("Select a gold cell first"); return; }
+    if (g.editing()) g.setText(`${draft ?? "="}${n}(`);
+    else if (g.begin()) g.setText(`=${n}(`);
+    // Put the caret at the end of the cell editor so typing continues the formula.
+    setTimeout(() => { const el = document.querySelector<HTMLInputElement>('input[aria-label="Edit cell"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 30);
   };
   keysRef.current = { jump, submit: () => void submit(false), hint: () => { if (!noHints && spec.targets.some((t) => t.addr === selAddr)) setHints((h) => new Set(h).add(selAddr)); },
     ask: () => { setAskOpen(true); setTab("assistant"); setTimeout(() => document.getElementById("ask-q")?.focus(), 60); } };
@@ -358,6 +374,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
               <button onClick={() => setBriefOpen(false)} className="text-[var(--muted)]" aria-label="Hide brief">«</button>
             </div>
             <p className="mt-2 leading-relaxed">{spec.brief}</p>
+            {!source && <Analyze key={id} pid={id} onReady={(_r, done) => setUnlocked(done)} />}
             <h2 className="mt-5 text-[13px] font-semibold">Cells to fill <span className="num font-normal text-[var(--muted)]">{filled}/{spec.targets.length}</span></h2>
             <ul className="stagger mt-1.5 space-y-1">
               {groups.map((g, gi) => {
@@ -413,7 +430,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                   <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} className="text-[13px] font-semibold">Formulas <span className="font-normal text-[var(--muted)]">{refOpen ? "−" : "+"}</span></button>
                   <button onClick={() => setRefDock(false)} className="text-[12px] text-[var(--muted)] hover:text-[var(--ink)]" title="Float the formulas over the sheet">Pop out</button>
                 </div>
-                {refOpen && <div className="fade-in mt-2 space-y-2">{spec.reference.map((r) => (
+                {refOpen && !unlocked && <p className="mt-2 text-[12px] text-[var(--muted)]">Choose the method above first. The formulas follow from it.</p>}
+                {refOpen && unlocked && <div className="fade-in mt-2 space-y-2">{spec.reference.map((r) => (
                   <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px]"><Tex tex={r.tex} plain={r.formula} /></div></div>
                 ))}</div>}
                 {cell?.inspect && (
@@ -425,8 +443,12 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 )}
               </section>
             )}
+            <section className="mt-5 border-t border-[var(--line)] pt-3">
+              <button onClick={() => setFnOpen((o) => !o)} aria-expanded={fnOpen} className="text-[13px] font-semibold">Spreadsheet functions <span className="font-normal text-[var(--muted)]">{fnOpen ? "−" : "+"}</span></button>
+              {fnOpen && <div className="fade-in mt-2"><FnHelp onInsert={insertFn} /></div>}
+            </section>
             <p className="mt-5 border-t border-[var(--line)] pt-3 text-[12.5px] leading-relaxed text-[var(--muted)]">
-              <span className="text-[var(--input-blue)]">Blue</span> numbers come from filings. <span className="text-[var(--watch)]">Gold</span> cells are yours: type a number, or type <span className="font-mono text-[var(--ink)]">=</span> and click the cells you need, as in Excel. Empty cells are scratch space.
+              <span className="text-[var(--input-blue)]">Blue</span> numbers come from filings or official data. <span className="text-[var(--watch)]">Gold</span> cells are yours: type a number, or type <span className="font-mono text-[var(--ink)]">=</span> and click the cells you need, as in Excel. Empty cells are scratch space.
             </p>
           </aside>
         )}
@@ -455,7 +477,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                   <button onClick={() => { setRefDock(true); setBriefOpen(true); }} title="Dock in the task panel" className="h-full px-2 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]">Dock</button>
                   <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} aria-label={refOpen ? "Collapse formulas" : "Expand formulas"} className="h-full px-3 text-[var(--muted)] hover:text-[var(--ink)]">{refOpen ? "−" : "+"}</button>
                 </div>
-                {refOpen && (
+                {refOpen && !unlocked && <p className="border-t border-[var(--line)] px-3 py-2.5 text-[12px] text-[var(--muted)]">Analyse the problem in the task panel first.</p>}
+                {refOpen && unlocked && (
                   <div className="fade-in space-y-2 border-t border-[var(--line)] px-3 py-2.5">
                     {spec.reference.map((r) => (
                       <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px] text-[var(--ink)]"><Tex tex={r.tex} plain={r.formula} /></div></div>
@@ -472,6 +495,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 </div>
               )}
             </div>}
+            {!unlocked && <div className="fade-in absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[12.5px] shadow-sm">Analyse the problem in the task panel first. The sheet unlocks once you choose the method.</div>}
             {toast && <div className="fade-in absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-[var(--ink)] px-3 py-1 text-[12px] text-[var(--surface)]">{toast}</div>}
           </div>
         </section>
@@ -525,6 +549,11 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         )}
       </div>
 
+      {quizOpen && (
+        <Modal onClose={() => setQuizOpen(false)} width={620} label="Thematic quiz">
+          <QuizNext pid={id} onClose={() => setQuizOpen(false)} />
+        </Modal>
+      )}
       {keysOpen && (
         <Modal onClose={() => setKeysOpen(false)} width={460} label="Keyboard shortcuts">
           <div className="px-6 py-5">
@@ -605,6 +634,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             )}
             <div className="mt-4 flex justify-end gap-2">
               {!grade.solved && <Pill onClick={() => { setShowResult(false); setAskOpen(true); }}>Ask for a hint</Pill>}
+              {grade.solved && !source && <Pill onClick={() => { setShowResult(false); setQuizOpen(true); }}>Take the thematic quiz</Pill>}
               <button onClick={() => setShowResult(false)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)]">{grade.solved ? "Done" : "Back to the sheet"}</button>
             </div>
             <p className="mt-3 text-[11px] text-[var(--muted)]">{spec.notice}</p>
