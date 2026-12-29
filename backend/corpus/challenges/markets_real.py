@@ -30,7 +30,9 @@ def h10() -> tuple[dict, dict[str, dict[str, float]]]:
     """Rates by date. EUR and GBP are USD per unit; JPY is yen per USD, as the Fed publishes them."""
     meta, rows = _snap("fed_h10_202612")
     head = rows[5]
-    cols = {"EURUSD": head.index("RXI$US_N.B.EU"), "GBPUSD": head.index("RXI$US_N.B.UK"), "USDJPY": head.index("RXI_N.B.JA")}
+    cols = {"EURUSD": head.index("RXI$US_N.B.EU"), "GBPUSD": head.index("RXI$US_N.B.UK"), "USDJPY": head.index("RXI_N.B.JA"),
+            "AUDUSD": head.index("RXI$US_N.B.AL"), "NZDUSD": head.index("RXI$US_N.B.NZ"), "USDCHF": head.index("RXI_N.B.SZ"),
+            "USDCAD": head.index("RXI_N.B.CA")}
     out = {}
     for r in rows[6:]:
         try:

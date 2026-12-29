@@ -76,9 +76,9 @@ export default function CaseStudy({ id, signedIn, solved, titles, onOpenProblem,
   );
 }
 
-type Props = { stage: Stage; spec: StudySpec; st: StudyState; update: (f: (s: StudyState) => StudyState) => void; signedIn: boolean; solved: Set<string>; titles: Map<string, string>; onOpenProblem: (pid: string) => void; onSignIn: () => void };
+export type Props = { stage: Stage; spec: StudySpec; st: StudyState; update: (f: (s: StudyState) => StudyState) => void; signedIn: boolean; solved: Set<string>; titles: Map<string, string>; onOpenProblem: (pid: string) => void; onSignIn: () => void };
 
-function StageView(p: Props) {
+export function StageView(p: Props) {
   const s = p.stage;
   if (s.key === "analyze") return <Analyze {...p} stage={s} />;
   if (s.key === "document") return <Writing {...p} stage={s} intro={s.prompt} minWords={40} />;

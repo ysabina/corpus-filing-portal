@@ -37,7 +37,7 @@ export type PicRow = Record<string, number | string | null> & { year: string };
 export type Picture = { company: PCompany; rows: PicRow[]; forecast: { years: string[]; low: number[]; base: number[]; high: number[]; valuation: Record<string, number> } | null };
 
 // ---------------------------------------------------------------- progress (browser storage, pilot)
-export type Progress = { solved: boolean; revealed: boolean; attempts: number; interpretation?: Interp; company?: string; ticker?: string; solvedAt?: string };
+export type Progress = { solved: boolean; revealed: boolean; attempts: number; kpi?: boolean; bestSecs?: number; interpretation?: Interp; company?: string; ticker?: string; solvedAt?: string };
 const PKEY = "corpus.problems.v1";
 export const loadProgress = (): Record<string, Progress> => {
   if (typeof window === "undefined") return {};
@@ -56,7 +56,9 @@ export const PROGRESS_SAVED = "corpus:progress";
 export function mergeProgress(a: Progress | undefined, b: Progress | undefined): Progress {
   const x = a ?? { solved: false, revealed: false, attempts: 0 }, y = b ?? { solved: false, revealed: false, attempts: 0 };
   const src = x.solved ? x : y.solved ? y : undefined;
+  const best = [x.bestSecs, y.bestSecs].filter((v): v is number => typeof v === "number" && v > 0);
   return { solved: x.solved || y.solved, revealed: x.revealed || y.revealed, attempts: Math.max(x.attempts || 0, y.attempts || 0),
+    kpi: !!(x.kpi || y.kpi), ...(best.length ? { bestSecs: Math.min(...best) } : {}),
     ...(src ? { interpretation: src.interpretation, company: src.company, ticker: src.ticker, solvedAt: src.solvedAt } : {}) };
 }
 export const replaceProgress = (all: Record<string, Progress>) => localStorage.setItem(PKEY, JSON.stringify(all));

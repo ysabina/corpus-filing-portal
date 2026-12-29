@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief)|drills/[^/]+/write|studies/[^/]+/write)$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief)|drills/[^/]+/write|studies/[^/]+/(write|chat))$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -81,7 +81,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
     # Shared caches may keep public reference data that is the same for everyone; anything personal,
     # any write and any error is never stored.
     PUBLIC_CACHE = [(re.compile(r"^/v1/(careers(/[a-z-]+)?|catalog/tree-spec|toolkit|lessons)$"), 3600),
-                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/careers/[a-z-]+/news$"), 1800), (re.compile(r"^/v1/careers/[a-z-]+/episodes$"), 1800), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
+                    (re.compile(r"^/v1/news$"), 900), (re.compile(r"^/v1/careers/[a-z-]+/news$"), 1800), (re.compile(r"^/v1/careers/[a-z-]+/watch$"), 1800), (re.compile(r"^/v1/careers/[a-z-]+/episodes$"), 1800), (re.compile(r"^/v1/(problems|catalog/movers)$"), 300)]
 
     def cache_policy(method: str, path: str, status: int) -> str:
         if method == "GET" and status == 200:
@@ -680,11 +680,77 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     @app.get("/v1/careers/{cid}/studies")
     def career_studies(cid: str):
-        return {"career": cid, "studies": [{"id": x.id, "title": x.title, "fictional": x.fictional} for x in studies_mod.for_career(cid)]}
+        order = {"template": 0, "guided": 1, "advanced": 2}
+        out = [{"id": x.id, "title": x.title, "fictional": x.fictional, **{k: desk_mod.public_spec(x.id)[k] for k in ("side", "tier")}} for x in studies_mod.for_career(cid)]
+        return {"career": cid, "studies": sorted(out, key=lambda x: order.get(x["tier"], 0))}
 
     @app.get("/v1/studies/{sid}")
     def study_get(sid: str):
-        return studies_mod.public(_study(sid))
+        return studies_mod.public(_study(sid)) | {"desk": desk_mod.public_spec(sid)}
+
+    from corpus.careers import desk as desk_mod
+    from corpus.careers import objectives as obj_mod
+    from corpus.careers import watch as watch_mod
+
+    class Ticket(BaseModel):
+        symbol: str = Field(max_length=12, pattern="^[A-Z0-9]+$")
+        side: str = Field(pattern="^(buy|sell)$")
+        qty: float = Field(gt=0, lt=1e9)
+
+    class TradeIn(BaseModel):
+        tickets: list[Ticket] = Field(max_length=50)
+
+    class ChatIn(BaseModel):
+        messages: list[dict[str, str]] = Field(max_length=30)
+
+    def _desk(fn, *a):
+        try:
+            return fn(*a)
+        except desk_mod.DeskError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    @app.get("/v1/terminal/screens")
+    def terminal_screens():
+        return desk_mod.screens() | {"instruments": desk_mod.instruments(), "notice": "Mock terminal for training. Not Bloomberg. Data from stored official snapshots or FICTIONAL, as labelled."}
+
+    @app.post("/v1/terminal/ticket")
+    def terminal_ticket(body: Ticket):
+        return _desk(desk_mod.price_ticket, body.symbol, body.side, body.qty)
+
+    @app.post("/v1/studies/{sid}/trade")
+    def study_trade(sid: str, body: TradeIn):
+        _study(sid)
+        return _desk(desk_mod.check_trade, sid, [t.model_dump() for t in body.tickets])
+
+    @app.post("/v1/studies/{sid}/chat")
+    def study_chat(sid: str, body: ChatIn, request: Request, s: Session = Depends(db)):
+        st = _study(sid)
+        facts = "; ".join(f"{c.text} -> {c.why}" for c in [*st.analyze, *st.graph, st.decision])
+        t = (desk_mod.spec(sid) or {}).get("trade") or {}
+        facts += f"; Hedge: {t.get('task', '')} -> {t.get('why', '')}"
+        return _desk(desk_mod.chat, s, int(request.state.user["sub"]), sid, facts[:4000], body.messages)
+
+    @app.get("/v1/careers/{cid}/objectives")
+    def career_objectives(cid: str):
+        from corpus.challenges.problems import BY_ID as PB
+        studies = {x.id: x.title for x in studies_mod.for_career(cid)}
+        objs = [o | {"case_titles": {c: PB[c].title for c in o["cases"] if c in PB}, "study_title": studies.get(o["study"] or ""), "theory": obj_mod.THEORY.get(o["id"])}
+                for o in obj_mod.OBJECTIVES.get(cid, [])]
+        return {"career": cid, "side": obj_mod.CAREER_SIDE.get(cid, "both"), "mastery": obj_mod.MASTERY, "kpis": obj_mod.KPIS,
+                "study_kpis": obj_mod.STUDY_KPIS, "sides": obj_mod.SIDES, "objectives": objs}
+
+    @app.get("/v1/careers/{cid}/watch")
+    def career_watch(cid: str):
+        from corpus.market import career_news as cn
+        c = careers.BY_ID.get(cid)
+        if not c:
+            raise ApiError(404, "career_not_found", f"No career {cid}")
+        try:
+            items = cn.for_tickers(cid, c.tickers)
+        except Exception:  # noqa: BLE001 - playbook still useful without headlines
+            items = []
+        return {"playbook": watch_mod.PLAYBOOK.get(cid, []), "lens": watch_mod.SIDE_LENS, "side": obj_mod.CAREER_SIDE.get(cid, "both"),
+                "headlines": watch_mod.tag(items, cid), "source": "Headlines: Yahoo Finance via yfinance, for personal study. Dates: official calendars linked."}
 
     @app.post("/v1/studies/{sid}/check")
     def study_check(sid: str, body: StudyCheck):

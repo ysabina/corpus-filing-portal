@@ -641,6 +641,8 @@ def public_career(c: Career, full: bool = True) -> dict:
            "levels": [{"name": n, "skills": ids} for n, ids in c.levels],
            "department": c.department, "offices": c.offices, "character": c.character, "side_effects": c.side_effects,
            "cases": [{"id": k.id, "title": k.title, "image": IMAGES.get(k.id, "")} for k in c.cases]}
+    from corpus.careers.objectives import CAREER_SIDE, OBJECTIVES
+    out |= {"market_side": CAREER_SIDE.get(c.id, "both"), "has_objectives": c.id in OBJECTIVES}
     if full:
         out |= {"day": c.day, "deliverables": c.deliverables, "next_reading": c.next_reading,
                 "cases": [{"id": k.id, "title": k.title, "situation": k.situation, "steps": k.steps,

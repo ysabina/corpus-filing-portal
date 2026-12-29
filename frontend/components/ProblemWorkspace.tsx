@@ -1,7 +1,7 @@
 "use client";
 
 import { ResizeBar, usePanelSize } from "@/components/Resize";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animation from "@/components/Animation";
 import FormulaBar from "@/components/FormulaBar";
 import type { GridCtl } from "@/components/Grid";
@@ -19,7 +19,14 @@ type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached
 
 // A custom source lets other features (your own statement) reuse the workspace without the problem API.
 export type WorkspaceSource = { get: () => Promise<ProblemSpec>; submit: (values: Record<string, number | null>, reveal: boolean) => Promise<GradeRes> };
-export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source }: { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource }) {
+export type DockTab = { key: string; label: string; render: (sheet: Sheet | null) => ReactNode };
+export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source, dock, dockTab, onDockTab, top, kpiMinutes = 30, noHints = false, onGraded }:
+  { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource;
+    dock?: DockTab[]; dockTab?: string; onDockTab?: (k: string) => void; top?: ReactNode; kpiMinutes?: number; noHints?: boolean; onGraded?: (g: GradeRes) => void }) {
+  const t0 = useRef(Date.now());
+  const [tabOwn, setTabOwn] = useState(dock?.length ? dock[0].key : "assistant");
+  const tab = dockTab ?? tabOwn;
+  const setTab = (k: string) => { setTabOwn(k); onDockTab?.(k); };
   const gridCtl = useRef<GridCtl | null>(null);
   const briefW = usePanelSize("brief", 320, 220, 560);
   const askW = usePanelSize("assistant", 384, 280, 720);
@@ -117,7 +124,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     };
     window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
   }, []);
-  const [askOpen, setAskOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(!!dock?.length);
   const [keysOpen, setKeysOpen] = useState(false);
   const keysRef = useRef<{ jump: (d: 1 | -1) => void; submit: () => void; hint: () => void; ask: () => void } | null>(null);
   useEffect(() => {
@@ -200,11 +207,11 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         if (cs?.kind === "given") {
           const v = cs.v as number;
           const s = cs.source ?? {};
-          const link = s.accession && /^\d{10}$/.test(spec.company.cik) ? filingUrl(spec.company.cik, String(s.accession)) : (typeof s.url === "string" && s.url.startsWith("https://home.treasury.gov/") ? s.url : null);
+          const link = s.accession && /^\d{10}$/.test(spec.company.cik) ? filingUrl(spec.company.cik, String(s.accession)) : (typeof s.url === "string" && /^https:\/\/(home\.treasury\.gov|www\.federalreserve\.gov|www\.eia\.gov)\//.test(s.url) ? s.url : null);
           line.push({ display: fmtSpec(v, cs.fmt), value: v, unitValue: v, kind: "given", bold: cs.bold,
             formula: s.tag ? `=FACT("${s.tag}", "${s.accession}")` : String(v),
             inspect: { title: "Given input", lines: [["Value", fmtSpec(v, cs.fmt)], ...(s.tag ? [["XBRL tag", String(s.tag)], ["Accession", String(s.accession)], ["Filed", String(s.filed)], ["Period", String(s.period)]] as [string, string][] : []), ...(s.note ? [["Source", String(s.note)]] as [string, string][] : [])],
-              link: link ? { href: link, label: s.url ? "Open source data (U.S. Treasury)" : "Open filing on SEC EDGAR" } : undefined } });
+              link: link ? { href: link, label: s.url ? `Open source data (${String(s.url).includes("treasury") ? "U.S. Treasury" : String(s.url).includes("federalreserve") ? "Federal Reserve" : "EIA"})` : "Open filing on SEC EDGAR" } : undefined } });
           continue;
         }
         if (cs && cs.kind !== "target" && !(raw && raw.trim())) {
@@ -236,7 +243,12 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       if (source) { setGrade(g); setShowResult(true); if (g.solved) onSolved(); return; }
       const pk = progressKey(spec.id, cik);
       setGrade(g); setShowResult(true);
-      const prog = saveProgress(pk, { attempts: 1 + ((JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[pk]?.attempts) ?? 0), ...(reveal ? { revealed: true } : {}),
+      const prev = (JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[pk] ?? {}) as { revealed?: boolean };
+      const secs = Math.round((Date.now() - t0.current) / 1000);
+      // KPI: every cell, no reveal ever, at most one hint, inside the target time
+      const kpi = g.solved && !reveal && !prev.revealed && hints.size <= 1 && secs <= kpiMinutes * 60;
+      onGraded?.(g);
+      const prog = saveProgress(pk, { ...(g.solved ? { bestSecs: secs, ...(kpi ? { kpi: true } : {}) } : {}), attempts: 1 + ((JSON.parse(localStorage.getItem("corpus.problems.v1") ?? "{}")[pk]?.attempts) ?? 0), ...(reveal ? { revealed: true } : {}),
         ...(g.solved ? { solved: true, interpretation: g.interpretation, company: spec.company.name, ticker: spec.company.ticker ?? undefined, solvedAt: new Date().toISOString().slice(0, 10) } : {}) });
       if (g.solved) onSolved();
       void prog;
@@ -247,7 +259,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     if (!spec || !question.trim()) return;
     const focus = targetSet.has(toAddr(sel.c, sel.r)) ? toAddr(sel.c, sel.r) : null;
     setMsgs((m) => [...m, { role: "user", text: question + (focus ? ` (about ${focus})` : "") }]);
-    setQ(""); setThinking(true); setAskOpen(true);
+    setQ(""); setThinking(true); setAskOpen(true); setTab("assistant");
     const started = Date.now();
     try {
       if (source) throw new ApiError("offline", "The assistant works on catalogue problems. Use the formulas box for this sheet.");
@@ -276,8 +288,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       if (values[t.addr] === null || status.get(t.addr) === false) { const p = parseAddr(t.addr)!; setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col }); return; }
     }
   };
-  keysRef.current = { jump, submit: () => void submit(false), hint: () => { if (spec.targets.some((t) => t.addr === selAddr)) setHints((h) => new Set(h).add(selAddr)); },
-    ask: () => { setAskOpen(true); setTimeout(() => document.getElementById("ask-q")?.focus(), 60); } };
+  keysRef.current = { jump, submit: () => void submit(false), hint: () => { if (!noHints && spec.targets.some((t) => t.addr === selAddr)) setHints((h) => new Set(h).add(selAddr)); },
+    ask: () => { setAskOpen(true); setTab("assistant"); setTimeout(() => document.getElementById("ask-q")?.focus(), 60); } };
   const correctN = spec.targets.filter((t) => status.get(t.addr) === true).length;
   const groups = (() => {
     const m = new Map<string, typeof spec.targets>();
@@ -288,6 +300,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {top}
       {/* header */}
       {!barOpen ? (
         <div className="flex h-8 items-center gap-3 border-b border-[var(--line)] bg-[var(--bg)] px-3 text-[12.5px]">
@@ -314,12 +327,13 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 className={`h-full rounded px-2.5 transition-colors duration-150 ${layout === k ? "bg-[var(--accent)] font-semibold text-[var(--surface)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{l}</button>
             ))}
           </div>
+          {!!dock?.length && <Pill onClick={() => setAskOpen((o) => !o)} active={askOpen} title="Terminal, chart, counterparty and assistant">Desk</Pill>}
           <Pill onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (Alt /)">Keys</Pill>
           <Pill onClick={() => setBgIdx(0)}>Background</Pill>
           <Pill onClick={() => { hist.undo(); setGrade(null); }} disabled={!hist.canUndo} title="Undo (Cmd or Ctrl+Z)">Undo</Pill>
           <Pill onClick={() => { hist.redo(); setGrade(null); }} disabled={!hist.canRedo} title="Redo (Shift+Cmd or Ctrl+Z)">Redo</Pill>
           <Pill onClick={() => { setUser({}); setGrade(null); }}>Clear my cells</Pill>
-          <Pill onClick={() => submit(true)}>Show solution</Pill>
+          {!noHints && <Pill onClick={() => submit(true)}>Show solution</Pill>}
           <button onClick={() => submit(false)} className="h-8 rounded-md bg-[var(--accent)] px-4 text-[13px] font-semibold text-[var(--surface)] hover:bg-[var(--accent-ink)]">
             Check <span className="num">{filled}/{spec.targets.length}</span> cells
           </button>
@@ -366,7 +380,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                           <span className="line-clamp-2 flex-1 leading-snug" title={g.key}>{g.key}</span>
                           {multi && <span className="num shrink-0 text-[11.5px] text-[var(--muted)]">{ok}/{g.items.length}</span>}
                         </button>
-                        <button onClick={() => setHints((h) => new Set(h).add(g.items[0].addr))} className="text-[12px] text-[var(--accent-ink)] hover:underline">Hint</button>
+                        {!noHints && <button onClick={() => setHints((h) => new Set(h).add(g.items[0].addr))} className="text-[12px] text-[var(--accent-ink)] hover:underline">Hint</button>}
                       </div>
                       {multi && (
                         <div className="ml-5 mt-1 flex items-center gap-1.5">
@@ -466,6 +480,18 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         {askOpen && <ResizeBar panel={askW} side="right" label="Resize assistant panel" />}
         {askOpen && (
           <aside style={{ width: askW.size }} className="slide-in flex shrink-0 flex-col border-l border-[var(--line)] bg-[var(--surface)]">
+            {!!dock?.length && (
+              <div role="tablist" aria-label="Desk tools" className="flex h-9 shrink-0 items-stretch border-b border-[var(--line)] text-[12.5px]">
+                {[...dock.map((d) => [d.key, d.label] as const), ["assistant", "Assistant"] as const].map(([k, l]) => (
+                  <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                    className={`px-3 transition-colors duration-150 ${tab === k ? "border-b-2 border-[var(--accent)] font-semibold text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{l}</button>
+                ))}
+                <button onClick={() => setAskOpen(false)} className="ml-auto px-3 text-[16px] leading-none text-[var(--muted)] hover:text-[var(--ink)]" aria-label="Close desk tools">×</button>
+              </div>
+            )}
+            {dock?.length && tab !== "assistant" ? (
+              <div className="min-h-0 flex-1 overflow-auto">{dock.find((d) => d.key === tab)?.render(sheet)}</div>
+            ) : (<>
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
               <div className="min-w-0"><h2 className="text-[13.5px] font-semibold">Assistant</h2><p className="text-[12px] text-[var(--muted)]">Sees the given numbers and the cells you have solved, never the answers you have not.</p></div>
               <button onClick={() => setAskOpen(false)} className="shrink-0 px-1 text-[16px] leading-none text-[var(--muted)] hover:text-[var(--ink)]" aria-label="Close assistant">×</button>
@@ -494,6 +520,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 <button className="h-7 rounded-md bg-[var(--accent)] px-3 text-[12.5px] font-semibold text-[var(--surface)]">Ask</button>
               </form>
             </div>
+            </>)}
           </aside>
         )}
       </div>

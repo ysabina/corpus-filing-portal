@@ -49,7 +49,7 @@ def test_progress_saves_and_merges(session):
     c.post("/v1/auth/login", json={"email": "a@b.co", "password": PW})
     r = c.post("/v1/progress", json={"items": {"gross-margin": {"solved": True, "attempts": 2, "company": "Apple", "evil": "x"},
                                                  "dcf@0000002488": {"attempts": 1}}}).json()["items"]
-    assert r["gross-margin"] == {"solved": True, "revealed": False, "attempts": 2, "company": "Apple"}
+    assert r["gross-margin"] == {"solved": True, "revealed": False, "attempts": 2, "kpi": False, "company": "Apple"}
     # an older device cannot unsolve it or lower attempts
     r = c.post("/v1/progress", json={"items": {"gross-margin": {"solved": False, "attempts": 1}}}).json()["items"]
     assert r["gross-margin"]["solved"] and r["gross-margin"]["attempts"] == 2

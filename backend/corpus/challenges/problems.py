@@ -995,9 +995,10 @@ def _pro() -> list[Spec]:
     from corpus.challenges.markets_real import EQUITY, MARKETS
     from corpus.challenges.pro import PRO
     from corpus.challenges.rates_real import REAL_RATES
+    from corpus.challenges.variants import VE, V
     return ([Spec(i, t, "Professional", tr, pat, (), fn, True) for i, t, tr, pat, fn in PRO]
-            + [Spec(i, t, "Professional", tr, pat, (), fn, market_only=True) for i, t, tr, pat, fn in REAL_RATES + MARKETS]
-            + [Spec(i, t, "Professional", tr, pat, (), fn, True) for i, t, tr, pat, fn in EQUITY])
+            + [Spec(i, t, "Professional", tr, pat, (), fn, market_only=True) for i, t, tr, pat, fn in REAL_RATES + MARKETS + V]
+            + [Spec(i, t, "Professional", tr, pat, (), fn, True) for i, t, tr, pat, fn in EQUITY + VE])
 
 
 CATALOGUE += _pro()

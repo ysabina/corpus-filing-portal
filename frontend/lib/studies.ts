@@ -1,3 +1,4 @@
+import type { Desk } from "./desk";
 import { request } from "./http";
 
 export type SQ = { id: string; text: string; options: string[]; unit: string; kind: "choice" | "number" };
@@ -10,7 +11,7 @@ export type Stage =
   | { key: "construct"; title: string; problems: string[] }
   | { key: "graph"; title: string; tasks: ChartTask[] }
   | { key: "present"; title: string; fields: Field[]; rubric: string[]; decision: SQ };
-export type StudySpec = { id: string; career: string; title: string; fictional: boolean; situation: string; sources: { name: string; url: string }[]; stages: Stage[] };
+export type StudySpec = { id: string; career: string; title: string; fictional: boolean; situation: string; sources: { name: string; url: string }[]; stages: Stage[]; desk?: Desk };
 export type CheckRes = { results: { id: string; correct: boolean; why?: string; answer?: number }[]; passed: boolean };
 export type WriteRes = { score: number; covered: string[]; missing: string[]; feedback: string; scorer: string };
 
@@ -29,7 +30,7 @@ export const loadStudy = (id: string): StudyState => {
 export const saveStudy = (id: string, s: StudyState) => { try { localStorage.setItem(KEY(id), JSON.stringify(s)); } catch { /* storage full */ } };
 
 export const sapi = {
-  list: (career: string) => request<{ studies: { id: string; title: string; fictional: boolean }[] }>(`/v1/careers/${career}/studies`),
+  list: (career: string) => request<{ studies: { id: string; title: string; fictional: boolean; side?: import("./desk").Side; tier?: import("./desk").Tier }[] }>(`/v1/careers/${career}/studies`),
   get: (id: string) => request<StudySpec>(`/v1/studies/${id}`),
   check: (id: string, stage: string, answers: Record<string, string | number>) =>
     request<CheckRes>(`/v1/studies/${id}/check`, { method: "POST", body: JSON.stringify({ stage, answers }) }),
