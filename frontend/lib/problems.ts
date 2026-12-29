@@ -19,7 +19,7 @@ const extra = (c?: PCtx) => (c?.cik ? { cik: c.cik, quote_id: c.quoteId ?? null 
 export const progressKey = (id: string, cik?: string) => (cik ? `${id}@${cik}` : id);
 export type Interp = { shows: string; used_for: string; decision: string; health: { label: string; level: "good" | "watch" | "bad" | "info" }; why: string[] };
 export type GradeRes = { solved: boolean; correct: number; total: number; results: { addr: string; label: string; correct: boolean; submitted: number | null; expected?: number; solution?: string }[]; interpretation?: Interp };
-export type AssistantRes = { answer: string; highlights: string[]; kind: string; provider: string; cached: boolean };
+export type AssistantRes = { answer: string; highlights: string[]; kind: string; provider: string; cached: boolean; notice?: string };
 
 const call = request;
 

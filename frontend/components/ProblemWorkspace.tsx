@@ -15,7 +15,7 @@ import { useHistory, useUndoKeys } from "@/lib/undo";
 import { fmtSpec, HEALTH_STYLE, LEVEL, loadCells, papi, progressKey, saveCells, saveProgress, type GradeRes, type ProblemSpec } from "@/lib/problems";
 import type { GridCell, Sheet } from "@/lib/sheets";
 
-type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached?: boolean };
+type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached?: boolean; notice?: string };
 
 // A custom source lets other features (your own statement) reuse the workspace without the problem API.
 export type WorkspaceSource = { get: () => Promise<ProblemSpec>; submit: (values: Record<string, number | null>, reveal: boolean) => Promise<GradeRes> };
@@ -36,6 +36,10 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const [grade, setGrade] = useState<GradeRes | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [refOpen, setRefOpen] = useState(true);
+  const [refDock, setRefDockState] = useState(true);
+  useEffect(() => { const v = localStorage.getItem("corpus.refdock"); if (v) setRefDockState(v === "1"); }, []);
+  const setRefDock = (d: boolean) => { setRefDockState(d); localStorage.setItem("corpus.refdock", d ? "1" : "0"); };
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   // The Formulas box can be dragged anywhere inside the sheet area; null means the default top-right spot.
   const sheetArea = useRef<HTMLDivElement>(null);
   const refBox = useRef<HTMLDivElement>(null);
@@ -114,6 +118,17 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
   }, []);
   const [askOpen, setAskOpen] = useState(false);
+  const layout = briefOpen && askOpen ? "coach" : briefOpen ? "guided" : !askOpen ? "focus" : "custom";
+  const setLayout = useCallback((l: "guided" | "focus" | "coach") => { setBriefOpen(l !== "focus"); setAskOpen(l === "coach"); }, []);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!e.altKey || e.metaKey || e.ctrlKey) return;
+      const l = ({ Digit1: "guided", Digit2: "focus", Digit3: "coach" } as const)[e.code as "Digit1"];
+      if (l) { e.preventDefault(); setLayout(l); }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [setLayout]);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [thinking, setThinking] = useState(false);
   const [q, setQ] = useState("");
@@ -223,7 +238,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       if (source) throw new ApiError("offline", "The assistant works on catalogue problems. Use the formulas box for this sheet.");
       const r = await papi.ask(spec.id, spec.as_of, question, focus, values, ctx(spec));
       await new Promise((res) => setTimeout(res, Math.max(0, 650 - (Date.now() - started))));
-      setMsgs((m) => [...m, { role: "assistant", text: r.answer, provider: r.provider, cached: r.cached }]);
+      setMsgs((m) => [...m, { role: "assistant", text: r.answer, provider: r.provider, cached: r.cached, notice: r.notice }]);
       const set = new Set<string>();
       for (const a of r.highlights) { const p = parseAddr(a); if (p) set.add(`${p.row}-${p.col}`); }
       setHl(set); setTimeout(() => setHl(new Set()), 3800);
@@ -238,6 +253,12 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const selAddr = toAddr(sel.c, sel.r);
   const filled = spec.targets.filter((t) => values[t.addr] !== null).length;
   const bg = bgIdx !== null ? spec.background[bgIdx] : null;
+  const correctN = spec.targets.filter((t) => status.get(t.addr) === true).length;
+  const groups = (() => {
+    const m = new Map<string, typeof spec.targets>();
+    for (const t of spec.targets) { const k = t.label.replace(/ \([A-Z]{1,2}\)$/, ""); m.set(k, [...(m.get(k) ?? []), t]); }
+    return [...m].map(([key, items]) => ({ key, items }));
+  })();
   const interp = grade?.interpretation;
 
   return (
@@ -262,8 +283,13 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           {spec.data_coverage !== null && <span className="num text-[var(--muted)]"> {Math.round(spec.data_coverage * 100)}% coverage</span>}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          <div role="radiogroup" aria-label="Layout" className="flex h-8 items-center rounded-md border border-[var(--line)] p-0.5 text-[12.5px]">
+            {([["guided", "Guided", "Task panel and sheet (Alt+1)"], ["focus", "Focus", "Sheet only (Alt+2)"], ["coach", "Coach", "Task, sheet and assistant (Alt+3)"]] as const).map(([k, l, t]) => (
+              <button key={k} role="radio" aria-checked={layout === k} title={t} onClick={() => setLayout(k)}
+                className={`h-full rounded px-2.5 transition-colors duration-150 ${layout === k ? "bg-[var(--accent)] font-semibold text-[var(--surface)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{l}</button>
+            ))}
+          </div>
           <Pill onClick={() => setBgIdx(0)}>Background</Pill>
-          <Pill onClick={() => setAskOpen((o) => !o)} active={askOpen}>Assistant</Pill>
           <Pill onClick={() => { hist.undo(); setGrade(null); }} disabled={!hist.canUndo} title="Undo (Cmd or Ctrl+Z)">Undo</Pill>
           <Pill onClick={() => { hist.redo(); setGrade(null); }} disabled={!hist.canRedo} title="Redo (Shift+Cmd or Ctrl+Z)">Redo</Pill>
           <Pill onClick={() => { setUser({}); setGrade(null); }}>Clear my cells</Pill>
@@ -277,6 +303,12 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       </div>
       )}
 
+      <div className="h-[3px] w-full bg-[var(--line)]" role="progressbar" aria-label="Cells correct" aria-valuemin={0} aria-valuemax={spec.targets.length} aria-valuenow={correctN}>
+        <div className="flex h-full">
+          <div className="h-full bg-[var(--good)] transition-[width] duration-300 ease-out" style={{ width: `${(correctN / spec.targets.length) * 100}%` }} />
+          <div className="h-full bg-[var(--accent)] opacity-50 transition-[width] duration-300 ease-out" style={{ width: `${(Math.max(0, filled - correctN) / spec.targets.length) * 100}%` }} />
+        </div>
+      </div>
       <div className="flex min-h-0 flex-1">
         {/* brief */}
         {briefOpen && (
@@ -288,24 +320,71 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             <p className="mt-2 leading-relaxed">{spec.brief}</p>
             <h2 className="mt-5 text-[13px] font-semibold">Cells to fill <span className="num font-normal text-[var(--muted)]">{filled}/{spec.targets.length}</span></h2>
             <ul className="stagger mt-1.5 space-y-1">
-              {spec.targets.map((t, ti) => {
-                const p = parseAddr(t.addr)!;
-                const st = status.get(t.addr);
+              {groups.map((g, gi) => {
+                const ps = g.items.map((t) => parseAddr(t.addr)!);
+                const ok = g.items.filter((t) => status.get(t.addr) === true).length;
+                const bad = g.items.some((t) => status.get(t.addr) === false && values[t.addr] !== null);
+                const done = g.items.filter((t) => values[t.addr] !== null).length;
+                const active = g.items.some((t) => t.addr === selAddr);
+                const multi = g.items.length > 1;
+                const open = openGroups.has(g.key);
+                const pick = () => setSel({ r: ps[0].row, c: ps[0].col, r2: ps[ps.length - 1].row, c2: ps[ps.length - 1].col });
+                const mark = (a: string) => { const st = status.get(a); return st === true ? "bg-[var(--good)]" : values[a] === null ? "bg-[var(--line-strong)]" : st === false ? "bg-[var(--bad)]" : "bg-[var(--accent)]"; };
                 return (
-                  <li key={t.addr} style={{ "--i": ti } as React.CSSProperties}>
-                    <div className={`flex items-center gap-2 rounded-md px-1.5 ${selAddr === t.addr ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
-                      <button onClick={() => setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col })} className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left">
-                        <span className={`num w-3 shrink-0 text-center text-[12px] ${st === true ? "text-[var(--good)]" : st === false ? "text-[var(--bad)]" : "text-[var(--muted)]"}`} aria-label={st === true ? "correct" : st === false ? "does not match" : values[t.addr] !== null ? "filled" : "empty"}>{st === true ? "✓" : st === false ? "×" : values[t.addr] !== null ? "•" : "○"}</span>
-                        <span className="num w-9 shrink-0 text-[12px] text-[var(--muted)]">{t.addr}</span>
-                        <span className="flex-1 truncate">{t.label}</span>
-                      </button>
-                      <button onClick={(e) => { e.stopPropagation(); setHints((h) => new Set(h).add(t.addr)); }} className="text-[12px] text-[var(--accent-ink)] hover:underline">Hint</button>
+                  <li key={g.key} style={{ "--i": gi } as React.CSSProperties}>
+                    <div className={`rounded-md px-1.5 py-1 ${active ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}>
+                      <div className="flex items-center gap-2">
+                        <button onClick={pick} className="flex min-h-7 min-w-0 flex-1 items-center gap-2 text-left" title={multi ? "Select the whole row" : undefined}>
+                          <span className={`num w-3 shrink-0 text-center text-[12px] ${ok === g.items.length ? "text-[var(--good)]" : bad ? "text-[var(--bad)]" : "text-[var(--muted)]"}`}>{ok === g.items.length ? "✓" : bad ? "×" : done ? "•" : "○"}</span>
+                          <span className="num w-14 shrink-0 text-[12px] text-[var(--muted)]">{multi ? `${g.items[0].addr}:${g.items[g.items.length - 1].addr}` : g.items[0].addr}</span>
+                          <span className="flex-1 truncate">{g.key}</span>
+                          {multi && <span className="num shrink-0 text-[11.5px] text-[var(--muted)]">{ok}/{g.items.length}</span>}
+                        </button>
+                        <button onClick={() => setHints((h) => new Set(h).add(g.items[0].addr))} className="text-[12px] text-[var(--accent-ink)] hover:underline">Hint</button>
+                      </div>
+                      {multi && (
+                        <div className="ml-5 mt-1 flex items-center gap-1.5">
+                          <div className="flex flex-1 flex-wrap gap-[3px]" role="group" aria-label={`${g.key}: ${ok} of ${g.items.length} correct`}>
+                            {g.items.map((t) => (
+                              <button key={t.addr} onClick={() => { const p = parseAddr(t.addr)!; setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col }); }}
+                                title={t.addr} aria-label={t.addr} className={`h-2.5 w-2.5 rounded-[2px] transition-colors duration-200 ${mark(t.addr)} ${t.addr === selAddr ? "outline outline-1 outline-offset-1 outline-[var(--ink)]" : ""}`} />
+                            ))}
+                          </div>
+                          <button onClick={() => setOpenGroups((o) => { const n = new Set(o); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })}
+                            aria-expanded={open} className="text-[11.5px] text-[var(--muted)] hover:text-[var(--ink)]">{open ? "Less" : "Cells"}</button>
+                        </div>
+                      )}
+                      {multi && open && (
+                        <div className="fade-in ml-5 mt-1 grid grid-cols-4 gap-x-2 gap-y-0.5">
+                          {g.items.map((t) => { const p = parseAddr(t.addr)!; const st = status.get(t.addr); return (
+                            <button key={t.addr} onClick={() => setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col })} className={`num text-left text-[11.5px] ${st === true ? "text-[var(--good)]" : st === false ? "text-[var(--bad)]" : "text-[var(--muted)]"} hover:text-[var(--ink)]`}>{t.addr}{st === true ? " ✓" : st === false ? " ×" : ""}</button>
+                          ); })}
+                        </div>
+                      )}
                     </div>
-                    {hints.has(t.addr) && <div className="fade-in ml-7 mt-0.5 border-l border-[var(--target-line)] py-0.5 pl-2 text-[12.5px] text-[var(--ink-2)]">{t.hint}</div>}
+                    {hints.has(g.items[0].addr) && <div className="fade-in ml-7 mt-0.5 border-l border-[var(--target-line)] py-0.5 pl-2 text-[12.5px] text-[var(--ink-2)]">{g.items[0].hint}</div>}
                   </li>
                 );
               })}
             </ul>
+            {refDock && (
+              <section className="mt-5 border-t border-[var(--line)] pt-3">
+                <div className="flex items-center justify-between">
+                  <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} className="text-[13px] font-semibold">Formulas <span className="font-normal text-[var(--muted)]">{refOpen ? "−" : "+"}</span></button>
+                  <button onClick={() => setRefDock(false)} className="text-[12px] text-[var(--muted)] hover:text-[var(--ink)]" title="Float the formulas over the sheet">Pop out</button>
+                </div>
+                {refOpen && <div className="fade-in mt-2 space-y-2">{spec.reference.map((r) => (
+                  <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px]"><Tex tex={r.tex} plain={r.formula} /></div></div>
+                ))}</div>}
+                {cell?.inspect && (
+                  <div className="fade-in mt-3 rounded-md border border-[var(--line)] px-3 py-2 text-[12px]">
+                    <div className="font-semibold">{cell.inspect.title}</div>
+                    {cell.inspect.lines.map(([k, v]) => <div key={k} className="flex gap-2"><span className="w-20 shrink-0 text-[var(--muted)]">{k}</span><span className="break-all">{v}</span></div>)}
+                    {cell.inspect.link && <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[var(--accent-ink)] underline">{cell.inspect.link.label}</a>}
+                  </div>
+                )}
+              </section>
+            )}
             <p className="mt-5 border-t border-[var(--line)] pt-3 text-[12.5px] leading-relaxed text-[var(--muted)]">
               <span className="text-[var(--input-blue)]">Blue</span> numbers come from filings. <span className="text-[var(--watch)]">Gold</span> cells are yours: type a number, or type <span className="font-mono text-[var(--ink)]">=</span> and click the cells you need, as in Excel. Empty cells are scratch space.
             </p>
@@ -324,7 +403,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           <div ref={sheetArea} className="relative min-h-0 flex-1">
             <Grid ctl={gridCtl} sheet={sheet} sel={sel} onSelect={setSel} onCopy={setToast} editable={editable} rawOf={rawOf} onEditAt={onEditAt} onEditMany={onEditMany} highlights={hl} onDraft={setDraft} />
             {/* reference box */}
-            <div ref={refBox} className="absolute z-40" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
+            {!refDock && <div ref={refBox} className="absolute z-40" style={refPos ? { left: refPos.x, top: refPos.y } : { right: 12, top: 12 }}>
               <div className="refbox-size rounded-md border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_4px_16px_var(--shadow)]">
                 <div className="flex h-9 items-center">
                   <button onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onKeyDown={keyMove} onDoubleClick={resetRef}
@@ -333,6 +412,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                     <svg viewBox="0 0 10 16" className="h-3.5 w-2 shrink-0 text-[var(--muted)]" fill="currentColor" aria-hidden="true">{[3, 8, 13].flatMap((y) => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.1" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.1" />])}</svg>
                     <span className="text-[13px] font-semibold">Formulas</span>
                   </button>
+                  <button onClick={() => { setRefDock(true); setBriefOpen(true); }} title="Dock in the task panel" className="h-full px-2 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]">Dock</button>
                   <button onClick={() => setRefOpen((o) => !o)} aria-expanded={refOpen} aria-label={refOpen ? "Collapse formulas" : "Expand formulas"} className="h-full px-3 text-[var(--muted)] hover:text-[var(--ink)]">{refOpen ? "−" : "+"}</button>
                 </div>
                 {refOpen && (
@@ -351,7 +431,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                   {cell.inspect.link && <a href={cell.inspect.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[var(--accent-ink)] underline">{cell.inspect.link.label}</a>}
                 </div>
               )}
-            </div>
+            </div>}
             {toast && <div className="fade-in absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-[var(--ink)] px-3 py-1 text-[12px] text-[var(--surface)]">{toast}</div>}
           </div>
         </section>
@@ -368,7 +448,8 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
               {msgs.length === 0 && <p className="text-[12.5px] text-[var(--muted)]">Select a gold cell, then ask about it or pick a question below.</p>}
               {msgs.map((m, i) => (
                 <div key={i} className={`pop-in ${m.role === "user" ? "ml-10 rounded-md bg-[var(--hover)] px-3 py-2" : "mr-4 border-l border-[var(--accent)] pl-3"}`}>
-                  {m.role === "assistant" && <div className="mb-1 text-[12px] text-[var(--muted)]">{m.provider === "anthropic" ? "Model answer" : "Prepared explanation"}{m.cached ? " · saved earlier" : ""}</div>}
+                  {m.role === "assistant" && <div className="mb-1 text-[12px] text-[var(--muted)]">{m.provider === "anthropic" ? "Claude" : "Built-in guide"}{m.cached ? " · saved earlier" : ""}</div>}
+                  {m.notice && <div className="mb-1 text-[12px] font-medium text-[var(--watch)]">{m.notice}</div>}
                   <p className="whitespace-pre-line leading-relaxed">{m.text}</p>
                 </div>
               ))}

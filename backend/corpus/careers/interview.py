@@ -94,7 +94,7 @@ def _prompt(c: Career, items: list[tuple[Question, str]]) -> str:
 
 def _call_model(prompt: str, key: str, client: httpx.Client | None = None) -> tuple[dict, dict]:
     """Claude with a forced tool call, so the reply must match SCHEMA."""
-    body = {"model": os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5"), "max_tokens": 2500,
+    body = {"model": os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-6"), "max_tokens": 2500,
             "tools": [{"name": "record_evaluation", "description": "Record the interview evaluation", "input_schema": SCHEMA}],
             "tool_choice": {"type": "tool", "name": "record_evaluation"},
             "messages": [{"role": "user", "content": prompt}]}

@@ -126,6 +126,11 @@ def make_app(database_url: str | None = None) -> FastAPI:
         return {"cik": e.cik, "name": e.name, "ticker": e.ticker, "sic": e.sic,
                 "is_synthetic": e.is_synthetic}
 
+    @app.get("/v1/model/status")
+    def model_status_route():
+        from corpus.assistant.assistant import model_status
+        return model_status()
+
     @app.get("/healthz")
     def healthz():
         return {"status": "ok"}

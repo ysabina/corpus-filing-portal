@@ -110,10 +110,45 @@ class AnthropicProvider:
         return text, tokens
 
 
+_STATUS: dict = {}
+
+
+def model_status(now: float | None = None) -> dict:
+    """Report whether the model key works, without revealing it. Cached for five minutes."""
+    import time
+    t = now or time.time()
+    if _STATUS and t - _STATUS["checked"] < 300:
+        return {k: v for k, v in _STATUS.items() if k != "checked"}
+    key = os.environ.get("ANTHROPIC_API_KEY", "")
+    model = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-6")
+    out = {"configured": bool(key), "model": model, "ok": False, "http_status": None, "error": None}
+    if key:
+        try:
+            r = httpx.post(f"https://{MODEL_HOST}/v1/messages", timeout=15,
+                           headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                           json={"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "ok"}]})
+            out["http_status"] = r.status_code
+            out["ok"] = r.status_code == 200
+            if r.status_code == 404:  # model retired or misnamed: list what this key can use
+                m = httpx.get(f"https://{MODEL_HOST}/v1/models", timeout=15, headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
+                if m.status_code == 200:
+                    out["available"] = [x["id"] for x in m.json().get("data", [])][:12]
+            if not out["ok"]:
+                try:
+                    out["error"] = (r.json().get("error") or {}).get("type")
+                except ValueError:
+                    out["error"] = "unreadable_response"
+        except httpx.HTTPError as e:
+            out["error"] = type(e).__name__
+    _STATUS.clear()
+    _STATUS.update(out | {"checked": t})
+    return out
+
+
 def provider():
     key = os.environ.get("ANTHROPIC_API_KEY")
     if key:
-        return AnthropicProvider(key, os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5"))
+        return AnthropicProvider(key, os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-6"))
     return None
 
 
@@ -122,7 +157,7 @@ def ask(session: Session, problem_id: str, cik: str, as_of: str, built: Built, q
     question = question.strip()[:500]
     prov = provider()
     pname = prov.name if prov else "offline"
-    key = hashlib.sha256(json.dumps([problem_id, cik, as_of, question.lower(), focus, sorted(solved), pname]).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps(["v2", problem_id, cik, as_of, question.lower(), focus, sorted(solved), pname]).encode()).hexdigest()
     hit = session.get(AssistantCache, key)
     if hit:
         return hit.answer | {"cached": True}
@@ -137,10 +172,13 @@ def ask(session: Session, problem_id: str, cik: str, as_of: str, built: Built, q
             result = {"answer": text.strip(), "highlights": hl or offline["highlights"], "kind": offline["kind"], "provider": prov.name}
             calls.append({"tool": "model", "chars": len(prompt)})
         except Exception as e:  # degrade gracefully: offline explainer still answers
-            outcome = f"model_unavailable:{type(e).__name__}"
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            outcome = f"model_unavailable:{type(e).__name__}" + (f":{code}" if code else "")
+            result = result | {"provider": "offline", "notice": "The AI model could not be reached, so this is the built-in guide's answer."}
     session.add(AgentRun(task=f"assistant:{problem_id}", tool_calls={"calls": calls, "focus": focus}, tokens=tokens,
                          cost=0, outcome=outcome, created_at=datetime.now(UTC)))
-    session.add(AssistantCache(key=key, problem_id=problem_id, question=question, answer=result, provider=result["provider"],
-                               created_at=datetime.now(UTC)))
+    if result["provider"] == pname:  # never cache a fallback answer under the model's key
+        session.add(AssistantCache(key=key, problem_id=problem_id, question=question, answer=result, provider=result["provider"],
+                                   created_at=datetime.now(UTC)))
     session.commit()
     return result | {"cached": False}
