@@ -36,3 +36,7 @@ The study guide (career Theory tab) uses the same notes. The rates pricing card 
 Context: the dashboard's episode card and XP line took prime space without helping the learner act; XP stays in the stats row, episodes in Careers.
 Choice: in their place, "Market news for your desk" lists only headlines that match the career's watch events, ranked by match strength (whole-word tags, title hits count double). Each opens to why it matters, how to read it and what to compute, with the official calendar. The separate uninterpreted career news list is removed; filing news (8-Ks) stays. "Full playbook" opens the career's Market watch tab (`?tab=watch`).
 Reason: news is useful only with a reading guide attached; the guide is editorial and labelled as ours, not the publisher's.
+
+## Addendum, 30 Dec: chat formatting
+
+Chat replies render through a safe markdown subset (ChatText: paragraphs, bold, inline code, lists, formula lines in monospace) built as React nodes, never raw HTML. The tutor prompt names the allowed format: no headings, tables, LaTeX or HTML.

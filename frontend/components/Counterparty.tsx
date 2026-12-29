@@ -2,6 +2,7 @@
 
 // A call from the person a trader has to answer: a client PM, a risk manager, a refinery CFO.
 // Claude plays them and judges whether the issue is resolved; numbers come only from the case's computed facts.
+import ChatText from "@/components/ChatText";
 import { useEffect, useRef, useState } from "react";
 import { dapi, type ChatMsg, type Desk } from "@/lib/desk";
 
@@ -45,7 +46,7 @@ export default function Counterparty({ sid, persona, signedIn, onSignIn, resolve
         <div className="mr-6 border-l-2 border-[var(--term-amber)] pl-3"><p className="leading-relaxed">{persona.opening}</p></div>
         {msgs.map((m, i) => (
           <div key={i} className={`pop-in ${m.role === "user" ? "ml-8 rounded-md bg-[var(--hover)] px-3 py-2" : "mr-6 border-l-2 border-[var(--term-amber)] pl-3"}`}>
-            <p className="whitespace-pre-line leading-relaxed">{m.content}</p>
+            <ChatText text={m.content} />
           </div>
         ))}
         {busy && <p className="text-[12.5px] text-[var(--muted)]" role="status">{persona.name?.split(" ")[0]} is typing</p>}

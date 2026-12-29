@@ -8,6 +8,7 @@ import type { GridCtl } from "@/components/Grid";
 import Grid, { type Selection } from "@/components/Grid";
 import LineScene from "@/components/LineScene";
 import Tex from "@/components/Tex";
+import ChatText from "@/components/ChatText";
 import Modal from "@/components/Modal";
 import Analyze from "@/components/Analyze";
 import FnHelp from "@/components/FnHelp";
@@ -526,7 +527,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 <div key={i} className={`pop-in ${m.role === "user" ? "ml-10 rounded-md bg-[var(--hover)] px-3 py-2" : "mr-4 border-l border-[var(--accent)] pl-3"}`}>
                   {m.role === "assistant" && <div className="mb-1 text-[12px] text-[var(--muted)]">{m.provider === "anthropic" ? "Claude" : "Built-in guide"}{m.cached ? " · saved earlier" : ""}</div>}
                   {m.notice && <div className="mb-1 text-[12px] font-medium text-[var(--watch)]">{m.notice}</div>}
-                  <p className="whitespace-pre-line leading-relaxed">{m.text}</p>
+                  {m.role === "assistant" ? <ChatText text={m.text} /> : <p className="whitespace-pre-line leading-relaxed">{m.text}</p>}
                 </div>
               ))}
               {thinking && <p className="text-[12.5px] text-[var(--muted)]" role="status">Reading the sheet…</p>}
