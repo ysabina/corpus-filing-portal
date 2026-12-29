@@ -495,7 +495,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 </div>
               )}
             </div>}
-            {!unlocked && <div className="fade-in absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[12.5px] shadow-sm">Analyse the problem in the task panel first. The sheet unlocks once you choose the method.</div>}
+            {!unlocked && <div className="fade-in absolute bottom-10 left-1/2 z-30 -translate-x-1/2 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-[12.5px] shadow-sm">Analyse the problem in the task panel first. The sheet unlocks once you choose the method.</div>}
             {toast && <div className="fade-in absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-[var(--ink)] px-3 py-1 text-[12px] text-[var(--surface)]">{toast}</div>}
           </div>
         </section>
