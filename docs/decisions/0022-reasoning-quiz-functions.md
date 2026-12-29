@@ -14,4 +14,17 @@ Reason: the learner reasons about the problem before computing, and answer keys 
 
 Alternatives: free-text explanations graded by the model (costly, harder to check); an Excel-style autocomplete only (helps recall, not understanding).
 
-Addendum (29 Dec): the roadmap adds a Case studies stage and analysed and quiz marks on each task. Every career now has a market-watch playbook (3 events, official calendar links, what to compute), shown on the dashboard once a career is chosen, collapsible like the other sections.
+## Addendum, 29 Dec: roadmap
+
+The roadmap adds a Case studies stage, and each task stop shows whether it was analysed and the best quiz score. Done still means solved, so XP and ranks are unchanged.
+
+## Addendum, 29 Dec: dashboard market watch
+
+Context: news and its interpretation lived only in the career's Market watch tab.
+Choice: once a career is chosen, the dashboard shows that career's panel under the roadmap: sell and buy-side lens, three events with why they matter, how to digest them, what to compute and an official calendar link, plus tagged headlines. It folds like the other sections and has no tickers or motion. All 15 careers now have a playbook.
+Reason: the first screen should tell the learner what moved today and how their desk reads it.
+Alternatives: a site-wide news feed (not career specific); a ticker (rejected: distracting in focused views).
+
+## Addendum, 29 Dec: symbol notes
+
+Each reference formula carries a short "where" line naming every symbol (`challenges/tex.py`, `WHERE`), shown under the formula in the sidebar, the pop-out and the full view. A test requires a note for every formula. The forward-rate formula is now shown in its annualised form, raised to 1/(n - m); the task only uses one-year forwards, so its answers are unchanged.

@@ -9,7 +9,7 @@ export type ProblemSpec = Omit<ProblemMeta, "company"> & {
   as_of: string; brief: string; cells: Record<string, CellSpec>; col_widths: number[];
   targets: { addr: string; label: string; fmt: string; hint: string }[];
   background: { title: string; text: string; animation: string }[];
-  reference: { name: string; formula: string; tex?: string | null }[]; notice: string;
+  reference: { name: string; formula: string; tex?: string | null; where?: string | null }[]; notice: string;
   quote?: { quote_id: number; price: number; currency: string | null; market_time: string | null; source: string } | null;
 };
 // company mode: a problem built on one catalogue company, graded against the same stored quote

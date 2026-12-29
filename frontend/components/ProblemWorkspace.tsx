@@ -432,7 +432,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 </div>
                 {refOpen && !unlocked && <p className="mt-2 text-[12px] text-[var(--muted)]">Choose the method above first. The formulas follow from it.</p>}
                 {refOpen && unlocked && <div className="fade-in mt-2 space-y-2">{spec.reference.map((r) => (
-                  <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px]"><Tex tex={r.tex} plain={r.formula} /></div></div>
+                  <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px]"><Tex tex={r.tex} plain={r.formula} /></div>{r.where && <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--muted)]">{r.where}</p>}</div>
                 ))}</div>}
                 {cell?.inspect && (
                   <div className="fade-in mt-3 rounded-md border border-[var(--line)] px-3 py-2 text-[12px]">
@@ -481,7 +481,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 {refOpen && unlocked && (
                   <div className="fade-in space-y-2 border-t border-[var(--line)] px-3 py-2.5">
                     {spec.reference.map((r) => (
-                      <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px] text-[var(--ink)]"><Tex tex={r.tex} plain={r.formula} /></div></div>
+                      <div key={r.name}><div className="text-[11.5px] font-semibold">{r.name}</div><div className="mt-0.5 overflow-x-auto text-[12px] text-[var(--ink)]"><Tex tex={r.tex} plain={r.formula} /></div>{r.where && <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--muted)]">{r.where}</p>}</div>
                     ))}
                     <div className="border-t border-[var(--line)] pt-2 text-[11px] text-[var(--muted)]">Type to edit, F2 to change a formula, Delete to clear. While typing a formula, click or arrow to a cell to insert it; shift-click or drag for a range. $B$4 fixes a reference. Functions: SUM, AVERAGE, MIN, MAX, NPV, IRR, PMT, EXP, ABS, IF.</div>
                   </div>
@@ -588,7 +588,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             <h2 className="display mt-0.5 text-[26px]">{bg.title}</h2>
             <Points text={bg.text} />
             <div className="mt-3 rounded-md border border-[var(--line)] px-3 py-2">
-              {spec.reference.map((r) => <div key={r.name} className="overflow-x-auto py-1 text-[14px]">{r.tex ? <Tex tex={r.tex} plain={r.formula} display /> : <div className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>}</div>)}
+              {spec.reference.map((r) => <div key={r.name} className="overflow-x-auto py-1 text-[14px]">{r.tex ? <Tex tex={r.tex} plain={r.formula} display /> : <div className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>}{r.where && <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{r.where}</p>}</div>)}
             </div>
             <div className="mt-4 flex justify-end gap-2">
               {bgIdx! > 0 && <Pill onClick={() => setBgIdx(bgIdx! - 1)}>Back</Pill>}

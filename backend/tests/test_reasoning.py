@@ -51,3 +51,8 @@ def test_every_career_has_a_watch_playbook():
         assert len(pb) >= 3, cid
         for w in pb:
             assert w["calendar"]["url"].startswith("https://") and w["digest"] and w["tags"]
+
+
+def test_every_formula_with_tex_has_symbol_notes():
+    from corpus.challenges.tex import TEX, WHERE
+    assert set(TEX) <= set(WHERE), sorted(set(TEX) - set(WHERE))
