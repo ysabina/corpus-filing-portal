@@ -22,7 +22,7 @@ const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-sid
 
 type Tab = "episodes" | "studies" | "tasks" | "theory" | "watch" | "drills" | "map" | "job" | "cases" | "interview";
 
-export default function Careers({ tick, setTick, signedIn, onSignIn, initial, openStudy, openSim }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null; openStudy?: string | null; openSim?: string | null }) {
+export default function Careers({ tick, setTick, signedIn, onSignIn, initial, openStudy, openSim, openTab }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null; openStudy?: string | null; openSim?: string | null; openTab?: string | null }) {
   const [list, setList] = useState<CareerMeta[]>([]);
   const [sel, setSel] = useState<string | null>(initial ?? null);
   const [spec, setSpec] = useState<CareerSpec | null>(null);
@@ -52,9 +52,10 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial, op
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !spec || spec.id !== initial) return;
+    if (openTab && ["episodes", "studies", "tasks", "theory", "watch", "drills", "map", "job", "cases", "interview"].includes(openTab)) { opened.current = true; setTab(openTab as Tab); }
     if (openSim) { const k = spec.cases.find((c) => c.id === openSim); if (k) { opened.current = true; setSim(k); } }
     if (openStudy && studies.some((x) => x.id === openStudy)) { opened.current = true; setStudy(openStudy); }
-  }, [spec, studies, initial, openSim, openStudy]);
+  }, [spec, studies, initial, openSim, openStudy, openTab]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const prog = useMemo(() => loadProgress(), [tick, open]);

@@ -65,3 +65,13 @@ def test_every_theory_formula_has_symbol_notes():
     for v in THEORY.values():
         for f in v["formulas"]:
             assert f["where"], f["name"]
+
+
+def test_watch_tags_match_word_starts_and_rank_by_relevance():
+    from corpus.careers import watch
+    hs = [{"title": "Ken Fisher's firm grows a Treasury ETF"}, {"title": "Weak 10-year auction tails as bid-to-cover falls"}, {"title": "Fedex earnings"}]
+    out = watch.tag(hs, "rates-trader")
+    assert out[0]["title"].startswith("Weak 10-year auction") and out[0]["watch"][0] == 2
+    assert not next(h for h in out if h["title"].startswith("Ken"))["watch"]
+    assert not next(h for h in out if h["title"] == "Fedex earnings")["watch"]  # 'fed' must not match 'fedex'
+    assert watch._hit("inventor", "crude inventories fell") and watch._hit("rate cut", "two rate cuts")

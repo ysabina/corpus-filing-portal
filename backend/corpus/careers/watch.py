@@ -4,6 +4,8 @@ The playbook is editorial guidance. Event dates are never stored here: each item
 calendar instead. Live headlines come from career_news and are tagged by keyword in code.
 """
 
+import re
+
 FOMC = {"name": "Federal Reserve FOMC calendar", "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"}
 BLS = {"name": "BLS release schedule (CPI, payrolls)", "url": "https://www.bls.gov/schedule/news_release/"}
 UST = {"name": "Treasury auction schedule", "url": "https://www.treasurydirect.gov/auctions/upcoming/"}
@@ -37,7 +39,7 @@ PLAYBOOK: dict[str, list[dict]] = {
            "Yield change per unit of surprise", BLS, ["cpi", "inflation", "payroll", "jobs report", "unemployment"]),
         _w("Treasury auctions", "Weak demand cheapens the tenor and steepens the curve.",
            ["Check the tail against the when-issued yield.", "Bid-to-cover against recent auctions.", "Note the indirect bidder share."],
-           "Auction tail (bp)", UST, ["auction", "treasury", "bond sale", "yields"]),
+           "Auction tail (bp)", UST, ["auction", "bid-to-cover", "bond sale", "treasury yields", "10-year yield"]),
     ],
     "fx-trader": [
         _w("Central bank meetings (Fed, ECB, BoJ)", "Rate differentials drive forwards and carry.",
@@ -145,7 +147,18 @@ def tag(headlines: list[dict], cid: str) -> list[dict]:
     items = PLAYBOOK.get(cid, [])
     out = []
     for h in headlines:
-        t = f"{h.get('title', '')} {h.get('summary', '')}".lower()
-        hits = [i for i, w in enumerate(items) if any(k in t for k in w["tags"])]
-        out.append({**h, "watch": hits})
-    return out
+        title = h.get("title", "").lower()
+        t = f"{title} {h.get('summary', '')}".lower()
+        # a tag matches at a word start; a title hit counts double, so headlines about the event rank first
+        score = {i: sum((2 if _hit(k, title) else 1) for k in w["tags"] if _hit(k, t)) for i, w in enumerate(items)}
+        hits = sorted((i for i, n in score.items() if n), key=lambda i: -score[i])
+        out.append({**h, "watch": hits, "relevance": max(score.values(), default=0)})
+    return sorted(out, key=lambda h: -h["relevance"])
+
+
+_STEMS = {"inventor", "restructur", "refinanc"}  # deliberately cut short: match any ending
+
+
+def _hit(tag: str, text: str) -> bool:
+    end = "" if tag in _STEMS else r"(?:s|es)?\b"  # whole word, plural allowed: "fed" never matches "fedex"
+    return re.search(r"\b" + re.escape(tag) + end, text) is not None

@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Avatar, { RankStrip } from "@/components/Avatar";
 import Logo from "@/components/Logo";
 import Roadmap, { stopsFor, type StudyMeta } from "@/components/Roadmap";
 import { sapi } from "@/lib/studies";
-import { MarketWatch } from "@/components/TraderTabs";
+import { NewsBrief } from "@/components/TraderTabs";
 import { careerRank, markRank, RANKS, seenRank, xpOf } from "@/lib/rank";
-import { careerEp, eapi, status as epStatus, type Season as SeasonT } from "@/lib/episodes";
-import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerNews } from "@/lib/careers";
+import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta } from "@/lib/careers";
 import { authApi, cachedGet, type User } from "@/lib/http";
-import { getCareer, getTodos, getXpLog, greeting, logXp, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
-import { syncStatus } from "@/lib/sync";
-import { LEVEL, loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
+import { getCareer, getTodos, greeting, logXp, ME_CHANGED, setName, setTodos, type Todo } from "@/lib/me";
+import { loadProgress, papi, type ProblemMeta, type Progress } from "@/lib/problems";
 
 type Go = (v: "problems" | "companies" | "workbook" | "picture" | "toolkit" | "careers" | "own", arg?: string) => void;
 type News = { items: { company: string; cik: string; accession: string; filed: string | null; items: { code: string; label: string }[]; url: string; domain?: string | null }[]; source: string };
@@ -35,34 +32,6 @@ const FEATURES: { id: Parameters<Go>[0]; title: string; text: string }[] = [
   { id: "toolkit", title: "Toolkit", text: "NPV, IRR, WACC and more, each with its formula." },
 ];
 
-// Daily XP: problems and cases are placed on the day they were solved; the stored daily log
-// (which also includes simulation scores) wins when higher. Last 30 days, carried forward.
-function xpHistory(prog: Record<string, Progress>, pmap: Map<string, ProblemMeta>, careers: CareerMeta[], log: Record<string, number>) {
-  const caseIds = new Set(careers.flatMap((c) => c.cases.map((k) => caseKey(k.id))));
-  const byDay = new Map<string, number>();
-  const seen = new Set<string>();
-  for (const [k, p] of Object.entries(prog)) {
-    if (!p?.solved || !p.solvedAt) continue;
-    const id = k.split("@")[0];
-    let pts = 0;
-    if (caseIds.has(id)) pts = 25;
-    else if (pmap.has(id) && !seen.has(id)) { pts = 10 * LEVEL[pmap.get(id)!.difficulty]; seen.add(id); }
-    if (pts) byDay.set(p.solvedAt.slice(0, 10), (byDay.get(p.solvedAt.slice(0, 10)) ?? 0) + pts);
-  }
-  const days = [...byDay.keys(), ...Object.keys(log)].sort();
-  if (!days.length) return [];
-  const start = new Date(Math.max(new Date(days[0]).getTime(), Date.now() - 29 * 864e5));
-  const out: { day: string; xp: number }[] = [];
-  let run = [...byDay.entries()].filter(([d]) => d < start.toISOString().slice(0, 10)).reduce((a, [, v]) => a + v, 0), best = 0;
-  for (const d = new Date(start); d.getTime() <= Date.now(); d.setDate(d.getDate() + 1)) {
-    const key = d.toISOString().slice(0, 10);
-    run += byDay.get(key) ?? 0;
-    best = Math.max(best, run, log[key] ?? 0);
-    out.push({ day: key.slice(5), xp: best });
-  }
-  return out;
-}
-
 export default function Dashboard({ go, tick, signedIn, account, onAccount }: { go: Go; tick: number; signedIn: boolean; account?: User | null; onAccount?: (u: User) => void }) {
   const [problems, setProblems] = useState<ProblemMeta[]>([]);
   const [careers, setCareers] = useState<CareerMeta[]>([]);
@@ -75,9 +44,7 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   const [todoText, setTodoText] = useState("");
   const [mine, setMine] = useState<string | null>(null);
   const [meTick, setMeTick] = useState(0);
-  const [desk, setDesk] = useState<CareerNews[] | null>(null);
   const [lvl, setLvl] = useState<number | null>(null);
-  const [season, setSeason] = useState<SeasonT | null>(null);
   // every section folds from its title; the choice is kept in this browser
   const [folded, setFolded] = useState<Set<string>>(new Set());
   useEffect(() => { try { setFolded(new Set(JSON.parse(localStorage.getItem("corpus.dash.folded") ?? "[]"))); } catch { /* ignore */ } }, []);
@@ -110,7 +77,6 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   const cases = careers.flatMap((c) => c.cases).filter((k) => solvedIds.has(caseKey(k.id))).length;
   const xp = xpOf(problems, careers, prog, sims);
   useEffect(() => { if (problems.length && careers.length) logXp(xp); }, [xp, problems.length, careers.length]);
-  const history = useMemo(() => xpHistory(prog, pmap, careers, getXpLog()), [prog, pmap, careers, xp]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = streak(prog);
   const career = careers.find((c) => c.id === mine) ?? null;
   const rank = career ? careerRank(career, problems, prog, sims) : { i: 0, name: RANKS[0][1], xp: 0, max: 0, at: [0], next: undefined };
@@ -119,14 +85,6 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
   useEffect(() => { setStudies([]); if (mine) sapi.list(mine).then((r) => setStudies(r.studies)).catch(() => undefined); }, [mine]);
   const stops = career ? stopsFor(career, prog, pmap, ivs[career.id]?.best, studies) : [];
   const next = career ? stops.find((s) => !s.done) : problems.find((p) => !solvedIds.has(p.id));
-  useEffect(() => { setSeason(null); if (mine) eapi.season(mine).then(setSeason).catch(() => undefined); }, [mine]);
-  const epNow = (() => {
-    if (!season) return null;
-    const st = epStatus(season.episodes, careerEp(season.career), solvedIds);
-    const k = st.findIndex((x) => !x.done && !x.locked);
-    return k < 0 ? null : { ep: season.episodes[k], watched: st[k].watched, done: st.filter((x) => x.done).length };
-  })();
-  useEffect(() => { setDesk(null); if (mine) capi.news(mine).then((r) => setDesk(r.items)).catch(() => setDesk([])); }, [mine]);
 
   // level-up: celebrate once when the rank rises past the highest one shown before
   useEffect(() => {
@@ -232,41 +190,18 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
               <p className="mt-1 max-w-sm text-[13px] text-[var(--ink-2)]">Each rank unlocks a new look. {rank.next ? `${rank.next[0] - rank.xp} XP to ${rank.next[1]}.` : "You have every look."}</p>
             </div>
             <RankStrip ch={career.character} rank={rank.i} at={rank.at} />
-            {epNow && (
-              <button onClick={() => go("careers", career.id)} className="ep-card flex w-full items-center gap-4 overflow-hidden rounded-md border border-[var(--line)] text-left">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {(epNow.ep.cover || epNow.ep.image) && <img src={epNow.ep.cover || epNow.ep.image} alt="" className="h-20 w-36 shrink-0 object-cover" />}
-                <span className="min-w-0 flex-1 py-2">
-                  <span className="block text-[12px] text-[var(--term-cyan)]">{epNow.watched ? "Finish the task to unlock the next episode" : "Next episode"}, {epNow.done}/{season!.episodes.length} complete</span>
-                  <span className="block text-[15px] font-semibold">Episode {epNow.ep.n}: {epNow.ep.title}</span>
-                  <span className="block truncate text-[12.5px] text-[var(--ink-2)]">{epNow.ep.tagline}</span>
-                </span>
-                <span className="mr-4 shrink-0 rounded-md bg-[var(--accent)] px-3 py-1.5 text-[13px] font-semibold text-[var(--surface)]">{epNow.watched ? "Do the task" : "Play"}</span>
-              </button>
-            )}
           </section>
         )}
 
-        <section aria-labelledby="hist" data-folded={folded.has("hist") || undefined} className="border-b border-[var(--line)] py-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="hist" role="button" tabIndex={0} aria-expanded={!folded.has("hist")} onClick={() => fold("hist")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("hist"); } }} className="fold-h text-[15px] font-semibold">Score history</h2>
-            <span className="text-[12.5px] text-[var(--muted)]">{signedIn ? (syncStatus().ok ? "Synced to your account" : "Saved here; account sync will retry") : "Saved in this browser"}</span>
-          </div>
-          {history.length < 2
-            ? <p className="mt-3 text-[13px] text-[var(--muted)]">Solve a problem and your XP line starts here.</p>
-            : <div className="mt-3 h-44 w-full" role="img" aria-label={`XP over the last ${history.length} days, now ${xp}`}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={history} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
-                    <defs><linearGradient id="xpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
-                    <CartesianGrid stroke="var(--line)" vertical={false} />
-                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: "var(--muted)" }} tickLine={false} axisLine={false} minTickGap={24} />
-                    <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 6, fontSize: 12 }} labelStyle={{ color: "var(--muted)" }} formatter={(v: number) => [`${v} XP`, "Score"]} />
-                    <Area type="linear" dataKey="xp" stroke="var(--accent)" strokeWidth={2} fill="url(#xpg)" isAnimationActive />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>}
-        </section>
+        {career && (
+          <section aria-labelledby="watch" data-folded={folded.has("watch") || undefined} className="border-b border-[var(--line)] py-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 id="watch" role="button" tabIndex={0} aria-expanded={!folded.has("watch")} onClick={() => fold("watch")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("watch"); } }} className="fold-h text-[15px] font-semibold">Market news for your desk</h2>
+              <span className="text-[12.5px] text-[var(--muted)]">Open a headline for why it matters and how to read it</span>
+            </div>
+            {!folded.has("watch") && <div className="mt-3"><NewsBrief cid={career.id} onPlaybook={() => { window.location.href = `/?view=careers&career=${career.id}&tab=watch`; }} /></div>}
+          </section>
+        )}
 
         {/* career map */}
         <section aria-labelledby="road" data-folded={folded.has("road") || undefined} className="border-b border-[var(--line)] py-6">
@@ -279,15 +214,6 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
             : <ul className="mt-3 flex flex-wrap gap-2">{careers.map((c) => <li key={c.id}><button onClick={() => go("careers", c.id)} className="h-8 rounded-md border border-[var(--line)] px-3 text-[13px] hover:border-[var(--accent)] hover:bg-[var(--hover)]">{c.title}</button></li>)}</ul>}
         </section>
 
-        {career && (
-          <section aria-labelledby="watch" data-folded={folded.has("watch") || undefined} className="border-b border-[var(--line)] py-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 id="watch" role="button" tabIndex={0} aria-expanded={!folded.has("watch")} onClick={() => fold("watch")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("watch"); } }} className="fold-h text-[15px] font-semibold">News and how to read it, for {career.title.split(" (")[0].toLowerCase()}s</h2>
-              <span className="text-[12.5px] text-[var(--muted)]">Pick a topic above the headlines to filter them</span>
-            </div>
-            {!folded.has("watch") && <div className="mt-3"><MarketWatch cid={career.id} /></div>}
-          </section>
-        )}
 
         <div className="grid gap-10 py-6 lg:grid-cols-[1fr_1.2fr]">
           {/* to-dos */}
@@ -323,32 +249,6 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
 
           {/* news */}
           <div className="space-y-8">
-          {career && (
-            <section aria-labelledby="desk" data-folded={folded.has("desk") || undefined}>
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 id="desk" role="button" tabIndex={0} aria-expanded={!folded.has("desk")} onClick={() => fold("desk")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("desk"); } }} className="fold-h text-[15px] font-semibold">{career.department} news</h2>
-                <span className="text-[12px] text-[var(--muted)]">Yahoo Finance, for personal study</span>
-              </div>
-              {desk == null ? <p className="mt-3 text-[13px] text-[var(--muted)]">Loading…</p> : !desk.length ? <p className="mt-3 text-[13px] text-[var(--muted)]">No headlines came back from Yahoo Finance right now.</p> : (
-                <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {desk.slice(0, 4).map((n) => (
-                    <li key={n.url} className="rise">
-                      <a href={n.url} target="_blank" rel="noreferrer noopener" className="group flex gap-3">
-                        {n.image
-                          // eslint-disable-next-line @next/next/no-img-element
-                          ? <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-16 w-[85px] shrink-0 rounded-[4px] border border-[var(--line)] object-cover" />
-                          : <span aria-hidden="true" className="num grid h-16 w-[85px] shrink-0 place-items-center rounded-[4px] border border-[var(--line)] bg-[var(--hover)] text-[12px] text-[var(--muted)]">{n.ticker}</span>}
-                        <span className="min-w-0">
-                          <span className="line-clamp-2 text-[13.5px] font-medium leading-snug group-hover:underline">{n.title}</span>
-                          <span className="mt-1 block text-[11.5px] text-[var(--muted)]">{n.provider}, <span className="num">{n.date.slice(0, 10)}</span></span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
           <section aria-labelledby="news" data-folded={folded.has("news") || undefined}>
             <div className="flex items-baseline justify-between">
               <h2 id="news" role="button" tabIndex={0} aria-expanded={!folded.has("news")} onClick={() => fold("news")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("news"); } }} className="fold-h text-[15px] font-semibold">Filing news</h2>

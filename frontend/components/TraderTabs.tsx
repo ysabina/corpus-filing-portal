@@ -176,3 +176,50 @@ export function MarketWatch({ cid }: { cid: string }) {
     </div>
   );
 }
+
+// Dashboard brief: only headlines that match one of the career's watch events, each with why it
+// matters, how to read it and what to compute. The text is the editorial playbook; the headline
+// itself links to its source.
+export function NewsBrief({ cid, onPlaybook, limit = 6 }: { cid: string; onPlaybook: () => void; limit?: number }) {
+  const [d, setD] = useState<Watch | null>(null);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState<number | null>(0);
+  useEffect(() => { setD(null); setErr(""); dapi.watch(cid).then(setD).catch((e) => setErr(e.message)); }, [cid]);
+  if (err) return <p className="text-[13px] text-[var(--neg)]">News did not load: {err}</p>;
+  if (!d) return <p className="text-[13px] text-[var(--muted)]">Loading today&apos;s news.</p>;
+  type H = Watch["headlines"][number] & { summary?: string; date?: string; provider?: string };
+  const hits = (d.headlines as H[]).filter((h) => h.watch.length > 0).slice(0, limit);
+  if (!hits.length) return <p className="text-[13px] text-[var(--muted)]">No headlines today touch the events this desk watches. <button onClick={onPlaybook} className="text-[var(--accent-ink)] underline underline-offset-2">See what to watch</button></p>;
+  return (
+    <div>
+      <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+        {hits.map((h, i) => {
+          const w = d.playbook[h.watch[0]];
+          const on = open === i;
+          return (
+            <li key={h.url ?? h.title} className="py-3">
+              <div className="flex items-start gap-3">
+                <button onClick={() => setOpen(on ? null : i)} aria-expanded={on} className="min-w-0 flex-1 text-left">
+                  <span className="block text-[12px] font-semibold text-[var(--accent-ink)]">{w.event}</span>
+                  <span className="mt-0.5 block text-[14px] font-medium leading-snug">{h.title}</span>
+                  <span className="mt-0.5 block text-[11.5px] text-[var(--muted)]">{h.provider}{h.date && <> · <span className="num">{new Date(h.date).toLocaleString("en-GB", { day: "numeric", month: "short" })}</span></>}</span>
+                </button>
+                {h.url && <a href={h.url} target="_blank" rel="noopener noreferrer" className="shrink-0 pt-4 text-[12px] text-[var(--accent-ink)] underline underline-offset-2">Read</a>}
+              </div>
+              {on && (
+                <div className="fade-in mt-2 grid gap-3 rounded-md bg-[var(--bg)] p-3 text-[13px] sm:grid-cols-3">
+                  <div><p className="text-[11.5px] font-semibold text-[var(--muted)]">Why it matters</p><p className="mt-0.5 leading-relaxed">{w.why}</p></div>
+                  <div><p className="text-[11.5px] font-semibold text-[var(--muted)]">How to read it</p>
+                    <ol className="mt-0.5 space-y-0.5 leading-relaxed">{w.digest.map((x, k) => <li key={x} className="flex gap-1.5"><span className="num text-[var(--muted)]">{k + 1}</span>{x}</li>)}</ol></div>
+                  <div><p className="text-[11.5px] font-semibold text-[var(--muted)]">What to compute</p><p className="mt-0.5 leading-relaxed">{w.metric}</p>
+                    <a href={w.calendar.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[12px] text-[var(--accent-ink)] underline underline-offset-2">{w.calendar.name}</a></div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-[11.5px] text-[var(--muted)]">Headlines are matched to this desk&apos;s watch list by keyword; the reading guide is ours, not the publisher&apos;s. {d.source} <button onClick={onPlaybook} className="text-[var(--accent-ink)] underline underline-offset-2">Full playbook</button></p>
+    </div>
+  );
+}
