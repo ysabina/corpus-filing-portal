@@ -337,7 +337,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                         <button onClick={pick} className="flex min-h-7 min-w-0 flex-1 items-center gap-2 text-left" title={multi ? "Select the whole row" : undefined}>
                           <span className={`num w-3 shrink-0 text-center text-[12px] ${ok === g.items.length ? "text-[var(--good)]" : bad ? "text-[var(--bad)]" : "text-[var(--muted)]"}`}>{ok === g.items.length ? "✓" : bad ? "×" : done ? "•" : "○"}</span>
                           <span className="num w-14 shrink-0 text-[12px] text-[var(--muted)]">{multi ? `${g.items[0].addr}:${g.items[g.items.length - 1].addr}` : g.items[0].addr}</span>
-                          <span className="flex-1 truncate">{g.key}</span>
+                          <span className="line-clamp-2 flex-1 leading-snug" title={g.key}>{g.key}</span>
                           {multi && <span className="num shrink-0 text-[11.5px] text-[var(--muted)]">{ok}/{g.items.length}</span>}
                         </button>
                         <button onClick={() => setHints((h) => new Set(h).add(g.items[0].addr))} className="text-[12px] text-[var(--accent-ink)] hover:underline">Hint</button>
@@ -440,9 +440,9 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         {askOpen && <ResizeBar panel={askW} side="right" label="Resize assistant panel" />}
         {askOpen && (
           <aside style={{ width: askW.size }} className="slide-in flex shrink-0 flex-col border-l border-[var(--line)] bg-[var(--surface)]">
-            <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
-              <div><h2 className="text-[13.5px] font-semibold">Assistant</h2><p className="text-[12px] text-[var(--muted)]">Sees the given numbers and the cells you have solved, never the answers you have not.</p></div>
-              <button onClick={() => setAskOpen(false)} className="text-[var(--muted)]" aria-label="Close assistant">×</button>
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
+              <div className="min-w-0"><h2 className="text-[13.5px] font-semibold">Assistant</h2><p className="text-[12px] text-[var(--muted)]">Sees the given numbers and the cells you have solved, never the answers you have not.</p></div>
+              <button onClick={() => setAskOpen(false)} className="shrink-0 px-1 text-[16px] leading-none text-[var(--muted)] hover:text-[var(--ink)]" aria-label="Close assistant">×</button>
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
               {msgs.length === 0 && <p className="text-[12.5px] text-[var(--muted)]">Select a gold cell, then ask about it or pick a question below.</p>}
