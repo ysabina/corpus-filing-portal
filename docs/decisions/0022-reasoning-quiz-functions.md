@@ -13,3 +13,5 @@ Choice:
 Reason: the learner reasons about the problem before computing, and answer keys stay server-side and are checked in code.
 
 Alternatives: free-text explanations graded by the model (costly, harder to check); an Excel-style autocomplete only (helps recall, not understanding).
+
+Addendum (29 Dec): the roadmap adds a Case studies stage and analysed and quiz marks on each task. Every career now has a market-watch playbook (3 events, official calendar links, what to compute), shown on the dashboard once a career is chosen, collapsible like the other sections.

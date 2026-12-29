@@ -6,6 +6,7 @@ import Avatar, { RankStrip } from "@/components/Avatar";
 import Logo from "@/components/Logo";
 import Roadmap, { stopsFor, type StudyMeta } from "@/components/Roadmap";
 import { sapi } from "@/lib/studies";
+import { MarketWatch } from "@/components/TraderTabs";
 import { careerRank, markRank, RANKS, seenRank, xpOf } from "@/lib/rank";
 import { careerEp, eapi, status as epStatus, type Season as SeasonT } from "@/lib/episodes";
 import { capi, caseKey, loadInterviews, loadSims, readiness, readinessWord, type CareerMeta, type CareerNews } from "@/lib/careers";
@@ -277,6 +278,16 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
             ? <div className="mt-3"><Roadmap name={name} ch={career.character} rank={rank.i} stops={stops} onOpen={(s) => (s.kind === "skill" ? go("problems", s.target) : s.kind === "study" ? (window.location.href = `/?view=careers&career=${career.id}&study=${s.target}`) : s.kind === "case" ? (window.location.href = `/?view=careers&career=${career.id}&sim=${s.target}`) : go("careers", career.id))} /></div>
             : <ul className="mt-3 flex flex-wrap gap-2">{careers.map((c) => <li key={c.id}><button onClick={() => go("careers", c.id)} className="h-8 rounded-md border border-[var(--line)] px-3 text-[13px] hover:border-[var(--accent)] hover:bg-[var(--hover)]">{c.title}</button></li>)}</ul>}
         </section>
+
+        {career && (
+          <section aria-labelledby="watch" data-folded={folded.has("watch") || undefined} className="border-b border-[var(--line)] py-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 id="watch" role="button" tabIndex={0} aria-expanded={!folded.has("watch")} onClick={() => fold("watch")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold("watch"); } }} className="fold-h text-[15px] font-semibold">News and how to read it, for {career.title.split(" (")[0].toLowerCase()}s</h2>
+              <span className="text-[12.5px] text-[var(--muted)]">Pick a topic above the headlines to filter them</span>
+            </div>
+            {!folded.has("watch") && <div className="mt-3"><MarketWatch cid={career.id} /></div>}
+          </section>
+        )}
 
         <div className="grid gap-10 py-6 lg:grid-cols-[1fr_1.2fr]">
           {/* to-dos */}

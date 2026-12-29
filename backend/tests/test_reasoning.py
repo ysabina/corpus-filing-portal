@@ -41,3 +41,13 @@ def test_quiz_reveals_answer_but_frame_does_not():
     q = rz.check("hedge", "hedge:0", 99)
     assert not q["correct"] and isinstance(q["answer"], int) and q["why"]
     assert "answer" not in rz.check("hedge", "frame", 99)
+
+
+def test_every_career_has_a_watch_playbook():
+    from corpus.careers import watch
+    from corpus.careers.catalog import BY_ID
+    for cid in BY_ID:
+        pb = watch.PLAYBOOK.get(cid, [])
+        assert len(pb) >= 3, cid
+        for w in pb:
+            assert w["calendar"]["url"].startswith("https://") and w["digest"] and w["tags"]
