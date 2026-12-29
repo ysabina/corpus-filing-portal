@@ -72,7 +72,7 @@ export default function Picture({ companies, tick, onOpen }: { companies: Compan
       <div className="mx-auto max-w-6xl px-8 py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[24px] font-bold tracking-[-0.015em]">Company picture</h1>
+            <h1 className="display text-[31px]">Company picture</h1>
             <p className="mt-1 text-[14px] text-[var(--ink-2)]"><span className="num">{done}</span> of <span className="num">{CHARTS.length}</span> views unlocked. Each solved problem opens the chart it teaches.</p>
           </div>
           <select value={cik} onChange={(e) => setCik(e.target.value)} aria-label="Company" className="h-9 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3">

@@ -155,11 +155,11 @@ function Workspace({ cik, canLoad, tick, onOpen, onLoaded }: { cik: string; canL
         <Logo domain={c.domain ?? (qt?.profile?.website ? hostOf(qt.profile.website) : null)} ticker={c.ticker} size={44} />
         <div className="min-w-0 flex-1">
           <p className="text-[12px] text-[var(--muted)]">{[c.exchange, c.sector, c.industry].filter(Boolean).join(" · ")}{c.in_sp500 && " · S&P 500"}</p>
-          <h2 className="text-[22px] font-semibold tracking-[-0.01em]"><span className="num text-[var(--term-amber)]">{c.ticker}</span> <span className="text-[var(--ink-2)]">{c.name}</span></h2>
+          <h2 className="display text-[29px]"><span className="num text-[var(--term-amber)]">{c.ticker}</span> <span className="text-[var(--ink-2)]">{c.name}</span></h2>
         </div>
         {qt ? (
           <div className="ml-auto text-right">
-            <p className="num text-[24px] font-semibold leading-none">{qt.price.toFixed(2)} <span className="text-[13px] text-[var(--muted)]">{qt.currency}</span></p>
+            <p className="display num text-[31px] leading-none">{qt.price.toFixed(2)} <span className="text-[13px] text-[var(--muted)]">{qt.currency}</span></p>
             <p className="mt-1 text-[12px]"><span className={`num ${(qt.change_pct ?? 0) >= 0 ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>{pct(qt.change_pct)}</span>
               <span className="text-[var(--muted)]"> · Yahoo Finance, delayed{qt.market_time && `, ${new Date(qt.market_time).toLocaleString()}`}</span></p>
           </div>
@@ -326,13 +326,13 @@ function Overview({ tick, onPick }: { tick: number; onPick: (cik: string) => voi
   const avg = n ? sum.score / n : 0;
   return (
     <div className="page-enter page-up mx-auto max-w-[900px] p-8">
-      <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Your analysis</h2>
+      <h2 className="display text-[26px]">Your analysis</h2>
       <p className="mt-1 text-[13px] text-[var(--muted)]">Pick a company on the left to open its tree. Score = sum of levels solved, L1 = 1 point to L4 = 4, out of <span className="num">{sum.maxPerCompany}</span> per company.</p>
       <dl className="stagger mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--line)] bg-[var(--line)] sm:grid-cols-4">
         {[["Companies analyzed", n], ["Problems solved", sum.solved], ["Score", sum.score], ["Average depth", n ? `${Math.round((avg / sum.maxPerCompany) * 100)}%` : "–"]].map(([k, v], i) => (
           <div key={String(k)} style={{ "--i": i } as React.CSSProperties} className="bg-[var(--surface)] px-4 py-3">
             <dt className="text-[12px] text-[var(--muted)]">{k}</dt>
-            <dd key={String(v)} className="num tick mt-1 text-[24px] font-semibold leading-none">{v}</dd>
+            <dd key={String(v)} className="display num tick mt-1 text-[31px] leading-none">{v}</dd>
           </div>
         ))}
       </dl>

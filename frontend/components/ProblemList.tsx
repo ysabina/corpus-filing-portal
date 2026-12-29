@@ -50,7 +50,7 @@ export default function ProblemList({ onOpen, tick }: { onOpen: (id: string) => 
         {/* title row: the answer first, then the one action */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5">
           <div>
-            <h1 className="text-[24px] font-bold tracking-[-0.015em]">Problems</h1>
+            <h1 className="display text-[31px]">Problems</h1>
             <p className="mt-1 text-[14px] text-[var(--ink-2)]">
               {loading ? "Loading problems…" : err ? "No problems loaded." : (
                 <><span key={solved} className="num tick inline-block">{solved}</span> of <span className="num">{items.length}</span> solved.{next && <> Next up: {next.title}{next.company?.ticker ? ` on ${next.company.ticker}` : ""}.</>}</>

@@ -58,3 +58,16 @@ def test_trader_careers_have_three_levels_covering_their_skills():
         assert len(c.levels) == 3
         assert c.skills == list(dict.fromkeys(p for _, ids in c.levels for p in ids))
         assert all(p in BY_ID for p in c.skills)
+
+
+def test_every_reference_formula_has_latex():
+    from corpus.challenges.problems import CATALOGUE
+    from corpus.challenges.tex import TEX
+    missing = []
+    for s in CATALOGUE:
+        try:
+            b = s.builder(None)
+        except Exception:  # company problems need a context; checked through the API test
+            continue
+        missing += [(s.id, r["formula"]) for r in b.reference if r["formula"] not in TEX]
+    assert not missing, missing

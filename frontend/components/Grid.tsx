@@ -59,6 +59,37 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
   onDraft?: (text: string | null) => void;
 }) {
   const [editing, setEditing] = useState<{ r: number; c: number; text: string; bar?: boolean } | null>(null);
+  // sheet-only zoom: pinch, Ctrl/Cmd + scroll, or Ctrl/Cmd + plus, minus, 0. The page around it stays put.
+  const [zoom, setZoomState] = useState(1);
+  const zoomRef = useRef(1);
+  zoomRef.current = zoom;
+  useEffect(() => { const z = Number(localStorage.getItem("corpus.sheet.zoom")); if (z >= 0.5 && z <= 2) setZoomState(z); }, []);
+  const setZoom = useCallback((f: (z: number) => number) => setZoomState((z) => {
+    const n = Math.round(Math.min(2, Math.max(0.5, f(z))) * 100) / 100;
+    try { localStorage.setItem("corpus.sheet.zoom", String(n)); } catch { /* ignore */ }
+    return n;
+  }), []);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();  // stop the browser zooming the whole page
+      setZoom((z) => z * Math.exp(-e.deltaY * 0.01));
+    };
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const inOther = t && t !== document.body && !el.contains(t) && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !t.closest("[data-sheet-bar]")));
+      if (inOther) return;
+      if (e.key === "=" || e.key === "+") { e.preventDefault(); setZoom((z) => z + 0.1); }
+      else if (e.key === "-" || e.key === "_") { e.preventDefault(); setZoom((z) => z - 0.1); }
+      else if (e.key === "0") { e.preventDefault(); setZoom(() => 1); }
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("keydown", key);
+    return () => { el.removeEventListener("wheel", wheel); window.removeEventListener("keydown", key); };
+  }, [setZoom]);
   // point mode: the reference inserted last, and the cells it spans
   const point = useRef<{ span: Span; anchor: Pt; head: Pt } | null>(null);
   const pointDrag = useRef(false);
@@ -293,7 +324,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
     const move = (e: MouseEvent) => {
       if (!resize.current) return;
       const { col, x, w } = resize.current;
-      setWidths((ws) => { const n = [...ws]; while (n.length <= col) n.push(96); n[col] = Math.max(40, w + e.clientX - x); return n; });
+      setWidths((ws) => { const n = [...ws]; while (n.length <= col) n.push(96); n[col] = Math.max(40, w + (e.clientX - x) / zoomRef.current); return n; });
     };
     const up = () => { resize.current = null; dragging.current = false; pointDrag.current = false; if (fillDrag.current) { fillDrag.current = false; const f = fillRef.current; fillRef.current = null; setFill(null); if (f) fillEnd.current?.(f); } };
     window.addEventListener("mousemove", move);
@@ -315,7 +346,7 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
       onContextMenu={(e) => { e.preventDefault(); const b = root.current!.getBoundingClientRect(); setMenu({ x: e.clientX - b.left + root.current!.scrollLeft, y: e.clientY - b.top + root.current!.scrollTop }); }}
       onMouseDown={() => setMenu(null)}
       className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] select-none bg-[var(--surface)]">
-      <div style={{ display: "grid", gridTemplateColumns: template, width: "max-content" }}>
+      <div style={{ display: "grid", gridTemplateColumns: template, width: "max-content", zoom }}>
         {/* corner + column headers */}
         <div className="sticky top-0 left-0 z-30 border-r border-b border-[var(--line-strong)] bg-[var(--header-bg)]"
           style={{ height: ROW_H }}
@@ -398,9 +429,14 @@ export default function Grid({ sheet, sel, onSelect, onCopy, onEdit, editable, r
       <div className="flex h-7 shrink-0 items-center gap-4 border-t border-[var(--line)] bg-[var(--bg)] px-3 text-[12px] text-[var(--muted)]" aria-live="polite">
         <span className="num">{colLetter(c1)}{r1 + 1}{(r2 > r1 || c2 > c1) && `:${colLetter(c2)}${r2 + 1}`}</span>
         {clip && <span className="text-[var(--accent-ink)]">{clip.cut ? "Cut" : "Copied"}: select a cell and paste, Esc to cancel</span>}
-        <span className="ml-auto flex gap-4">
+        <span className="ml-auto flex items-center gap-4">
           {sums && sums.count > 1 && <><span>Sum <b className="num text-[var(--ink)]">{fmtStat(sums.sum)}</b></span><span>Average <b className="num text-[var(--ink)]">{fmtStat(sums.avg)}</b></span><span>Min <b className="num text-[var(--ink)]">{fmtStat(sums.min)}</b></span><span>Max <b className="num text-[var(--ink)]">{fmtStat(sums.max)}</b></span></>}
           {filledCount > 1 && <span>Count <b className="num text-[var(--ink)]">{filledCount}</b></span>}
+          <span className="flex items-center gap-1" title="Zoom the sheet: pinch, Ctrl or Cmd + scroll, Ctrl or Cmd + plus or minus, 0 to reset">
+            <button onClick={() => setZoom((z) => z - 0.1)} aria-label="Zoom out the sheet" className="h-5 w-5 rounded hover:bg-[var(--hover)] hover:text-[var(--ink)]">−</button>
+            <button onClick={() => setZoom(() => 1)} aria-label="Reset sheet zoom" className="num w-11 rounded text-center hover:bg-[var(--hover)] hover:text-[var(--ink)]">{Math.round(zoom * 100)}%</button>
+            <button onClick={() => setZoom((z) => z + 0.1)} aria-label="Zoom in the sheet" className="h-5 w-5 rounded hover:bg-[var(--hover)] hover:text-[var(--ink)]">+</button>
+          </span>
         </span>
       </div>
     )}

@@ -171,7 +171,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
       {mode === "intro" && (
         <div className="ep-fade relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center overflow-auto px-6 pb-10">
           <p className="text-[13px] text-[var(--term-cyan)]">{career.title}</p>
-          <h2 className="mt-1 text-[34px] font-bold leading-tight tracking-[-0.02em]">{ep.title}</h2>
+          <h2 className="display mt-1 text-[44px] leading-tight">{ep.title}</h2>
           <p className="mt-2 text-[16px] text-white/80">{ep.tagline}</p>
           {ep.event && (
             <section aria-label="The real event" className="mt-6 rounded-md border border-white/15 bg-white/5 p-4">
@@ -220,7 +220,7 @@ function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
       {mode === "end" && (
         <div className="ep-fade mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center overflow-auto px-6 pb-10">
           <p className="text-[13px] text-[var(--term-cyan)]">End of episode {ep.n}</p>
-          <h2 className="mt-1 text-[28px] font-bold">{ep.title}</h2>
+          <h2 className="display mt-1 text-[36px]">{ep.title}</h2>
           <div className="mt-4 flex flex-wrap gap-2">
             <Chip v={totals.boss} label="with the boss" />
             {Object.entries(totals.tr).map(([k, v]) => <Chip key={k} v={v} label={TRAIT_LABEL[k] ?? k} />)}
@@ -312,7 +312,7 @@ function Profile({ c, right, onDone }: { c: Cast; right: boolean; onDone: () => 
     <section aria-label={`Meet ${c.name}`} onClick={(e) => e.stopPropagation()}
       className={`prof ep-fade absolute top-1/2 w-[min(25rem,calc(100%-2rem))] -translate-y-1/2 rounded-2xl bg-white p-5 text-[#173a40] shadow-2xl ${right ? "left-[6%]" : "right-[6%]"}`}>
       <p className="text-[11.5px] font-bold tracking-[0.08em] text-[#2f8a8f]">NEW CHARACTER</p>
-      <h3 className="mt-1 text-[24px] font-bold leading-tight">{c.name}</h3>
+      <h3 className="display mt-1 text-[31px] leading-tight">{c.name}</h3>
       <p className="text-[14px] text-[#173a40]/70">{c.role}</p>
       <dl className="mt-3 space-y-2 text-[14px] leading-snug">
         {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-[11.5px] font-semibold text-[#2f8a8f]">{k}</dt><dd>{v}</dd></div>)}

@@ -175,13 +175,13 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
           <div className="min-w-0">
             {editing ? (
               <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) void saveName(draft.trim()); }} className="flex flex-wrap items-center gap-2">
-                <label htmlFor="nm" className="text-[22px] font-bold tracking-[-0.015em]">What should we call you?</label>
+                <label htmlFor="nm" className="display text-[29px]">What should we call you?</label>
                 <input id="nm" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} placeholder="Your name"
                   className="h-9 w-48 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-[15px] outline-none focus:border-[var(--accent)]" />
                 <button className="h-9 rounded-md bg-[var(--accent)] px-3 text-[13.5px] font-semibold text-[var(--surface)]">Save</button>
               </form>
             ) : (
-              <h1 className="wave-in text-[28px] font-bold tracking-[-0.02em]">
+              <h1 className="display wave-in text-[36px]">
                 {account && name ? <>{greeting()}, {name}.</> : "Welcome."}
                 {account && <button onClick={() => { setDraft(name); setEditing(true); }} className="ml-2 align-middle text-[12px] font-normal text-[var(--muted)] hover:text-[var(--ink)]">Change name</button>}
               </h1>
@@ -211,7 +211,7 @@ export default function Dashboard({ go, tick, signedIn, account, onAccount }: { 
 
         <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-b border-[var(--line)] py-5 md:grid-cols-4">
           {[["Problems solved", solved.length, `of ${problems.length}`], ["Companies analysed", companies, "in the catalogue"], ["Cases solved", cases, `of ${careers.reduce((a, c) => a + c.cases.length, 0)}`], ["Interviews taken", Object.keys(ivs).length, `of ${careers.length} roles`]].map(([l, v, of]) => (
-            <div key={l as string}><dt className="text-[12.5px] text-[var(--muted)]">{l}</dt><dd className="mt-0.5"><span key={String(v)} className="num tick inline-block text-[28px] font-bold leading-none">{v}</span> <span className="text-[12.5px] text-[var(--muted)]">{of}</span></dd></div>
+            <div key={l as string}><dt className="text-[12.5px] text-[var(--muted)]">{l}</dt><dd className="mt-0.5"><span key={String(v)} className="display num tick inline-block text-[36px] leading-none">{v}</span> <span className="text-[12.5px] text-[var(--muted)]">{of}</span></dd></div>
           ))}
         </dl>
 

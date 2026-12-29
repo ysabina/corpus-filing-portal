@@ -118,6 +118,21 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
   }, []);
   const [askOpen, setAskOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const keysRef = useRef<{ jump: (d: 1 | -1) => void; submit: () => void; hint: () => void; ask: () => void } | null>(null);
+  useEffect(() => {
+    // Fast-work shortcuts. Alt combinations never collide with typing into a cell.
+    const on = (e: KeyboardEvent) => {
+      const k = keysRef.current;
+      if (!k) return;
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); k.submit(); return; }
+      if (!e.altKey || e.metaKey || e.ctrlKey) return;
+      const act = ({ KeyN: () => k.jump(e.shiftKey ? -1 : 1), KeyH: k.hint, KeyA: k.ask, Slash: () => setKeysOpen((o) => !o) } as Record<string, () => void>)[e.code];
+      if (act) { e.preventDefault(); e.stopPropagation(); act(); }
+    };
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, []);
   const layout = briefOpen && askOpen ? "coach" : briefOpen ? "guided" : !askOpen ? "focus" : "custom";
   const setLayout = useCallback((l: "guided" | "focus" | "coach") => { setBriefOpen(l !== "focus"); setAskOpen(l === "coach"); }, []);
   useEffect(() => {
@@ -253,6 +268,16 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const selAddr = toAddr(sel.c, sel.r);
   const filled = spec.targets.filter((t) => values[t.addr] !== null).length;
   const bg = bgIdx !== null ? spec.background[bgIdx] : null;
+  const jump = (dir: 1 | -1) => {
+    const ts = spec.targets;
+    const at = ts.findIndex((t) => t.addr === selAddr);
+    for (let k = 1; k <= ts.length; k++) {
+      const t = ts[(at + dir * k + ts.length * 2) % ts.length];
+      if (values[t.addr] === null || status.get(t.addr) === false) { const p = parseAddr(t.addr)!; setSel({ r: p.row, c: p.col, r2: p.row, c2: p.col }); return; }
+    }
+  };
+  keysRef.current = { jump, submit: () => void submit(false), hint: () => { if (spec.targets.some((t) => t.addr === selAddr)) setHints((h) => new Set(h).add(selAddr)); },
+    ask: () => { setAskOpen(true); setTimeout(() => document.getElementById("ask-q")?.focus(), 60); } };
   const correctN = spec.targets.filter((t) => status.get(t.addr) === true).length;
   const groups = (() => {
     const m = new Map<string, typeof spec.targets>();
@@ -289,6 +314,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 className={`h-full rounded px-2.5 transition-colors duration-150 ${layout === k ? "bg-[var(--accent)] font-semibold text-[var(--surface)]" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{l}</button>
             ))}
           </div>
+          <Pill onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (Alt /)">Keys</Pill>
           <Pill onClick={() => setBgIdx(0)}>Background</Pill>
           <Pill onClick={() => { hist.undo(); setGrade(null); }} disabled={!hist.canUndo} title="Undo (Cmd or Ctrl+Z)">Undo</Pill>
           <Pill onClick={() => { hist.redo(); setGrade(null); }} disabled={!hist.canRedo} title="Redo (Shift+Cmd or Ctrl+Z)">Redo</Pill>
@@ -472,6 +498,21 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
         )}
       </div>
 
+      {keysOpen && (
+        <Modal onClose={() => setKeysOpen(false)} width={460} label="Keyboard shortcuts">
+          <div className="px-6 py-5">
+            <h2 className="display text-[26px]">Shortcuts</h2>
+            <dl className="mt-3 grid grid-cols-[9rem_1fr] gap-y-1.5 text-[13px]">
+              {[["Alt N / Alt Shift N", "Next or previous cell to fill"], ["Ctrl or Cmd Enter", "Check your cells"], ["Alt H", "Hint for the selected cell"],
+                ["Alt A", "Ask the assistant"], ["Alt 1, 2, 3", "Guided, Focus, Coach layout"], ["Ctrl or Cmd + / − / 0", "Zoom the sheet only"],
+                ["Pinch or Ctrl scroll", "Zoom the sheet only"], ["\\", "Full mode"], ["F2", "Edit the formula in a cell"], ["F4", "Toggle $ in a reference"],
+                ["Ctrl or Cmd Z", "Undo"], ["Alt /", "Show or hide this list"]].map(([a, b]) => (
+                <div key={a} className="contents"><dt className="num text-[12px] text-[var(--muted)]">{a}</dt><dd>{b}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </Modal>
+      )}
       {/* background popup */}
       {bg && (
         <Modal onClose={() => setBgIdx(null)} width={600} label="Background">
@@ -488,7 +529,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           </div>
           <div className="px-6 pb-5 pt-4">
             <p className="text-[12.5px] text-[var(--muted)]">Background <span className="num">{bgIdx! + 1}/{spec.background.length}</span></p>
-            <h2 className="mt-0.5 text-[20px] font-bold tracking-[-0.01em]">{bg.title}</h2>
+            <h2 className="display mt-0.5 text-[26px]">{bg.title}</h2>
             <Points text={bg.text} />
             <div className="mt-3 rounded-md border border-[var(--line)] px-3 py-2">
               {spec.reference.map((r) => <div key={r.name} className="overflow-x-auto py-1 text-[14px]">{r.tex ? <Tex tex={r.tex} plain={r.formula} display /> : <div className="font-mono text-[12px]"><span className="text-[var(--muted)]">{r.name}: </span>{r.formula}</div>}</div>)}
@@ -510,7 +551,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             <div className="flex items-center gap-3">
               <div className={`num text-[28px] font-semibold leading-none ${grade.solved ? "unlock text-[var(--good)]" : "text-[var(--bad)]"}`}>{grade.correct}/{grade.total}</div>
               <div>
-                <h2 className="text-[20px] font-bold tracking-[-0.01em]">{grade.solved ? "Accepted" : grade.results.some((r) => r.expected !== undefined && !r.correct) ? "Solution revealed" : "Not yet"}</h2>
+                <h2 className="display text-[26px]">{grade.solved ? "Accepted" : grade.results.some((r) => r.expected !== undefined && !r.correct) ? "Solution revealed" : "Not yet"}</h2>
                 <p className="text-[12.5px] text-[var(--muted)]">{grade.solved ? "Every cell matches the answer computed from the filings." : `${grade.total - grade.correct} of ${grade.total} cells do not match yet. Open the formula in each cell marked Check, or ask for a hint.`}</p>
               </div>
             </div>

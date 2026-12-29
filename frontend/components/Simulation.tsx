@@ -87,7 +87,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
       <div className="rise mx-auto max-w-5xl px-6 pb-12 pt-6 md:px-8">
         <button onClick={onExit} className="text-[13px] text-[var(--muted)] hover:text-[var(--ink)]">Back to cases</button>
         <p className="mt-4 text-[13px] text-[var(--term-cyan)]">A {k.sim.minutes}-minute simulation, reporting to {k.sim.md}</p>
-        <h1 className="mt-1 text-[26px] font-bold tracking-[-0.015em]">{k.title}</h1>
+        <h1 className="display mt-1 text-[34px]">{k.title}</h1>
         <div className="mt-5 grid gap-8 md:grid-cols-[1.2fr_1fr]">
           <div>
             {k.image && (

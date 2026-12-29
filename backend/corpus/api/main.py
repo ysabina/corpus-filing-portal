@@ -49,7 +49,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
 
     # Signing in is optional: anyone can read and solve. These routes need a signed-in user,
     # and loading filings (which calls SEC) needs an admin.
-    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief)|drills/[^/]+/write)$")
+    NEEDS_USER = re.compile(r"^/v1/(auth/me(/name)?|progress|me/state|interviews(/evaluate)?|cases/[^/]+/(assistant|debrief)|drills/[^/]+/write|studies/[^/]+/write)$")
     ADMIN = [("POST", re.compile(r"^/v1/catalog/[^/]+/load$"))]
 
     @app.middleware("http")
@@ -660,6 +660,41 @@ def make_app(database_url: str | None = None) -> FastAPI:
         try:
             return drills_mod.score_write(s, int(request.state.user["sub"]), d, body.text)
         except drills_mod.DrillError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
+    from corpus.careers import studies as studies_mod
+
+    class StudyCheck(BaseModel):
+        stage: str = Field(pattern="^(analyze|graph|present)$")
+        answers: dict[str, float | int | str | None]
+
+    class StudyWrite(BaseModel):
+        stage: str = Field(pattern="^(document|present)$")
+        fields: dict[str, str]
+
+    def _study(sid: str):
+        st = studies_mod.all_studies().get(sid)
+        if not st:
+            raise ApiError(404, "study_not_found", f"No case study {sid}")
+        return st
+
+    @app.get("/v1/careers/{cid}/studies")
+    def career_studies(cid: str):
+        return {"career": cid, "studies": [{"id": x.id, "title": x.title, "fictional": x.fictional} for x in studies_mod.for_career(cid)]}
+
+    @app.get("/v1/studies/{sid}")
+    def study_get(sid: str):
+        return studies_mod.public(_study(sid))
+
+    @app.post("/v1/studies/{sid}/check")
+    def study_check(sid: str, body: StudyCheck):
+        return studies_mod.check(_study(sid), body.stage, {k: v for k, v in list(body.answers.items())[:20]})
+
+    @app.post("/v1/studies/{sid}/write")
+    def study_write(sid: str, body: StudyWrite, request: Request, s: Session = Depends(db)):
+        try:
+            return studies_mod.write(s, int(request.state.user["sub"]), _study(sid), body.stage, dict(list(body.fields.items())[:6]))
+        except studies_mod.StudyError as e:
             raise ApiError(e.status, e.code, e.message) from None
 
     @app.get("/v1/careers/{cid}/news")

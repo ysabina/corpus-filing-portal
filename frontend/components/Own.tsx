@@ -29,7 +29,7 @@ export default function Own() {
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto max-w-5xl px-6 pb-12 pt-7 md:px-8">
-        <h1 className="text-[24px] font-bold tracking-[-0.015em]">Your own</h1>
+        <h1 className="display text-[31px]">Your own</h1>
         <p className="mt-1 text-[14px] text-[var(--ink-2)]">Bring your own numbers or write a problem for yourself. Nothing here is sent anywhere except to be graded.</p>
         <div role="tablist" className="mt-5 flex gap-5 border-b border-[var(--line)]">
           {(["statement", "create"] as const).map((t) => (

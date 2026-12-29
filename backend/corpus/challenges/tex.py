@@ -98,6 +98,43 @@ TEX: dict[str, str] = {
     "(Deal multiple x EBITDA - net debt) / shares": r"\text{Price per share} = \frac{m_{\text{deal}} \times \text{EBITDA} - \text{Net debt}}{\text{Shares}}",
 }
 
+TEX.update({
+    "D* = (1 - (1 + y/2)^(-2T)) / y": r"D^{*} = \frac{1 - (1 + y/2)^{-2T}}{y}",
+    "DV01 = 1,000,000 x D* x 0.0001": r"\text{DV01} = 1{,}000{,}000 \times D^{*} \times 0.0001",
+    "N_2 = N_10 x DV01_10 / DV01_2": r"N_{2} = N_{10} \times \frac{\text{DV01}_{10}}{\text{DV01}_{2}}",
+    "P&L = -N x DV01 x dy (bp)": r"\text{P\&L} = -N \times \text{DV01} \times \Delta y_{\text{bp}}",
+    "P = 100 (c/2) (1 - (1 + y/2)^(-n)) / (y/2) + 100 (1 + y/2)^(-n)": r"P = 100\,\frac{c}{2}\,\frac{1 - (1 + y/2)^{-n}}{y/2} + \frac{100}{(1 + y/2)^{n}}",
+    "DV01 = (P(y - 1bp) - P(y + 1bp)) / 2 x 10,000": r"\text{DV01} = \frac{P(y - 1\,\text{bp}) - P(y + 1\,\text{bp})}{2} \times 10{,}000",
+    "N_30 = N_10 x DV01_10 / DV01_30": r"N_{30} = N_{10} \times \frac{\text{DV01}_{10}}{\text{DV01}_{30}}",
+    "DV01 = 100 x (1 - (1 + y/2)^(-2T)) / y": r"\text{DV01} = 100 \times \frac{1 - (1 + y/2)^{-2T}}{y}",
+    "N_5 = N_2 x DV01_2 / DV01_5": r"N_{5} = N_{2} \times \frac{\text{DV01}_{2}}{\text{DV01}_{5}}",
+    "P&L_t = N_2 x DV01_2 x (spread_t - spread_0)": r"\text{P\&L}_t = N_{2} \times \text{DV01}_{2} \times (s_t - s_0)",
+    "EUR/JPY = EUR/USD x USD/JPY": r"\text{EUR/JPY} = \text{EUR/USD} \times \text{USD/JPY}",
+    "(1 + a)(1 + b) - 1": r"c = (1 + a)(1 + b) - 1",
+    "ln(1 + c) = ln(1 + a) + ln(1 + b)": r"\ln(1 + c) = \ln(1 + a) + \ln(1 + b)",
+    "r_t = ln(S_t / S_(t-1))": r"r_t = \ln\frac{S_t}{S_{t-1}}",
+    "s^2 = Sum (r - mean)^2 / (n - 1)": r"s^{2} = \frac{1}{n - 1}\sum_{t=1}^{n} (r_t - \bar r)^{2}",
+    "sigma_ann = sigma_daily x sqrt(252)": r"\sigma_{\text{ann}} = \sigma_{\text{daily}}\sqrt{252}",
+    "VaR = z x sigma x notional": r"\text{VaR}_{99\%} = z_{0.99}\,\sigma\,N",
+    "$/bbl = $/gal x 42": r"\$/\text{bbl} = \$/\text{gal} \times 42",
+    "(2 x gasoline + 1 x diesel) / 3 - crude": r"\text{Crack}_{3:2:1} = \frac{2G + D}{3} - C",
+    "(crack_entry - crack_exit) x barrels": r"\text{P\&L} = (k_{\text{entry}} - k_{\text{exit}}) \times Q",
+    "(F_1 / F_2 - 1) x 12": r"\text{Roll yield} = \left(\frac{F_1}{F_2} - 1\right) \times 12",
+    "storage + F_1 x r / 12": r"\text{Carry} = s + F_1 \frac{r}{12}",
+    "F_2 - F_1 - carry": r"\text{Edge} = F_2 - F_1 - \text{Carry}",
+    "(P_exit - P_entry) x barrels": r"\text{Cargo P\&L} = (P_{\text{exit}} - P_{\text{entry}}) \times Q",
+    "-(F_exit - F_entry) x barrels": r"\text{Hedge P\&L} = -(F_{\text{exit}} - F_{\text{entry}}) \times Q",
+    "change in basis x barrels": r"\text{Hedged P\&L} = \Delta(P - F) \times Q",
+    "Sum (price x volume) / Sum volume": r"\text{VWAP} = \frac{\sum_i p_i v_i}{\sum_i v_i}",
+    "(average price - benchmark) / benchmark": r"\text{Slippage} = \frac{\bar p - p_{\text{bench}}}{p_{\text{bench}}}",
+    "((P_avg - P_arr) x filled + (P_close - P_arr) x unfilled) / (P_arr x order)": r"\text{IS} = \frac{(\bar p - p_0)\,q_f + (p_c - p_0)\,q_u}{p_0\,Q}",
+    "N = V x beta / (F x multiplier)": r"N = \frac{V \beta}{F \times m}",
+    "r_p - beta x r_index": r"\alpha = r_p - \beta\, r_m",
+    "R_t = A_t / B_t": r"R_t = \frac{A_t}{B_t}",
+    "z = (R_today - mean) / sd": r"z = \frac{R_T - \bar R}{s_R}",
+    "shares_B = shares_A x A / B": r"q_B = q_A \times \frac{A}{B}",
+})
+
 
 def with_tex(reference: list[dict]) -> list[dict]:
     return [{**r, "tex": TEX.get(r["formula"])} for r in reference]

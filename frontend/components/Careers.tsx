@@ -4,7 +4,9 @@ import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import Season from "@/components/Episodes";
+import CaseStudy from "@/components/CaseStudy";
 import Drills from "@/components/Drills";
+import { sapi } from "@/lib/studies";
 import Interview from "@/components/Interview";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import Roadmap, { stopsFor } from "@/components/Roadmap";
@@ -16,7 +18,7 @@ import { rankOf, xpOf } from "@/lib/rank";
 
 const DEPTS = ["Markets", "Investment Banking", "Advisory", "Research", "Buy-side", "Corporate", "Risk"];
 
-type Tab = "episodes" | "drills" | "map" | "job" | "cases" | "interview";
+type Tab = "episodes" | "studies" | "drills" | "map" | "job" | "cases" | "interview";
 
 export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: { tick: number; setTick: (f: (t: number) => number) => void; signedIn: boolean; onSignIn: () => void; initial?: string | null }) {
   const [list, setList] = useState<CareerMeta[]>([]);
@@ -28,6 +30,9 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
   useEffect(() => setMine(getCareer()), []);
   const [problems, setProblems] = useState<Map<string, ProblemMeta>>(new Map());
   const [open, setOpen] = useState<string | null>(null);
+  const [studies, setStudies] = useState<{ id: string; title: string; fictional: boolean }[]>([]);
+  const [study, setStudy] = useState<string | null>(null);
+  useEffect(() => { setStudy(null); setStudies([]); if (sel) sapi.list(sel).then((r) => setStudies(r.studies)).catch(() => setStudies([])); }, [sel]);
   const [err, setErr] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [side, setSide] = useState(true);
@@ -61,7 +66,7 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
       {!side && <button onClick={() => setSide(true)} aria-label="Show careers list" title="Show careers list" className="hidden w-9 shrink-0 border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] md:block">»</button>}
       <aside aria-label="Careers" hidden={!side} style={{ width: listW.size }} className="panel-left hidden shrink-0 overflow-auto border-r border-[var(--line)] md:block">
         <div className="flex items-center justify-between px-5 pb-2 pt-6">
-          <h1 className="text-[20px] font-bold tracking-[-0.015em]">Episodes</h1>
+          <h1 className="display text-[26px]">Episodes</h1>
           <button onClick={() => setSide(false)} aria-label="Hide careers list" title="Hide careers list" className="text-[var(--muted)] hover:text-[var(--ink)]">«</button>
         </div>
         <p className="px-5 pb-3 text-[12.5px] text-[var(--muted)]">A finance career simulation. Pick a role and play its season.</p>
@@ -113,21 +118,21 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 <span className={mine === spec.id ? "av-now" : ""}><Avatar ch={spec.character} rank={mine === spec.id ? rank : 0} size={60} title={`${spec.title} character`} /></span>
                 <div>
                   <p className="text-[13px] font-medium text-[var(--term-cyan)]">{spec.department ? `${spec.department}, ` : ""}{spec.where}</p>
-                  <h2 className="mt-1 text-[24px] font-bold tracking-[-0.015em]">{spec.title}</h2>
+                  <h2 className="display mt-1 text-[31px]">{spec.title}</h2>
                   {spec.offices.length > 0 && <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">Offices: {spec.offices.join(", ")}</p>}
                 </div>
               </div>
               {r && (
                 <p className="mt-2 text-[14px] text-[var(--ink-2)]">
-                  <span className="num text-[22px] font-bold text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}.
+                  <span className="display num text-[29px] text-[var(--ink)]">{Math.round(r.score * 100)}%</span> ready, {readinessWord(r.score).toLowerCase()}.
                   {" "}<span className="num">{r.skills}/{r.skillsTotal}</span> skills, <span className="num">{r.cases}/{r.casesTotal}</span> cases, interview {r.interview == null ? "not taken" : <span className="num">{r.interview.toFixed(0)}</span>}.
                 </p>
               )}
               <div role="tablist" className="mt-5 flex gap-5 border-b border-[var(--line)]">
-                {(["episodes", "drills", "map", "job", "cases", "interview"] as Tab[]).map((t) => (
+                {((studies.length ? ["episodes", "studies", "drills", "map", "job", "cases", "interview"] : ["episodes", "drills", "map", "job", "cases", "interview"]) as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
                     className={`-mb-px border-b-2 pb-2 text-[13.5px] ${tab === t ? "border-[var(--accent)] font-semibold" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>
-                    {t === "episodes" ? "Episodes" : t === "drills" ? "Skill drills" : t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
+                    {t === "episodes" ? "Episodes" : t === "studies" ? `Case studies (${studies.length})` : t === "drills" ? "Skill drills" : t === "map" ? "Roadmap" : t === "job" ? "The job" : t === "cases" ? `Simulation cases (${spec.cases.length})` : "Mock interview"}
                   </button>
                 ))}
               </div>
@@ -149,6 +154,14 @@ export default function Careers({ tick, setTick, signedIn, onSignIn, initial }: 
                 )}
                 {tab === "job" && r && <Job spec={spec} problems={problems} solved={solvedIds} missing={r.missing} onOpen={setOpen} onCases={() => setTab("cases")} />}
                 {tab === "cases" && <ul className="grid gap-4 md:grid-cols-2">{spec.cases.map((k) => <CaseTile key={k.id} k={k} best={sims[k.id]} done={!!prog[caseKey(k.id)]?.solved} onStart={() => setSim(k)} />)}</ul>}
+                {tab === "studies" && (study
+                  ? <CaseStudy key={study} id={study} signedIn={signedIn} solved={solvedIds} titles={new Map([...problems].map(([k, v]) => [k, v.title]))} onOpenProblem={setOpen} onSignIn={onSignIn} onBack={() => setStudy(null)} />
+                  : <ul className="grid gap-4 md:grid-cols-2">{studies.map((x) => (
+                      <li key={x.id} className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
+                        <p className="text-[12px] text-[var(--muted)]">{x.fictional ? "FICTIONAL" : "Official data"} · Analyze, document, construct, graph, present</p>
+                        <h3 className="display mt-1 text-[22px]">{x.title.replace(/^FICTIONAL\. /, "")}</h3>
+                        <button onClick={() => setStudy(x.id)} className="mt-3 h-8 rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--surface)]">Open the case study</button>
+                      </li>))}</ul>)}
                 {tab === "drills" && <Drills career={spec.id} signedIn={signedIn} onSignIn={onSignIn} />}
                 {tab === "interview" && <Interview career={spec} signedIn={signedIn} onSignIn={onSignIn} onDone={() => setTick((t) => t + 1)} />}
               </div>

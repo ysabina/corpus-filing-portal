@@ -95,7 +95,7 @@ export default function Landing({ onEnter }: { onEnter: () => void }) {
 
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-16 md:px-10 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
         <div>
-          <h1 className="lp-in text-[40px] font-bold leading-[1.05] tracking-[-0.03em] md:text-[56px]">Learn corporate finance on real company filings.</h1>
+          <h1 className="display lp-in text-[52px] leading-[1.05] md:text-[56px]">Learn corporate finance on real company filings.</h1>
           <p className="lp-in mt-5 max-w-xl text-[17px] leading-relaxed text-[var(--ink-2)]" style={{ animationDelay: "80ms" }}>
             Corpus turns SEC 10-Ks into spreadsheet problems that grade themselves, then takes you from a first margin to a mock interview for the role you want.
           </p>
@@ -116,7 +116,7 @@ export default function Landing({ onEnter }: { onEnter: () => void }) {
             { n: 48, l: "interview questions with rubrics" },
           ].map((s) => (
             <div key={s.l} className="lp-rise">
-              <dd className="text-[34px] font-bold leading-none tracking-[-0.02em]"><Count to={s.n} /></dd>
+              <dd className="display text-[44px] leading-none"><Count to={s.n} /></dd>
               <dt className="mt-2 text-[13px] text-[var(--muted)]">{s.l}</dt>
             </div>
           ))}
@@ -124,7 +124,7 @@ export default function Landing({ onEnter }: { onEnter: () => void }) {
       </section>
 
       <section aria-labelledby="f-h" className="mx-auto max-w-6xl px-6 py-20 md:px-10">
-        <h2 id="f-h" className="lp-rise max-w-2xl text-[28px] font-bold tracking-[-0.02em]">What the pilot does</h2>
+        <h2 id="f-h" className="display lp-rise max-w-2xl text-[36px]">What the pilot does</h2>
         <ol className="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f, i) => (
             <li key={f.k} className="lp-rise lp-feat" style={{ transitionDelay: `${(i % 3) * 70}ms`, ["--tone" as string]: f.tone }}>
@@ -138,7 +138,7 @@ export default function Landing({ onEnter }: { onEnter: () => void }) {
 
       <section aria-labelledby="p-h" className="border-t border-[var(--line)]">
         <div className="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:px-10 lg:grid-cols-[1fr_1.3fr]">
-          <h2 id="p-h" className="lp-rise text-[22px] font-bold tracking-[-0.015em]">What a pilot means</h2>
+          <h2 id="p-h" className="display lp-rise text-[29px]">What a pilot means</h2>
           <ul className="lp-rise space-y-3 text-[14.5px] leading-relaxed text-[var(--ink-2)]">
             <li>The guided ladder runs on five pilot companies; any other filer can be loaded on request.</li>
             <li>Cases and professional problems use fictional data, and every one is labelled FICTIONAL.</li>
@@ -150,7 +150,7 @@ export default function Landing({ onEnter }: { onEnter: () => void }) {
 
       <section className="mx-auto max-w-6xl px-6 pb-24 pt-4 md:px-10">
         <div className="lp-rise flex flex-wrap items-center justify-between gap-6 border-t border-[var(--line)] pt-10">
-          <p className="text-[22px] font-bold tracking-[-0.015em]">Start with one margin.</p>
+          <p className="display text-[29px]">Start with one margin.</p>
           <button onClick={enter} className="lp-cta h-11 rounded-md bg-[var(--accent)] px-5 text-[15px] font-semibold text-[var(--surface)]">Open the dashboard</button>
         </div>
       </section>
