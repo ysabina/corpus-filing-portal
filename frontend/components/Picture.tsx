@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Plot from "@/components/Plot";
 import type { Company } from "@/lib/api";
 import { HEALTH_STYLE, loadProgress, papi, type Picture as Pic, type PicRow, type Progress } from "@/lib/problems";
 
@@ -47,6 +48,7 @@ export default function Picture({ companies, tick, onOpen }: { companies: Compan
   const real = companies.filter((c) => !c.is_synthetic);
   const [cik, setCik] = useState<string>("");
   const [pic, setPic] = useState<Pic | null>(null);
+  const [explore, setExplore] = useState<string | null>(null);
   const [prog, setProg] = useState<Record<string, Progress>>({});
   const [fresh, setFresh] = useState<Set<string>>(new Set());
 
@@ -86,12 +88,14 @@ export default function Picture({ companies, tick, onOpen }: { companies: Compan
             const open = unlockedKeys.has(c.key);
             const isNew = open && [...fresh].some((k) => KEY_OF[k.split("@")[0]] === c.key);
             const chart = pic ? c.render(pic.rows, pic) : null;
+            const ex = explore === c.key && pic;
+            const cols = pic ? [...new Set(pic.rows.flatMap((r) => Object.keys(r)))].filter((k) => k !== "year" && pic.rows.filter((r) => typeof r[k] === "number").length >= 2) : [];
             return (
               <div key={c.key} style={{ "--i": ci * 2 } as React.CSSProperties} className={`relative overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 ${isNew ? "unlock" : ""}`}>
-                <div className="flex items-baseline justify-between"><h3 className="font-semibold">{c.title}</h3><span className="text-[12px] text-[var(--muted)]">{c.caption}</span></div>
-                <div className={`mt-3 h-56 ${open ? "" : "pointer-events-none select-none blur-[6px] opacity-50"}`}>
+                <div className="flex items-baseline justify-between"><h3 className="font-semibold">{c.title}</h3><span className="text-[12px] text-[var(--muted)]">{c.caption}{open && chart && cols.length > 0 && <button onClick={() => setExplore(ex ? null : c.key)} aria-pressed={!!ex} className="ml-2 rounded border border-[var(--line)] px-1.5 text-[var(--ink-2)] hover:border-[var(--accent)]">{ex ? "Back" : "Explore"}</button>}</span></div>
+                {ex ? <div className="mt-3"><Plot height={240} xLabels={pic.rows.map((r) => String(r.year))} xName="year" series={cols.map((k) => ({ name: k.replace(/_/g, " "), pts: pic.rows.map((r, i) => [i, typeof r[k] === "number" ? (r[k] as number) : NaN] as [number, number]).filter(([, v]) => isFinite(v)) }))} /></div> : <div className={`mt-3 h-56 ${open ? "" : "pointer-events-none select-none blur-[6px] opacity-50"}`}>
                   {chart ? <ResponsiveContainer width="100%" height="100%">{chart}</ResponsiveContainer> : <div className="grid h-full place-items-center text-[var(--muted)]">No data for this view</div>}
-                </div>
+                </div>}
                 {!open && (
                   <div className="absolute inset-0 grid place-items-center">
                     {problemFor(c.key) && cik ? (

@@ -3,6 +3,8 @@
 // Safe rendering of chat replies: a small markdown subset (paragraphs, **bold**, `code`,
 // numbered and bulleted lists) built as React nodes. Never injects HTML.
 import { Fragment, type ReactNode } from "react";
+import ChatChart from "@/components/ChatChart";
+import type { Sheet } from "@/lib/sheets";
 
 // a line that is mostly a formula: has = or ^ and few ordinary words
 const isFormula = (s: string) => /[=^]/.test(s) && (s.match(/[A-Za-z]{4,}/g) ?? []).filter((w) => !/^[A-Z]+\d*$/.test(w)).length <= 1;
@@ -25,7 +27,7 @@ function inline(s: string, key: string): ReactNode[] {
 
 const Formula = ({ s }: { s: string }) => <div className="my-1 overflow-x-auto rounded bg-[var(--hover)] px-2 py-1 font-mono text-[12.5px] leading-relaxed">{s.replace(/^`|`$/g, "")}</div>;
 
-export default function ChatText({ text }: { text: string }) {
+export default function ChatText({ text, sheet = null }: { text: string; sheet?: Sheet | null }) {
   const blocks: ReactNode[] = [];
   const lines = text.replace(/\r/g, "").split("\n");
   let list: { kind: "ol" | "ul"; items: string[][] } | null = null;
@@ -39,8 +41,13 @@ export default function ChatText({ text }: { text: string }) {
     </Tag>);
     list = null;
   };
+  let fence: string[] | null = null;
   for (const raw of lines) {
     const line = raw.trim();
+    // ```chart { json } ``` draws a graph from sheet rows or a formula; the numbers come from code
+    if (fence) { if (line.startsWith("```")) { flushPara(); flushList(); blocks.push(<ChatChart key={`g${blocks.length}`} spec={fence.join("\n")} sheet={sheet} />); fence = null; } else fence.push(raw); continue; }
+    if (/^```\s*(chart|graph|plot)\s*$/i.test(line)) { fence = []; continue; }
+    if (/^```/.test(line)) continue;
     const ol = line.match(/^\d+[.)]\s+(.*)$/), ul = line.match(/^[-*•]\s+(.*)$/);
     if (!line) { flushPara(); flushList(); continue; }
     if (ol || ul) {

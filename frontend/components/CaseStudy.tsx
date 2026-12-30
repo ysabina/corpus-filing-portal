@@ -1,4 +1,5 @@
 "use client";
+import Plot from "@/components/Plot";
 
 // Case study: analyze the data, document a plan, construct the model, work the graphs, present a memo.
 // Every number and answer key comes from the server; this screen only records what the learner does.
@@ -129,21 +130,8 @@ function Questions({ qs, stageKey, spec, st, update }: { qs: SQ[]; stageKey: str
 const p_res = (st: StudyState, id: string) => st.results[id];
 
 function DataChart({ x, series, yLabel }: { x: string[]; series: { name: string; values: number[] }[]; yLabel: string }) {
-  const rows = x.map((k, i) => Object.fromEntries([["x", k], ...series.map((s) => [s.name, s.values[i]])]));
-  return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer>
-        <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 4, left: 4 }}>
-          <CartesianGrid stroke="var(--grid-line)" />
-          <XAxis dataKey="x" {...axis} interval="preserveStartEnd" minTickGap={18} />
-          <YAxis {...axis} width={56} domain={["auto", "auto"]} label={{ value: yLabel, angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--muted)" }} />
-          <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", fontSize: 12 }} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          {series.map((s, i) => <Line key={s.name} dataKey={s.name} stroke={COLORS[i % COLORS.length]} strokeWidth={2} dot={false} isAnimationActive={false} />)}
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
+  return <Plot xLabels={x} yName={yLabel} xName="date" height={280}
+    series={series.map((s) => ({ name: s.name, pts: s.values.map((v, i) => [i, v] as [number, number]).filter(([, v]) => typeof v === "number" && isFinite(v)) }))} />;
 }
 
 function Analyze(p: Props & { stage: Extract<Stage, { key: "analyze" }> }) {

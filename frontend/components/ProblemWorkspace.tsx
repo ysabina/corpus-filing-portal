@@ -9,6 +9,7 @@ import Grid, { type Selection } from "@/components/Grid";
 import LineScene from "@/components/LineScene";
 import Tex from "@/components/Tex";
 import ChatText from "@/components/ChatText";
+import Explorer from "@/components/Explorer";
 import Modal from "@/components/Modal";
 import Analyze from "@/components/Analyze";
 import FnHelp from "@/components/FnHelp";
@@ -36,6 +37,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   const tab = dockTab ?? tabOwn;
   const setTab = (k: string) => { setTabOwn(k); onDockTab?.(k); };
   const gridCtl = useRef<GridCtl | null>(null);
+  const [vizOpen, setVizOpen] = useState(false);
   const briefW = usePanelSize("brief", 320, 220, 560);
   const askW = usePanelSize("assistant", 384, 280, 720);
   const [draft, setDraft] = useState<string | null>(null); // the formula being typed, mirrored in the fx bar
@@ -345,6 +347,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
             ))}
           </div>
           {!!dock?.length && <Pill onClick={() => setAskOpen((o) => !o)} active={askOpen} title="Terminal, chart, counterparty and assistant">Desk</Pill>}
+          <Pill onClick={() => setVizOpen(true)} title="Graph sheet rows or explore a formula">Visualise</Pill>
           <Pill onClick={() => setKeysOpen(true)} title="Keyboard shortcuts (Alt /)">Keys</Pill>
           <Pill onClick={() => setBgIdx(0)}>Background</Pill>
           <Pill onClick={() => { hist.undo(); setGrade(null); }} disabled={!hist.canUndo} title="Undo (Cmd or Ctrl+Z)">Undo</Pill>
@@ -527,7 +530,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
                 <div key={i} className={`pop-in ${m.role === "user" ? "ml-10 rounded-md bg-[var(--hover)] px-3 py-2" : "mr-4 border-l border-[var(--accent)] pl-3"}`}>
                   {m.role === "assistant" && <div className="mb-1 text-[12px] text-[var(--muted)]">{m.provider === "anthropic" ? "Claude" : "Built-in guide"}{m.cached ? " · saved earlier" : ""}</div>}
                   {m.notice && <div className="mb-1 text-[12px] font-medium text-[var(--watch)]">{m.notice}</div>}
-                  {m.role === "assistant" ? <ChatText text={m.text} /> : <p className="whitespace-pre-line leading-relaxed">{m.text}</p>}
+                  {m.role === "assistant" ? <ChatText text={m.text} sheet={sheet} /> : <p className="whitespace-pre-line leading-relaxed">{m.text}</p>}
                 </div>
               ))}
               {thinking && <p className="text-[12.5px] text-[var(--muted)]" role="status">Reading the sheet…</p>}
@@ -642,6 +645,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
           </div>
         </Modal>
       )}
+      {vizOpen && <Explorer sheet={sheet} onClose={() => setVizOpen(false)} />}
     </div>
   );
 }
