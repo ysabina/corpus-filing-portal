@@ -292,6 +292,8 @@ def card(news: dict, event: dict, career: str, prov=None) -> dict:
     out["choices"] = ids
     out["tool_calls"] = len(tools)
     out["notice"] = "Educational only, not investment advice. Statistics are computed from stored official data."
+    if len(_CACHE) >= 500:  # bounded: drop the oldest entry
+        _CACHE.pop(next(iter(_CACHE)))
     _CACHE[key] = out
     return out
 
@@ -305,7 +307,7 @@ def build_sheet(sid: str, h: int, move: float, p_up: float, title: str = ""):
     from corpus.challenges.markets_real import COLS, _d, _done
 
     if sid not in SERIES:
-        raise KeyError(sid)
+        raise ValueError(f"Unknown series {sid}. Use one of: {', '.join(SERIES)}")
     if not 1 <= h <= 20:
         raise ValueError("Horizon must be 1 to 20 trading days")
     label, unit, kind, load = SERIES[sid]

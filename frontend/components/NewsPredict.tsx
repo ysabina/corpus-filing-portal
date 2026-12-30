@@ -35,7 +35,7 @@ export default function NewsPredict({ cid, news, event }: { cid: string; news: N
   const [busy, setBusy] = useState(false);
   useEffect(() => { setC(null); setErr(""); getCard(cid, news, event).then(setC).catch((e) => setErr(e.message)); }, [cid, news, event]);
   if (err) return <p className="text-[12.5px] text-[var(--neg)]">The prediction card did not load: {err}</p>;
-  if (!c) return <p className="text-[12.5px] text-[var(--muted)]">Reading the article and the data…</p>;
+  if (!c) return <p className="text-[12.5px] text-[var(--muted)]">Reading the article and the official data. The assistant takes about ten seconds.</p>;
   const st = c.stats;
   const m = Number(move), p = Number(pUp) / 100;
   const valid = move.trim() !== "" && Number.isFinite(m) && Number.isFinite(p) && p >= 0 && p <= 1;
