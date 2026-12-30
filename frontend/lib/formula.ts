@@ -1,6 +1,6 @@
 // Spreadsheet formula engine: tokenizer, Pratt parser and evaluator with cycle detection.
 // Supports cell refs (A1, $A$1, 'Sheet name'!A1), ranges (A1:B3), + - * / ^ & %, comparisons,
-// and SUM AVERAGE MIN MAX COUNT ABS ROUND POWER SQRT LN LOG EXP PI NORM.S.DIST NORMSDIST NORM.S.INV IF AND OR NOT NPV IRR PV FV PMT.
+// and SUM AVERAGE STDEV.P STDEV.S MIN MAX COUNT ABS ROUND POWER SQRT LN LOG EXP PI NORM.S.DIST NORMSDIST NORM.S.INV IF AND OR NOT NPV IRR PV FV PMT.
 
 export type ErrVal = { err: string };
 export type Val = number | string | boolean | null | ErrVal;
@@ -240,6 +240,13 @@ export class Evaluator {
     const needs = (...xs: (number | ErrVal)[]): ErrVal | null => xs.find(isErr) as ErrVal | null ?? null;
     switch (name) {
       case "SUM": { const x = nums(); return isErr(x) ? x : x.reduce((a, b) => a + b, 0); }
+      case "STDEV.P": case "STDEVP": case "STDEV.S": case "STDEV": {
+        const x = nums(); if (isErr(x)) return x;
+        const pop = name === "STDEV.P" || name === "STDEVP"; const n = x.length;
+        if (n < (pop ? 1 : 2)) return { err: "#DIV/0!" };
+        const m = x.reduce((a, b) => a + b, 0) / n;
+        return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (pop ? n : n - 1));
+      }
       case "AVERAGE": { const x = nums(); return isErr(x) ? x : x.length ? x.reduce((a, b) => a + b, 0) / x.length : { err: "#DIV/0!" }; }
       case "MIN": { const x = nums(); return isErr(x) ? x : x.length ? Math.min(...x) : 0; }
       case "MAX": { const x = nums(); return isErr(x) ? x : x.length ? Math.max(...x) : 0; }

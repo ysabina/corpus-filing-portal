@@ -3,6 +3,7 @@
 // Three separate tabs for trader careers: calculation tasks (objectives with KPIs), theory, and market watch.
 import { useEffect, useMemo, useState } from "react";
 import Tex from "@/components/Tex";
+import NewsPredict from "@/components/NewsPredict";
 import { dapi, SIDE_LABEL, TIER_LABEL, type Objectives, type Side, type Watch } from "@/lib/desk";
 import type { Progress } from "@/lib/problems";
 
@@ -215,6 +216,7 @@ export function NewsBrief({ cid, onPlaybook, limit = 6 }: { cid: string; onPlayb
                     <a href={w.calendar.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[12px] text-[var(--accent-ink)] underline underline-offset-2">{w.calendar.name}</a></div>
                 </div>
               )}
+              {on && <NewsPredict cid={cid} news={{ title: h.title, summary: h.summary, provider: h.provider, url: h.url }} event={w.event} />}
             </li>
           );
         })}

@@ -776,6 +776,69 @@ def make_app(database_url: str | None = None) -> FastAPI:
         return {"career": cid, "side": obj_mod.CAREER_SIDE.get(cid, "both"), "mastery": obj_mod.MASTERY, "kpis": obj_mod.KPIS,
                 "study_kpis": obj_mod.STUDY_KPIS, "sides": obj_mod.SIDES, "objectives": objs}
 
+    from corpus.careers import predict as predict_mod
+
+    class NewsIn(BaseModel):
+        title: str = Field(min_length=1, max_length=400)
+        summary: str = Field(default="", max_length=3000)
+        provider: str = Field(default="", max_length=120)
+        url: str = Field(default="", max_length=600)
+        event: str = Field(min_length=1, max_length=120)
+
+    @app.post("/v1/careers/{cid}/predict")
+    def career_predict(cid: str, body: NewsIn, request: Request, s: Session = Depends(db)):
+        """News to prediction card. Signed-in users get the agent-written card within daily caps;
+        everyone else gets the playbook card. Statistics always come from code."""
+        if cid not in careers.BY_ID:
+            raise ApiError(404, "career_not_found", f"No career {cid}")
+        ev = next((w for w in watch_mod.PLAYBOOK.get(cid, []) if w["event"] == body.event), None)
+        if ev is None:
+            raise ApiError(404, "event_not_found", "That event is not on this desk's watch list")
+        news = body.model_dump()
+        prov, user = None, request.state.user
+        if user is not None:
+            from datetime import UTC, datetime, timedelta
+
+            from sqlalchemy import func
+
+            from corpus.assistant.assistant import provider as _prov
+            from corpus.db import InterviewRun
+            since = datetime.now(UTC) - timedelta(days=1)
+            q = select(func.count()).select_from(InterviewRun).where(InterviewRun.scorer == "predict", InterviewRun.created_at >= since)
+            uid = int(user["sub"])
+            if (s.scalar(q.where(InterviewRun.user_id == uid)) or 0) < 30 and (s.scalar(q) or 0) < 500:
+                prov = _prov()
+        key = f"{cid}|{body.url or body.title}"
+        cached = key in predict_mod._CACHE
+        out = predict_mod.card(news, ev, cid, prov)
+        if prov is not None and not cached and out.get("agent") != "offline":
+            from datetime import UTC, datetime
+
+            from corpus.db import InterviewRun
+            s.add(InterviewRun(user_id=int(user["sub"]), career=cid, created_at=datetime.now(UTC), scorer="predict", overall=0, result={"url": body.url[:300]}, cost_usd=0))
+            s.commit()
+        return out | {"signed_in": user is not None}
+
+    class PredictSheetIn(BaseModel):
+        series: str = Field(min_length=2, max_length=10)
+        horizon: int = Field(default=5, ge=1, le=20)
+        move: float = Field(ge=-10000, le=10000)
+        p_up: float = Field(ge=0, le=1)
+        title: str = Field(default="", max_length=200)
+        values: dict[str, float | None] = Field(default_factory=dict, max_length=80)
+        reveal: bool = False
+
+    @app.post("/v1/predict/sheet")
+    def predict_sheet(body: PredictSheetIn):
+        try:
+            built = predict_mod.build_sheet(body.series, body.horizon, body.move, body.p_up, body.title)
+        except (KeyError, ValueError) as e:
+            raise ApiError(422, "bad_prediction", str(e)) from None
+        spec = {"title": built.title, "brief": built.brief, "cells": built.cells, "col_widths": built.col_widths,
+                "targets": [{"addr": t.addr, "label": t.label, "fmt": t.fmt, "hint": t.hint} for t in built.targets],
+                "background": built.background, "reference": built.reference}
+        return spec | {"grade": ch.grade(built, body.values, body.reveal)} if (body.values or body.reveal) else spec
+
     @app.get("/v1/careers/{cid}/watch")
     def career_watch(cid: str):
         from corpus.market import career_news as cn

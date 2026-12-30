@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 const FNS: [string, string, string, string][] = [
   ["SUM", "SUM(range)", "Adds numbers", "=SUM(B2:F2)"],
   ["AVERAGE", "AVERAGE(range)", "Arithmetic mean", "=AVERAGE(B5:U5)"],
+  ["STDEV.P", "STDEV.P(range)", "Standard deviation of a whole population (divide by n)", "=STDEV.P(C5:V5)"],
+  ["STDEV.S", "STDEV.S(range)", "Sample standard deviation (divide by n - 1)", "=STDEV.S(C5:V5)"],
   ["MIN", "MIN(range)", "Smallest value, for example the worst day", "=MIN(B5:U5)"],
   ["MAX", "MAX(range)", "Largest value", "=MAX(B2:F2)"],
   ["COUNT", "COUNT(range)", "How many numbers", "=COUNT(B5:U5)"],
