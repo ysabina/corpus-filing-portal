@@ -1,7 +1,8 @@
 import { request } from "./http";
 
 export type MCQ = { text: string; options: string[] };
-export type Reasoning = { concept: string; area: string; area_label: string; skill: string; skill_label: string; tests: string; frame: MCQ; derive: string[]; choose: MCQ };
+export type Reasoning = { concept: string; area: string; area_label: string; skill: string; skill_label: string; tests: string; frame: MCQ; derive: string[]; choose: MCQ; theory?: Theory | null };
+export type Theory = { idea: string[]; build: string[]; example: { setup: string; steps: { label: string; value: string }[]; close: string }; pitfalls: string[]; recall: MCQ[] };
 export type QuizQ = MCQ & { id: string };
 export type Checked = { correct: boolean; why: string; answer?: number };
 

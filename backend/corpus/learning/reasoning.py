@@ -467,7 +467,16 @@ def _shuffle(q: dict, seed: str) -> dict:
 def public(cid: str) -> dict:
     c = CONCEPTS[cid]
     return {"concept": cid, "area": c["area"], "area_label": AREAS[c["area"]], "skill": c["skill"], "skill_label": SKILLS[c["skill"]], "tests": c["tests"],
-            "frame": _pub(_shuffle(c["frame"], cid + "f")), "derive": c["derive"], "choose": _pub(_shuffle(c["choose"], cid + "c"))}
+            "frame": _pub(_shuffle(c["frame"], cid + "f")), "derive": c["derive"], "choose": _pub(_shuffle(c["choose"], cid + "c")),
+            "theory": _theory_public(cid)}
+
+
+def _theory_public(cid: str) -> dict | None:
+    from corpus.learning import theory
+    t = theory.public(cid)
+    if t:
+        t["recall"] = [_pub(_shuffle(q, f"{cid}r{i}")) for i, q in enumerate(theory.THEORY[cid]["recall"])]
+    return t
 
 
 def quiz(cid: str, seed: int = 0) -> list[dict]:
@@ -483,6 +492,12 @@ def check(cid: str, part: str, choice: int) -> dict:
     """part: frame | choose | quiz id 'concept:index'."""
     if part in ("frame", "choose"):
         q = _shuffle(CONCEPTS[cid][part], cid + part[0])
+    elif part.startswith("recall:"):
+        from corpus.learning import theory
+        i = int(part.split(":")[1])
+        q = _shuffle(theory.THEORY[cid]["recall"][i], f"{cid}r{i}")
+        ok = choice == q["answer"]
+        return {"correct": ok, "why": q["why"] if ok else "Not quite. Go back over the theory above, then try again."}
     else:
         k, i = part.split(":")
         q = _shuffle(CONCEPTS[k]["quiz"][int(i)], f"{k}{i}")
@@ -491,3 +506,9 @@ def check(cid: str, part: str, choice: int) -> dict:
         # Quiz questions are one attempt, so the answer and its reason are always shown.
         return {"correct": ok, "why": q["why"], "answer": q["answer"]}
     return {"correct": ok, "why": q["why"] if ok else "Not quite. Re-read the problem and the reasoning steps, then try again."}
+
+
+# Options rewritten so the right answer cannot be found by length (see theory.py).
+from corpus.learning import theory as _theory  # noqa: E402
+
+_theory.apply_rebalance(CONCEPTS)
