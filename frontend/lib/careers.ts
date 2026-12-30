@@ -29,6 +29,7 @@ export const capi = {
   coach: (caseId: string, question: string, name: string) =>
     request<{ answer: string; provider: string }>(`/v1/cases/${caseId}/assistant`, { method: "POST", body: JSON.stringify({ question, name }) }),
   news: (id: string) => cachedGet<{ items: CareerNews[]; source: string }>(`/v1/careers/${id}/news`, 30 * 60_000),
+  guide: (caseId: string) => request<DebriefGuide>(`/v1/cases/${caseId}/guide`),
   debrief: (caseId: string, text: string, name: string) =>
     request<DebriefResult>(`/v1/cases/${caseId}/debrief`, { method: "POST", body: JSON.stringify({ text, name }) }),
   evaluate: (career: string, answers: Record<string, string>) =>
@@ -71,3 +72,5 @@ export const simScore = (correct: boolean, solvedShare: number, timeLeftShare: n
 const SKEY = "corpus.sims.v1";
 export const loadSims = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SKEY) ?? "{}"); } catch { return {}; } };
 export const saveSim = (id: string, score: number) => { const a = loadSims(); a[id] = Math.max(a[id] ?? 0, score); localStorage.setItem(SKEY, JSON.stringify(a)); stamp("sims"); };
+
+export type DebriefGuide = { context: string; questions: string[]; sheets: { title: string; rows: { label: string; value: string }[] }[]; conclusion: string[]; model_answer: string; note: string };

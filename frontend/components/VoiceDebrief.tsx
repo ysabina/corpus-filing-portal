@@ -4,8 +4,41 @@
 // is scored 0 to 5 against the case's responsibilities and the code-graded call.
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
-import { capi, type CaseSpec, type Character, type DebriefResult } from "@/lib/careers";
+import { capi, type CaseSpec, type Character, type DebriefGuide, type DebriefResult } from "@/lib/careers";
 import { getRec, hush, speak, type Rec } from "@/lib/voice";
+
+function Fold({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="group rounded-md border border-[var(--line)] px-3 py-2">
+      <summary className="cursor-pointer list-none text-[13.5px] font-semibold"><span className="mr-1.5 inline-block text-[var(--muted)] transition-transform group-open:rotate-90">›</span>{title}</summary>
+      <div className="mt-2 text-[13.5px] leading-relaxed text-[var(--ink-2)]">{children}</div>
+    </details>
+  );
+}
+
+function Prepare({ g }: { g: DebriefGuide }) {
+  return (
+    <div className="mt-4 space-y-2" aria-label="Prepare your explanation">
+      <Fold title="Leading questions" open>
+        <p className="text-[var(--muted)]">{g.context}</p>
+        <ol className="mt-2 space-y-1">{g.questions.map((q, i) => <li key={i} className="flex gap-2"><span className="num text-[var(--muted)]">{i + 1}</span><span>{q}</span></li>)}</ol>
+      </Fold>
+      <Fold title="Worksheet numbers and conclusions">
+        {g.sheets.map((sh) => (
+          <div key={sh.title} className="mb-2">
+            <p className="font-semibold text-[var(--ink)]">{sh.title}</p>
+            <table className="mt-1 w-full text-[13px]"><tbody>{sh.rows.map((r) => <tr key={r.label} className="border-t border-[var(--line)]"><td className="py-0.5 pr-3">{r.label}</td><td className="num py-0.5 text-right">{r.value}</td></tr>)}</tbody></table>
+          </div>
+        ))}
+        <ul className="list-disc space-y-1 pl-4">{g.conclusion.map((c, i) => <li key={i}>{c}</li>)}</ul>
+      </Fold>
+      <Fold title="Model answer (try your own first)">
+        <p>{g.model_answer}</p>
+        <p className="mt-1.5 text-[12px] text-[var(--muted)]">{g.note}</p>
+      </Fold>
+    </div>
+  );
+}
 
 export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: CaseSpec; name: string; ch: Character; signedIn: boolean; onSignIn: () => void }) {
   const md = k.sim.md.split(",")[0], first = md.split(" ")[0];
@@ -18,6 +51,8 @@ export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: C
   const [res, setRes] = useState<DebriefResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const rec = useRef<Rec | null>(null);
+  const [g, setG] = useState<DebriefGuide | null>(null);
+  useEffect(() => { capi.guide(k.id).then(setG).catch(() => setG(null)); }, [k.id]);
   const canHear = !!getRec();
 
   const say = (t: string) => { setTalking(true); speak(t, k.sim.md, () => setTalking(false)); };
@@ -59,6 +94,7 @@ export default function VoiceDebrief({ k, name, ch, signedIn, onSignIn }: { k: C
           </div>
         </div>
       </div>
+      {g && <Prepare g={g} />}
       {!signedIn ? <button onClick={onSignIn} className="mt-4 text-[13.5px] underline-offset-2 hover:underline">Sign in to take the debrief</button> : !res ? (
         <div className="mt-4">
           <label htmlFor="vdt" className="sr-only">Your explanation</label>

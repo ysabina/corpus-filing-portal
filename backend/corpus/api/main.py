@@ -646,6 +646,13 @@ def make_app(database_url: str | None = None) -> FastAPI:
         text: str = Field(min_length=1, max_length=3000)
         name: str = Field(default="", max_length=40)
 
+    @app.get("/v1/cases/{case_id}/guide")
+    def case_guide(case_id: str, as_of: date = Query(default_factory=date.today), s: Session = Depends(db)):
+        try:
+            return debrief_mod.guide(s, case_id, as_of)
+        except debrief_mod.DebriefError as e:
+            raise ApiError(e.status, e.code, e.message) from None
+
     @app.post("/v1/cases/{case_id}/debrief")
     def case_debrief(case_id: str, body: DebriefIn, request: Request, s: Session = Depends(db)):
         try:

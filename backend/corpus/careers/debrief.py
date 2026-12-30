@@ -91,3 +91,63 @@ def evaluate(s: Session, user_id: int, case_id: str, text: str, name: str, clien
                        result={"case": case_id, "score": out["score"]}, cost_usd=0))
     s.commit()
     return out | {"scorer": scorer}
+
+
+def _num(v: float, fmt: str) -> str:
+    if fmt == "pct":
+        return f"{v * 100:.2f}%"
+    if fmt in ("x", "mult"):
+        return f"{v:.2f}x"
+    a = abs(v)
+    return f"{v:,.0f}" if a >= 1000 else f"{v:,.2f}".rstrip("0").rstrip(".") if a >= 1 else f"{v:.4f}"
+
+
+_LEADS = ["Start with your first job: how did you {o}, and what number came out?",
+          "Then: how did you {o}? Which inputs did you use?",
+          "Next: how did you {o}, and which figure shows it?",
+          "Finally: how did you {o}?"]
+
+
+def _low(x: str) -> str:
+    return x[0].lower() + x[1:]
+
+
+def _lead(i: int, own: str) -> str:
+    return _LEADS[min(i, len(_LEADS) - 1)].format(o=_low(own))
+
+
+def guide(s: Session, case_id: str, as_of) -> dict:
+    """Leading questions, the worksheet's numbers and conclusions, and a model answer, all from code."""
+    if case_id not in CASES:
+        raise DebriefError(404, "case_not_found", "No such case")
+    from dataclasses import asdict
+
+    from corpus.challenges import service as ch
+    from corpus.challenges.problems import BY_ID
+    from corpus.learning.lessons import Missing
+    c, k = CASES[case_id]
+    right, why = k.decide()
+    owns = sim_for(case_id)["owns"]
+    questions = [_lead(i, o) for i, o in enumerate(owns)] + [
+        f"{k.question} Which of these is it: {', '.join(k.options)}?",
+        "Which single number rules out each of the other options?",
+        "What risk is still left after your call, and what would you watch next?"]
+    sheets, shows, decisions, extra = [], [], [], []
+    for pid in k.steps:
+        if pid not in BY_ID:
+            continue
+        try:
+            _, b, _, _ = ch.get(s, pid, as_of)
+        except (Missing, Exception):  # noqa: BLE001 - a case still has its own reasoning
+            continue
+        rows = [{"label": t.label, "value": _num(t.expected, t.fmt)} for t in b.targets]
+        it = asdict(b.interpret({t.addr: t.expected for t in b.targets}))
+        sheets.append({"title": b.title, "rows": rows})
+        shows.append(it["shows"])
+        decisions.append(it["decision"])
+        extra += it["why"]
+    conclusion = [f"The call: {k.options[right]}.", why, *decisions, *extra]
+    jobs = ", ".join(_low(o) for o in owns[:-1]) + (" and " if len(owns) > 1 else "") + _low(owns[-1])
+    model = " ".join([f"My job was to {jobs}.", *shows, f"That is why my call is: {_low(k.options[right])}.", why, *decisions, *extra[:2]])
+    return {"context": k.situation, "questions": questions, "sheets": sheets, "conclusion": conclusion, "model_answer": model,
+            "note": "Model answer written from the worksheet's computed numbers. FICTIONAL cases use made-up data."}
