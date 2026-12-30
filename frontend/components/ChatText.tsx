@@ -62,6 +62,8 @@ export default function ChatText({ text, sheet = null }: { text: string; sheet?:
     if (/^`[^`]+`$/.test(line) || isFormula(line)) { flushPara(); blocks.push(<Formula key={`f${blocks.length}`} s={line} />); continue; }
     para.push(line.replace(/^#+\s*/, ""));
   }
+  // a reply cut off before the closing ``` still draws if its JSON is complete
+  if (fence) { flushPara(); flushList(); const t = fence.join("\n"); let ok = true; try { JSON.parse(t); } catch { ok = false; } if (ok) blocks.push(<ChatChart key={`g${blocks.length}`} spec={t} sheet={sheet} />); }
   flushPara(); flushList();
   return <div className="space-y-2">{blocks}</div>;
 }
