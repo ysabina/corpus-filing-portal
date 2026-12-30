@@ -1,5 +1,6 @@
 "use client";
 import Plot from "@/components/Plot";
+import CaseTheory from "@/components/CaseTheory";
 
 // Case study: analyze the data, document a plan, construct the model, work the graphs, present a memo.
 // Every number and answer key comes from the server; this screen only records what the learner does.
@@ -154,6 +155,37 @@ function Analyze(p: Props & { stage: Extract<Stage, { key: "analyze" }> }) {
   );
 }
 
+function Brief({ spec, st, rubric }: { spec: StudySpec; st: StudyState; rubric: string[] }) {
+  const an = spec.stages.find((x) => x.key === "analyze") as Extract<Stage, { key: "analyze" }> | undefined;
+  const con = spec.stages.find((x) => x.key === "construct") as Extract<Stage, { key: "construct" }> | undefined;
+  const found = (an?.questions ?? []).map((q) => ({ q, r: st.results[q.id] })).filter((x) => x.r?.correct && x.r.why);
+  const box = "group rounded-md border border-[var(--line)] px-3 py-2";
+  const sum = (t: string) => <summary className="cursor-pointer list-none text-[13px] font-semibold"><span className="mr-1.5 inline-block text-[var(--muted)] transition-transform group-open:rotate-90">›</span>{t}</summary>;
+  return (
+    <div className="space-y-2">
+      <details open className={box}>{sum("The case")}
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--ink-2)]">{spec.fictional && <b>FICTIONAL. </b>}{spec.situation}</p>
+        {spec.sources.length > 0 && <p className="mt-1 text-[12px] text-[var(--muted)]">Data: {spec.sources.map((x, i) => <span key={x.url}>{i ? ", " : ""}<a href={x.url} target="_blank" rel="noreferrer" className="underline">{x.name}</a></span>)}</p>}
+      </details>
+      <details open className={box}>{sum("What you found in Analyze")}
+        {found.length ? <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-[var(--ink-2)]">{found.map(({ q, r }) => <li key={q.id}><span className="text-[var(--muted)]">{q.text}</span> {r!.why}</li>)}</ul>
+          : <p className="mt-1.5 text-[13px] text-[var(--muted)]">Answer the Analyze questions first; your findings will appear here to build the plan on.</p>}
+      </details>
+      {an && (
+        <details className={box}>{sum("Data table")}
+          <div className="mt-1.5 max-h-60 overflow-auto"><table className="w-full text-[12.5px]"><thead><tr>{an.data.columns.map((c) => <th key={c} className="px-2 py-1 text-left font-semibold">{c}</th>)}</tr></thead>
+            <tbody>{an.data.rows.map((r, i) => <tr key={i} className="border-t border-[var(--line)]">{r.map((v, j) => <td key={j} className="num px-2 py-0.5">{String(v)}</td>)}</tr>)}</tbody></table></div>
+          <p className="mt-1 text-[11.5px] text-[var(--muted)]">{an.data.note}</p>
+        </details>
+      )}
+      <details className={box}>{sum("Questions your write-up must answer")}
+        <ol className="mt-1.5 space-y-1 text-[13px] leading-relaxed text-[var(--ink-2)]">{rubric.map((x, i) => <li key={i} className="flex gap-2"><span className="num text-[var(--muted)]">{i + 1}</span><span>Does it cover {x}?</span></li>)}</ol>
+      </details>
+      {con && <CaseTheory steps={con.problems} />}
+    </div>
+  );
+}
+
 function Writing(p: Props & { stage: Extract<Stage, { key: "document" | "present" }>; intro: string; minWords: number; extra?: React.ReactNode }) {
   const s = p.stage;
   const [busy, setBusy] = useState(false);
@@ -176,6 +208,7 @@ function Writing(p: Props & { stage: Extract<Stage, { key: "document" | "present
   return (
     <div className="space-y-4">
       <p className="text-[14px] text-[var(--ink-2)]">{p.intro}</p>
+      <Brief spec={p.spec} st={p.st} rubric={s.rubric} />
       <div className="rounded-md border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-[12.5px]"><span className="font-semibold">Scored on: </span>{s.rubric.join("; ")}.</div>
       {s.fields.map((f) => (
         <label key={f.id} className="block">

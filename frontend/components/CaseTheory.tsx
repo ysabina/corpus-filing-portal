@@ -18,8 +18,8 @@ export default function CaseTheory({ steps }: { steps: string[] }) {
   }, [steps.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!items.length) return null;
   return (
-    <details className="group mb-5 rounded-md border border-[var(--line)] px-3 py-2">
-      <summary className="cursor-pointer list-none text-[13.5px] font-semibold"><span className="mr-1.5 inline-block text-[var(--muted)] transition-transform group-open:rotate-90">›</span>Theory behind this call</summary>
+    <details className="group rounded-md border border-[var(--line)] px-3 py-2">
+      <summary className="cursor-pointer list-none text-[13.5px] font-semibold"><span className="mr-1.5 inline-block text-[var(--muted)] transition-transform group-open:rotate-90">›</span>Theory behind this case</summary>
       <div className="mt-2 space-y-2">
         {items.map((r) => { const t = r.theory!; return (
           <details key={r.concept} className="group/c rounded-md border border-[var(--line)] px-3 py-2">
