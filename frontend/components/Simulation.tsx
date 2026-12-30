@@ -4,6 +4,7 @@ import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import VoiceDebrief from "@/components/VoiceDebrief";
+import CaseTheory from "@/components/CaseTheory";
 import ChatText from "@/components/ChatText";
 import type { Sheet } from "@/lib/sheets";
 import { capi, caseKey, saveSim, simScore, type CaseSpec, type Character, type Decision } from "@/lib/careers";
@@ -202,6 +203,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
           <div className="min-h-0 flex-1">
             {tab === "decision" ? (
               <div className="rise mx-auto max-w-2xl p-6">
+                <CaseTheory steps={k.steps} />
                 <p className="text-[13px] text-[var(--muted)]">Reply to {k.sim.md}</p>
                 <fieldset className="mt-2">
                   <legend className="text-[17px] font-semibold">{k.question}</legend>
