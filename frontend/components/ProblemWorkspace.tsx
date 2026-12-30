@@ -23,9 +23,9 @@ type Msg = { role: "user" | "assistant"; text: string; provider?: string; cached
 // A custom source lets other features (your own statement) reuse the workspace without the problem API.
 export type WorkspaceSource = { get: () => Promise<ProblemSpec>; submit: (values: Record<string, number | null>, reveal: boolean) => Promise<GradeRes> };
 export type DockTab = { key: string; label: string; render: (sheet: Sheet | null) => ReactNode };
-export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source, dock, dockTab, onDockTab, top, kpiMinutes = 30, noHints = false, onGraded }:
+export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel = "Problems", source, dock, dockTab, onDockTab, top, kpiMinutes = 30, noHints = false, onGraded, onSheet }:
   { id: string; onBack: () => void; onSolved: () => void; cik?: string; backLabel?: string; source?: WorkspaceSource;
-    dock?: DockTab[]; dockTab?: string; onDockTab?: (k: string) => void; top?: ReactNode; kpiMinutes?: number; noHints?: boolean; onGraded?: (g: GradeRes) => void }) {
+    dock?: DockTab[]; dockTab?: string; onDockTab?: (k: string) => void; top?: ReactNode; kpiMinutes?: number; noHints?: boolean; onGraded?: (g: GradeRes) => void; onSheet?: (s: Sheet | null) => void }) {
   const t0 = useRef(Date.now());
   const [unlocked, setUnlocked] = useState(true);
   const [quizOpen, setQuizOpen] = useState(false);
@@ -236,6 +236,7 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
     }
     return { id: spec.id, name: spec.title, rows, colWidths: spec.col_widths };
   }, [spec, evaluator, user, status]);
+  useEffect(() => { onSheet?.(sheet); }, [sheet, onSheet]);
 
   const editable = useCallback((r: number, c: number) => { if (!unlocked) return false; const k = spec?.cells[toAddr(c, r)]?.kind; return !k || k === "target"; }, [spec, unlocked]);
   const rawOf = useCallback((r: number, c: number) => user[toAddr(c, r)], [user]);

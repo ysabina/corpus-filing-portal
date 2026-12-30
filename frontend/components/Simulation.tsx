@@ -4,6 +4,8 @@ import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import VoiceDebrief from "@/components/VoiceDebrief";
+import ChatText from "@/components/ChatText";
+import type { Sheet } from "@/lib/sheets";
 import { capi, caseKey, saveSim, simScore, type CaseSpec, type Character, type Decision } from "@/lib/careers";
 import { hush, speak } from "@/lib/voice";
 import { getName } from "@/lib/me";
@@ -22,6 +24,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
   const fill = (t: string) => t.replaceAll("{name}", name);
   const total = k.sim.minutes * 60;
   const [phase, setPhase] = useState<Phase>("brief");
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const taskW = usePanelSize("sim-tasks", 320, 220, 560);
   const [left, setLeft] = useState(total);
   const [tab, setTab] = useState<string>(k.steps[0]);
@@ -172,7 +175,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
                 {!m.you && <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold">{m.from.split(/[\s,]+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>}
                 <div className={`min-w-0 rounded-md px-2.5 py-1.5 ${m.you ? "ml-6 bg-[var(--accent-soft)]" : "bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,.06)]"}`}>
                   <p className="text-[11.5px]"><b className="font-semibold">{m.you ? "You" : m.from.split(",")[0]}</b>{!m.you && m.from.includes(",") && <span className="text-[var(--muted)]"> {m.from.split(",").slice(1).join(",").trim()}</span>}</p>
-                  <p className="mt-0.5 whitespace-pre-line text-[13px] leading-relaxed">{m.text}</p>
+                  <div className="mt-0.5 text-[13px]">{m.you ? <p className="whitespace-pre-line leading-relaxed">{m.text}</p> : <ChatText text={m.text} sheet={sheet} />}</div>
                 </div>
               </li>
             ))}
@@ -213,7 +216,7 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
                 <button onClick={decide} disabled={choice == null} className="mt-4 h-10 rounded-md bg-[var(--accent)] px-5 text-[14px] font-semibold text-[var(--surface)] disabled:opacity-40">Send to {k.sim.md.split(",")[0]}</button>
                 {solved.length < k.steps.length && <p className="mt-2 text-[12.5px] text-[var(--muted)]">{k.steps.length - solved.length} sheet{k.steps.length - solved.length > 1 ? "s" : ""} still open. Unsolved sheets cost points.</p>}
               </div>
-            ) : <ProblemWorkspace key={tab} id={tab} onBack={() => setTab("decision")} backLabel="Your call" onSolved={() => setTick((t) => t + 1)} />}
+            ) : <ProblemWorkspace key={tab} id={tab} onSheet={setSheet} onBack={() => setTab("decision")} backLabel="Your call" onSolved={() => setTick((t) => t + 1)} />}
           </div>
         </main>
       </div>

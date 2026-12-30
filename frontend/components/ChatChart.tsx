@@ -48,6 +48,11 @@ export default function ChatChart({ spec, sheet }: { spec: string; sheet: Sheet 
   const found = (sp.rows ?? []).map(find).filter((r): r is NonNullable<typeof r> => !!r);
   const missing = (sp.rows ?? []).filter((l) => !find(l));
   if (!found.length) return wrap(<p className="text-[12px] text-[var(--muted)]">{sheet ? `No rows named ${missing.join(", ")} in this sheet yet.` : "Open a sheet to draw this graph."}</p>);
+  // rows with one value each (a single-column sheet): compare them as bars, one per row
+  if (found.every((x) => x.vals.filter((v) => v !== null).length === 1)) {
+    const bars: Series[] = [{ name: sp.title ?? "Value", kind: "bar", pts: found.map((x, i) => [i, x.vals.find((v) => v !== null) as number] as [number, number]) }];
+    return wrap(<Plot series={bars} xLabels={found.map((x) => x.label)} xName="" height={230} />, `Values read from your sheet${missing.length ? `. Not found: ${missing.join(", ")}` : ""}.`);
+  }
   const series: Series[] = found.map((x) => ({ name: x.label, kind: sp.kind ?? "line", pts: x.vals.map((v, i) => [i, v ?? NaN] as [number, number]).filter(([, v]) => isFinite(v)) }));
   return wrap(<Plot series={series} xLabels={found[0].head} xName="column" height={230} />, `Values read from your sheet${missing.length ? `. Not found: ${missing.join(", ")}` : ""}.`);
 }

@@ -76,6 +76,8 @@ class OfflineExplainer:
                 if c.get("kind") in ("given", "target") and a[1:] in lab:
                     count[a[1:]] = count.get(a[1:], 0) + 1
             labels = [str(lab[r]) for r in sorted(count, key=int) if count[r] >= 2][:3]
+            if not labels:  # a single-column sheet: compare the given rows as bars
+                labels = [str(lab[a[1:]]) for a, c in built.cells.items() if c.get("kind") == "given" and a[1:] in lab][:4]
             if labels:
                 spec = json.dumps({"title": "From your sheet", "rows": labels})
                 return {"answer": f"Here are the given rows plotted from your sheet. Drag to pan, scroll to zoom, and use Visualise in the toolbar for more.\n```chart\n{spec}\n```",
