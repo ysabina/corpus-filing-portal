@@ -1,6 +1,6 @@
 // Spreadsheet formula engine: tokenizer, Pratt parser and evaluator with cycle detection.
 // Supports cell refs (A1, $A$1, 'Sheet name'!A1), ranges (A1:B3), + - * / ^ & %, comparisons,
-// and SUM AVERAGE MIN MAX COUNT ABS ROUND POWER SQRT LN LOG EXP IF AND OR NOT NPV IRR PV FV PMT.
+// and SUM AVERAGE MIN MAX COUNT ABS ROUND POWER SQRT LN LOG EXP PI NORM.S.DIST NORMSDIST NORM.S.INV IF AND OR NOT NPV IRR PV FV PMT.
 
 export type ErrVal = { err: string };
 export type Val = number | string | boolean | null | ErrVal;
@@ -249,6 +249,10 @@ export class Evaluator {
       case "LN": { const a = arg(0); return isErr(a) ? a : a <= 0 ? { err: "#NUM!" } : Math.log(a); }
       case "LOG": { const a = arg(0), b = arg(1, 10); return needs(a, b) ?? Math.log(a as number) / Math.log(b as number); }
       case "EXP": { const a = arg(0); return isErr(a) ? a : Math.exp(a); }
+      case "PI": return Math.PI;
+      case "NORMSDIST": { const a = arg(0); return isErr(a) ? a : normCdf(a); }
+      case "NORM.S.DIST": { const a = arg(0), c = arg(1, 1); if (needs(a, c)) return needs(a, c)!; return c ? normCdf(a as number) : Math.exp(-(a as number) * (a as number) / 2) / Math.sqrt(2 * Math.PI); }
+      case "NORM.S.INV": { const p = arg(0); if (isErr(p)) return p; return p <= 0 || p >= 1 ? { err: "#NUM!" } : normInv(p); }
       case "POWER": { const a = arg(0), b = arg(1); return needs(a, b) ?? Math.pow(a as number, b as number); }
       case "ROUND": { const a = arg(0), d = arg(1, 0); if (needs(a, d)) return needs(a, d)!; const f = Math.pow(10, d as number); return Math.round((a as number) * f) / f; }
       case "IF": { const c = this.evalNode(args[0], sheet); if (isErr(c)) return c; return truthy(c) ? (args[1] ? this.evalNode(args[1], sheet) : true) : (args[2] ? this.evalNode(args[2], sheet) : false); }
@@ -297,4 +301,40 @@ export function display(v: Val): string {
   if (v === null) return "";
   if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
   return String(v);
+}
+
+// Standard normal CDF, West (2005) "Better approximations to cumulative normal functions", double precision.
+export function normCdf(x: number): number {
+  const a = Math.abs(x);
+  let c = 0;
+  if (a <= 37) {
+    const e = Math.exp(-a * a / 2);
+    if (a < 7.07106781186547) {
+      let b = 3.52624965998911e-2 * a + 0.700383064443688;
+      b = b * a + 6.37396220353165; b = b * a + 33.912866078383; b = b * a + 112.079291497871; b = b * a + 221.213596169931; b = b * a + 220.206867912376;
+      c = e * b;
+      b = 8.83883476483184e-2 * a + 1.75566716318264;
+      b = b * a + 16.064177579207; b = b * a + 86.7807322029461; b = b * a + 296.564248779674; b = b * a + 637.333633378831; b = b * a + 793.826512519948; b = b * a + 440.413735824752;
+      c /= b;
+    } else {
+      let b = a + 0.65; b = a + 4 / b; b = a + 3 / b; b = a + 2 / b; b = a + 1 / b;
+      c = e / b / 2.506628274631;
+    }
+  }
+  return x > 0 ? 1 - c : c;
+}
+
+// Inverse standard normal, Acklam's rational approximation refined by one Halley step.
+export function normInv(p: number): number {
+  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1, 2.506628277459239];
+  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
+  const lo = 0.02425;
+  let x: number;
+  if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); x = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  else if (p <= 1 - lo) { const q = p - 0.5, r = q * q; x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+  else { const q = Math.sqrt(-2 * Math.log(1 - p)); x = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  const e = normCdf(x) - p, u = e * Math.sqrt(2 * Math.PI) * Math.exp(x * x / 2);
+  return x - u / (1 + x * u / 2);
 }
