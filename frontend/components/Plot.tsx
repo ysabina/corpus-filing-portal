@@ -37,7 +37,7 @@ export function fitView(series: Series[], curves: Curve[], p: Env, hint?: Partia
   ys = ys.sort((a, b) => a - b);
   const lo = ys.length ? ys[Math.floor(ys.length * 0.01)] : -5, hi = ys.length ? ys[Math.ceil(ys.length * 0.99) - 1] : 5;
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.1;
-  xs = []; const xp = (x1 - x0) * 0.04;
+  xs = []; const xp = series.some((s) => s.kind === "bar") ? 0.7 : (x1 - x0) * 0.04;
   return { x0: x0 - xp, x1: x1 + xp, y0: hint?.y0 ?? lo - pad, y1: hint?.y1 ?? hi + pad };
 }
 
@@ -135,7 +135,8 @@ export default function Plot({ series = [], curves = [], params = [], xLabels, x
   }, [hover, view, pv, series, curves, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const xt = ticks(view.x0, view.x1, Math.max(3, Math.round(iw / 90))), yt = ticks(view.y0, view.y1, Math.max(3, Math.round(ih / 50)));
-  const xLab = (t: number) => (xLabels ? (Number.isInteger(t) && xLabels[t] !== undefined ? xLabels[t] : "") : fmt(t));
+  const short = (l: string) => (l.length > 16 ? l.slice(0, 15) + "…" : l);
+  const xLab = (t: number) => (xLabels ? (Number.isInteger(t) && xLabels[t] !== undefined ? short(xLabels[t]) : "") : fmt(t));
   const legend = [...curves.map((c) => c.label), ...series.map((s) => s.name)];
   const btn = "h-7 rounded-md border border-[var(--line)] px-2 text-[12px] hover:border-[var(--line-strong)] hover:text-[var(--ink)]";
 
