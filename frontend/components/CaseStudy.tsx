@@ -139,7 +139,6 @@ function Analyze(p: Props & { stage: Extract<Stage, { key: "analyze" }> }) {
   const s = p.stage;
   return (
     <div className="space-y-5">
-      <p className="text-[14px] text-[var(--ink-2)]">Read the data before you touch a model. What moved, by how much, and what does it say about the market?</p>
       {s.chart && <DataChart x={s.chart.x} series={s.chart.series} yLabel={s.chart.y_label} />}
       <details className="rounded-md border border-[var(--line)]">
         <summary className="cursor-pointer px-3 py-2 text-[13px] font-semibold">Data table <span className="font-normal text-[var(--muted)]">{s.data.note}</span></summary>
@@ -240,7 +239,6 @@ function Writing(p: Props & { stage: Extract<Stage, { key: "document" | "present
 function Construct(p: Props & { stage: Extract<Stage, { key: "construct" }> }) {
   return (
     <div className="space-y-3">
-      <p className="text-[14px] text-[var(--ink-2)]">Build the numbers your plan depends on. Each model opens in the sheet; solve it, then come back. Your later stages use these results.</p>
       <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
         {p.stage.problems.map((pid, i) => (
           <li key={pid} className="flex items-center gap-3 py-2.5">
@@ -318,7 +316,7 @@ function Graph(p: Props & { stage: Extract<Stage, { key: "graph" }> }) {
   };
   return (
     <div className="space-y-6">
-      <p className="text-[14px] text-[var(--ink-2)]">Work the risk visually. Click a chart to pick a point, or drag the slider to move through scenarios. The numbers come from your model&apos;s inputs.</p>
+      <p className="text-[14px] text-[var(--ink-2)]">Click a chart to pick a point, or drag the slider.</p>
       {tasks.map((t, i) => {
         const res = p.st.results[t.id];
         return (

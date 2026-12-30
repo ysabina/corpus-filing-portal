@@ -19,7 +19,7 @@ export default function Drills({ career, signedIn, onSignIn }: { career: string;
   const done = set.drills.filter((d) => (best[d.id] ?? 0) >= 80).length;
   return (
     <div>
-      <p className="text-[14px] text-[var(--muted)]">Spreadsheets are one part of the job. These drills train the rest: reading the market, knowing how work flows, quick maths, judgement and writing. <span className="num">{done}/{set.drills.length}</span> passed.</p>
+      <p className="text-[13px] text-[var(--muted)]"><span className="num">{done}/{set.drills.length}</span> passed.</p>
       <p className="mt-1 text-[12px] text-[var(--muted)]"><span className="mr-1 rounded-sm bg-[var(--term-amber)] px-1 py-px text-[10.5px] font-bold text-black">FICTIONAL</span>{set.notice}</p>
       <div className="mt-5 space-y-6">
         {groups.map((g) => (

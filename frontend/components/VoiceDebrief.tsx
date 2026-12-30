@@ -34,7 +34,6 @@ function Prepare({ g }: { g: DebriefGuide }) {
       </Fold>
       <Fold title="Model answer (try your own first)">
         <p>{g.model_answer}</p>
-        <p className="mt-1.5 text-[12px] text-[var(--muted)]">{g.note}</p>
       </Fold>
     </div>
   );

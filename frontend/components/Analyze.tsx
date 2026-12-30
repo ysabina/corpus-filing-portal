@@ -47,7 +47,6 @@ function TheoryStep({ cid, t, onDone }: { cid: string; t: Theory; onDone: () => 
         <p>{t.example.setup}</p>
         <table className="mt-1.5 w-full text-[12px]"><tbody>{t.example.steps.map((s, i) => <tr key={i} className="border-t border-[var(--line)]"><td className="py-0.5 pr-2">{s.label}</td><td className="num py-0.5 text-right">{s.value}</td></tr>)}</tbody></table>
         <p className="mt-1.5">{t.example.close}</p>
-        <p className="mt-1 text-[11px] text-[var(--muted)]">Every number in this example is computed by code, not typed in.</p>
       </Sec>
       <Sec title="Common mistakes"><ul className="list-disc space-y-1 pl-4">{t.pitfalls.map((x, i) => <li key={i}>{x}</li>)}</ul></Sec>
       <div className="space-y-3 pt-1">

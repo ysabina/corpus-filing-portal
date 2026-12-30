@@ -44,8 +44,7 @@ export function Objectives({ cid, prog, onOpen, onStudy }: { cid: string; prog: 
     <div className="space-y-6">
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <div>
-          <p className="max-w-2xl text-[14px] leading-relaxed text-[var(--ink-2)]">Each objective is a skill. You master it by passing <b>{d.mastery} different cases</b> against the KPIs: another pair, another ratio, another window or another side of the trade. One lucky solve is not mastery.</p>
-          <p className="mt-2 text-[13px] text-[var(--muted)]"><span className="num font-semibold text-[var(--ink)]">{mastered}</span> of {d.objectives.length} objectives mastered.</p>
+          <p className="text-[13px] text-[var(--muted)]"><span className="num font-semibold text-[var(--ink)]">{mastered}</span> of {d.objectives.length} objectives mastered ({d.mastery} passes each).</p>
           <div className="mt-3 flex flex-wrap gap-3 text-[12.5px] text-[var(--muted)]">
             <span><Chip tone={SIDE_TONE.sell}>Sell side</Chip> {d.sides.sell}</span>
           </div>
@@ -107,7 +106,6 @@ export function Theory({ cid }: { cid: string }) {
   if (!d) return <p className="text-[14px] text-[var(--muted)]">Loading theory.</p>;
   return (
     <div className="space-y-4">
-      <p className="max-w-2xl text-[14px] text-[var(--ink-2)]">The ideas behind each objective, kept apart from the calculation tasks. Read the module, then prove it in the cases.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {d.objectives.filter((o) => o.theory).map((o) => (
           <article key={o.id} className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
