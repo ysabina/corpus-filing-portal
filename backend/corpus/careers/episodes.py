@@ -243,7 +243,13 @@ EPISODES: dict[str, list[dict]] = {
 
 ART_POOL = ("daniel", "sofia", "priya", "victor", "grace", "elena")
 PILOT_SCENE = {"trader": "rates-desk", "banker": "mna-board", "analyst": "research", "advisor": "credit-committee"}
-# Each scene is a real photograph; credits live in frontend/lib/photos.ts.
+# Each scene is a real photograph; credits live in frontend/lib/photos.ts. Every episode has its own photo,
+# and episodes based on real events show the real place.
+EPISODE_PHOTO = {"rt-e1": "svb", "rt-e2": "bank-of-japan", "rt-e3": "bank-of-england", "rt-e4": "supermarket", "cr-e1": "hudson-yards",
+                 "ib-e1": "mna-board", "ib-e2": "boardroom-dark", "ib-e3": "meeting-laptops", "ib-e4": "presentation", "er-e1": "nvidia-hq",
+                 "private-equity-e1": "pe-ic", "corp-dev-fpa-e1": "fpa", "project-finance-e1": "solar", "valuation-advisory-e1": "valuation",
+                 "lev-fin-e1": "credit-committee", "rx-e1": "open-office", "mr-e1": "lme", "asset-management-e1": "canary-wharf",
+                 "fx-trader-e1": "fx-desk", "commodities-trader-e1": "energy", "equity-trader-e1": "nyse"}
 
 
 def _pilot(career, case, sim) -> dict:
@@ -270,6 +276,6 @@ def season(career_id: str) -> list[dict]:
     out = []
     for i, e in enumerate(eps):
         sc = e.get("scene", "")
-        img = f"/photos/{sc}.jpg" if sc else IMAGES.get(e["task"]["id"], "")
+        img = f"/photos/{EPISODE_PHOTO[e['id']]}.jpg" if e["id"] in EPISODE_PHOTO else f"/photos/{sc}.jpg" if sc else IMAGES.get(e["task"]["id"], "")
         out.append({**e, "n": i + 1, "image": img, "cover": img})
     return out

@@ -5,15 +5,29 @@ Corpus lets you explore what finance careers involve day to day by doing the wor
 Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (API: [corpus-api-tan.vercel.app](https://corpus-api-tan.vercel.app/healthz)).
 
 
-## Screenshots
+## Screens
 
+### Careers
 | | |
 | --- | --- |
-| ![Company workspace](docs/screenshot-companies.png) Company workspace: price, filings and the analysis tree | ![Company workspace, dark](docs/screenshot-companies-dark.png) The same page in dark mode |
-| ![Problem list](docs/screenshot-problems.png) Problems ranked by data coverage | ![Problem workspace](docs/screenshot-workspace.png) Solving a problem in the sheet |
-| ![Story](docs/screenshot-story.png) Line-art story behind a formula | ![Company picture](docs/screenshot-picture.png) Company picture |
-| ![Workbook](docs/screenshot-workbook.png) Workbook with traced figures | ![Collapsed menu](docs/screenshot-collapsed.png) Collapsed menu |
-| ![Your analysis](docs/screenshot-analysis.png) Companies analyzed, score and breakdown | ![Sign in](docs/screenshot-signin.png) Sign-in |
+| ![Dashboard](docs/screens/dashboard.jpg) **Dashboard**: your career, rank, progress and the market news that matters for your role | ![The job](docs/screens/career-job.jpg) **The job**: what the role does, a typical day, deliverables and next reading |
+| ![Roadmap](docs/screens/career-map.jpg) **Roadmap**: objectives, problems, simulations, case studies and the interview in order | ![Episodes](docs/screens/career-episodes.jpg) **Episodes**: a season of desk stories, many based on real events, each with a real photo |
+| ![Episode chat](docs/screens/episode-chat.jpg) **Episode as a team chat**: your replies move your standing with the boss and four traits | ![Simulation](docs/screens/simulation-brief.jpg) **Timed simulation**: the brief from your manager, what you own and how it is scored |
+| ![Calculation tasks](docs/screens/career-tasks.jpg) **Calculation tasks** grouped by objective | ![Theory](docs/screens/career-theory.jpg) **Theory**: each formula with what every symbol means |
+| ![Market watch](docs/screens/career-watch.jpg) **Market watch**: the events this desk watches, with official calendars | ![Skill drills](docs/screens/career-drills.jpg) **Skill drills**: short timed practice |
+| ![Mock interview](docs/screens/career-interview.jpg) **Mock interview**: spoken or typed, scored against a rubric | ![Dashboard, dark](docs/screens/dashboard-dark.jpg) Dark mode |
+
+### Desk tools
+| | |
+| --- | --- |
+| ![Mock trading terminal](docs/screens/terminal.jpg) **Mock trading terminal**: a Bloomberg-style command line with screens for the Treasury curve (GC), FX cross matrix (FXC), oil board and crack (CRK), WTI curve (CLC), a trade ticket (TKT) and a blotter with net risk (BLTR). Data comes from stored official snapshots, and the server prices every ticket. It is a training mock and has no connection to Bloomberg. | ![Case study](docs/screens/case-study.jpg) **Case study**: analyse, document, construct, book the hedge in the terminal, graph, take the counterparty's call, then present |
+
+### Sheets, graphs and data
+| | |
+| --- | --- |
+| ![Problem](docs/screens/problem.jpg) **Problem workspace**: analyse first, then fill the gold cells | ![Formula lab](docs/screens/visualise-formula-lab.jpg) **Visualise**: interactive graphs with sliders, slope and tangent |
+| ![Problems](docs/screens/problems.jpg) **Problems** grouped by knowledge area | ![Companies](docs/screens/companies.jpg) **Companies**: any SEC filer, with the analysis tree |
+| ![Workbook](docs/screens/workbook.jpg) **Workbook**: statements traced to the filing | |
 
 ## Main features
 
@@ -25,8 +39,9 @@ This is the core of Corpus: you pick a career and learn the job by doing its wor
 - Each role explains the job, a typical day, what you deliver and the skills it tests, and lays out a roadmap of objectives, problems, simulation cases and case studies.
 - Episodes play out as a team chat with your desk. Your replies move your standing with the boss and four traits, and each episode ends with a real task to solve.
 - Timed simulations hand you the sheets a junior would build and ask you to make the call. They are graded in code, with a debrief from your manager.
+- Case studies run on a mock trading terminal: you price and book the hedge, then defend it on a call with a counterparty.
 - Skill drills, theory pages, spoken mock interviews and a dashboard of market news for your role, with why each item matters and how to read it.
-- Scenes use real stock photographs (CC0 or CC BY / BY-SA), credited on each one.
+- Every episode has its own real photograph from StockSnap or Wikimedia Commons (CC0 or CC BY / BY-SA), credited on the image. Episodes based on real events show the real place, such as SVB in Palo Alto, the Bank of Japan, the Bank of England, Nvidia's headquarters and the London Metal Exchange.
 
 ### Real data, traced to source
 - SEC EDGAR 10-K data goes through an allow-listed, rate-limited fetcher. Raw responses are stored unchanged with SHA-256 hashes, and re-running ingestion adds no duplicates.

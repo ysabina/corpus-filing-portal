@@ -114,3 +114,14 @@ def test_model_failure_falls_back(session, monkeypatch):
     u = mk(session)
     r = interview.evaluate(session, u.id, "rates-trader", {"rt1": "duration"}, client=_fake({}, 500))
     assert r["scorer"] == "rubric" and "unavailable" in r["note"]
+
+
+def test_every_episode_has_its_own_photo():
+    from pathlib import Path
+
+    from corpus.careers.catalog import CAREERS
+    from corpus.careers.episodes import season
+    imgs = [e["image"] for c in CAREERS for e in season(c.id)]
+    assert len(imgs) == len(set(imgs))
+    pub = Path(__file__).resolve().parents[2] / "frontend" / "public"
+    assert all((pub / i.lstrip("/")).exists() for i in imgs)
