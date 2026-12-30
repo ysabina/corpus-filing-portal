@@ -808,7 +808,7 @@ def make_app(database_url: str | None = None) -> FastAPI:
             uid = int(user["sub"])
             if (s.scalar(q.where(InterviewRun.user_id == uid)) or 0) < 30 and (s.scalar(q) or 0) < 500:
                 prov = _prov()
-        key = f"{cid}|{body.url or body.title}"
+        key = f"{cid}|{'agent' if prov is not None else 'playbook'}|{body.url or body.title}"
         cached = key in predict_mod._CACHE
         out = predict_mod.card(news, ev, cid, prov)
         if prov is not None and not cached and out.get("agent") != "offline":

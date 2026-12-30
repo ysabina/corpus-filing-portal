@@ -53,3 +53,21 @@ def test_sheet_grades_and_scores():
     assert ch.grade(b, keys, False)["correct"] == len(b.targets)
     s = p.score("EURUSD", -0.8, 0.3)
     assert 0 < s["normal_two_sided"] < 1 and s["consistent"]
+
+
+def test_model_never_sees_volatility_and_leaks_are_rejected():
+    st = p.public_stats("UST2Y")
+    assert "horizon_sd" not in st and "daily_sd" not in st
+    ids = ["UST2Y"]
+    leak = json.loads(card())
+    leak["card"]["question"] = "Its typical move is large. How far will it move?"
+    f = Fake([json.dumps(leak), json.dumps(leak)])
+    c, _ = p.agent_card(f, NEWS, EV, ids)
+    assert c is None and "typical move" in p.agent_card.last_error
+
+
+def test_playbook_card_is_not_served_to_agent_users():
+    n = NEWS | {"url": "u-cache"}
+    a = p.card(n, EV, "rates-trader", None)
+    b = p.card(n, EV, "rates-trader", Fake([card()]))
+    assert a["agent"] == "offline" and b["agent"] == "fake"
