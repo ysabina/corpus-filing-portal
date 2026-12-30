@@ -1,6 +1,6 @@
 # Corpus: filing-to-lesson portal
 
-Corpus builds clean financial statements from SEC filings and official market data, traces every number to its source, and teaches corporate finance and trading through graded spreadsheet problems, career roadmaps and interactive graphs. It is for education only, and nothing in it is investment advice.
+Corpus lets you explore what finance careers involve day to day by doing the work: desk chats, timed cases, graded spreadsheet tasks and mock interviews for 15 roles. Every number comes from SEC filings or official market data and traces back to its source. It is for education only, and nothing in it is investment advice.
 
 Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (API: [corpus-api-tan.vercel.app](https://corpus-api-tan.vercel.app/healthz)).
 
@@ -16,6 +16,17 @@ Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (AP
 | ![Your analysis](docs/screenshot-analysis.png) Companies analyzed, score and breakdown | ![Sign in](docs/screenshot-signin.png) Sign-in |
 
 ## Main features
+
+### Explore what finance jobs are really like
+
+This is the core of Corpus: you pick a career and learn the job by doing its work.
+
+- 15 roles: rates, FX, energy commodities and equity execution trading, credit analysis, M&A, equity research, private equity, FP&A, project finance, valuation advisory, leveraged finance, restructuring, market risk and portfolio analysis.
+- Each role explains the job, a typical day, what you deliver and the skills it tests, and lays out a roadmap of objectives, problems, simulation cases and case studies.
+- Episodes play out as a team chat with your desk. Your replies move your standing with the boss and four traits, and each episode ends with a real task to solve.
+- Timed simulations hand you the sheets a junior would build and ask you to make the call. They are graded in code, with a debrief from your manager.
+- Skill drills, theory pages, spoken mock interviews and a dashboard of market news for your role, with why each item matters and how to read it.
+- Scenes use real stock photographs (CC0 or CC BY / BY-SA), credited on each one.
 
 ### Real data, traced to source
 - SEC EDGAR 10-K data goes through an allow-listed, rate-limited fetcher. Raw responses are stored unchanged with SHA-256 hashes, and re-running ingestion adds no duplicates.
@@ -45,11 +56,6 @@ Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (AP
 - Explains the sheet using only given or solved numbers, and treats filing text as untrusted data.
 - Ask for a graph and the reply includes one. The model only names rows or writes a formula, and the browser computes every plotted value.
 - Works offline. Set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) for model answers.
-
-### Careers
-- 15 roles: rates, FX, energy commodities and equity execution trading, credit analysis, M&A, equity research, private equity, FP&A, project finance, valuation advisory, leveraged finance, restructuring, market risk and portfolio analysis.
-- Each role has a roadmap of objectives, problems, simulation cases and case studies, timed simulations graded in code, skill drills, theory pages and a spoken mock interview.
-- After you choose a career, the dashboard shows relevant market news, why it matters and how to read it, with links to the official calendars.
 
 ### Lessons and toolkit
 - 15 lessons from time value of money to DCF and backtesting, built on the selected company's numbers and ending with quizzes graded in code.

@@ -202,13 +202,13 @@ main { view-transition-name: page; }
 @media (prefers-reduced-motion: reduce) { .wave-in, .todo { animation: none; } }
 
 /* characters, level-up, side effects */
-.av-now { display: inline-block; animation: av-bob 3.2s ease-in-out infinite; }
+.av-now { display: inline-block; }
 @keyframes av-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .lvl-toast { animation: lvl-in .5s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes lvl-in { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
 .fx-chip { animation: fx-in .4s ease-out both; }
 @keyframes fx-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
-.scene-img { animation: scene-pan 18s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+.scene-img { }
 @keyframes scene-pan { from { transform: scale(1.02) translateX(0); } to { transform: scale(1.08) translateX(-1.5%); } }
 .speaking i { animation: talk .9s ease-in-out infinite; display: inline-block; width: 3px; height: 12px; margin: 0 1px; border-radius: 2px; background: var(--accent); }
 .speaking i:nth-child(2) { animation-delay: .15s; } .speaking i:nth-child(3) { animation-delay: .3s; }

@@ -2,11 +2,9 @@
 
 import { ResizeBar, usePanelSize } from "@/components/Resize";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Animation from "@/components/Animation";
 import FormulaBar from "@/components/FormulaBar";
 import type { GridCtl } from "@/components/Grid";
 import Grid, { type Selection } from "@/components/Grid";
-import LineScene from "@/components/LineScene";
 import Tex from "@/components/Tex";
 import ChatText from "@/components/ChatText";
 import Explorer from "@/components/Explorer";
@@ -49,7 +47,6 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
   useUndoKeys(hist.undo, hist.redo);
   const [sel, setSel] = useState<Selection>({ r: 0, c: 1, r2: 0, c2: 1 });
   const [bgIdx, setBgIdx] = useState<number | null>(null);
-  const [animTab, setAnimTab] = useState<"story" | "diagram">("story");
   const [grade, setGrade] = useState<GradeRes | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [refOpen, setRefOpen] = useState(true);
@@ -576,17 +573,6 @@ export default function ProblemWorkspace({ id, onBack, onSolved, cik, backLabel 
       {/* background popup */}
       {bg && (
         <Modal onClose={() => setBgIdx(null)} width={600} label="Background">
-          <div className="border-b border-[var(--line)] bg-[var(--bg)] px-6 pt-3 pb-3">
-            <div className="mb-2 flex justify-end">
-              <div role="tablist" aria-label="Illustration" className="flex gap-4 text-[12.5px]">
-                {(["story", "diagram"] as const).map((k) => (
-                  <button key={k} role="tab" aria-selected={animTab === k} onClick={() => setAnimTab(k)}
-                    className={`pb-1 capitalize ${animTab === k ? "font-semibold text-[var(--ink)] sel-line" : "text-[var(--muted)] hover:text-[var(--ink)]"}`}>{k}</button>
-                ))}
-              </div>
-            </div>
-            {animTab === "story" ? <LineScene key={bg.animation + bgIdx} name={bg.animation} /> : <Animation name={bg.animation} />}
-          </div>
           <div className="px-6 pb-5 pt-4">
             <p className="text-[12.5px] text-[var(--muted)]">Background <span className="num">{bgIdx! + 1}/{spec.background.length}</span></p>
             <h2 className="display mt-0.5 text-[26px]">{bg.title}</h2>

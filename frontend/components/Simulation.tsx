@@ -7,6 +7,7 @@ import VoiceDebrief from "@/components/VoiceDebrief";
 import { capi, caseKey, saveSim, simScore, type CaseSpec, type Character, type Decision } from "@/lib/careers";
 import { hush, speak } from "@/lib/voice";
 import { getName } from "@/lib/me";
+import { credit, creditUrl } from "@/lib/photos";
 import { loadProgress, saveProgress, type ProblemMeta } from "@/lib/problems";
 
 type Phase = "brief" | "work" | "done";
@@ -93,8 +94,8 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
             {k.image && (
               <figure className="relative m-0 aspect-[16/9] overflow-hidden rounded-md bg-[var(--hover)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={k.image} alt="" className="scene-img h-full w-full object-cover" />
-                <figcaption className="absolute bottom-2 left-2 rounded-sm bg-black/55 px-1.5 py-px text-[11px] text-white">Illustration</figcaption>
+                <img src={k.image} alt="" className="h-full w-full object-cover" />
+                {credit(k.image) && <figcaption className="absolute bottom-2 left-2 rounded-sm bg-black/55 px-1.5 py-px text-[11px] text-white"><a href={creditUrl(k.image)} target="_blank" rel="noreferrer noopener">{credit(k.image)}</a></figcaption>}
               </figure>
             )}
             <p className="mt-4 text-[14.5px] leading-relaxed text-[var(--ink-2)]">
@@ -165,11 +166,14 @@ export default function Simulation({ k, career, problems, signedIn, onSignIn, on
               })}
             </ol>
           </div>
-          <ol ref={inbox} className="flex-1 space-y-3 overflow-auto p-4" aria-label="Messages" aria-live="polite">
+          <ol ref={inbox} className="flex-1 space-y-3 overflow-auto bg-[var(--bg)] p-3" aria-label="Messages" aria-live="polite">
             {mails.map((m, i) => (
-              <li key={i} className={`sim-msg ${m.you ? "ml-6 bg-[var(--hover)]" : "sim-mail"}`}>
-                <p className="text-[11.5px] text-[var(--muted)]">{m.from}</p>
-                <p className="mt-0.5 whitespace-pre-line text-[13px] leading-relaxed">{m.text}</p>
+              <li key={i} className={`flex gap-2 ${m.you ? "justify-end" : ""}`}>
+                {!m.you && <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold">{m.from.split(/[\s,]+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>}
+                <div className={`min-w-0 rounded-md px-2.5 py-1.5 ${m.you ? "ml-6 bg-[var(--accent-soft)]" : "bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,.06)]"}`}>
+                  <p className="text-[11.5px]"><b className="font-semibold">{m.you ? "You" : m.from.split(",")[0]}</b>{!m.you && m.from.includes(",") && <span className="text-[var(--muted)]"> {m.from.split(",").slice(1).join(",").trim()}</span>}</p>
+                  <p className="mt-0.5 whitespace-pre-line text-[13px] leading-relaxed">{m.text}</p>
+                </div>
               </li>
             ))}
           </ol>

@@ -5,7 +5,6 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import Avatar from "@/components/Avatar";
-import { run } from "@/lib/lineart/ink";
 import { caseKey, type CareerMeta, type Character } from "@/lib/careers";
 import { LEVEL, type ProblemMeta, type Progress } from "@/lib/problems";
 import { analysed, quizBest } from "@/lib/reasoning";
@@ -68,7 +67,7 @@ export default function Roadmap({ stops, onOpen, name, ch, rank = 0 }: { stops: 
     const from = Math.max(0, here - 1), path = here > 0 ? segRefs.current[here - 1] : null;
     const len = path?.getTotalLength() ?? 0;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let walked = reduce || !path ? 1 : 0;
+    let walked = 1; // static: the marker sits on your current stop, no walking or hopping
     const placeAt = (x: number, y: number, hop: number) => host.setAttribute("transform", `translate(${(x - 22).toFixed(1)} ${(y - 62 - hop).toFixed(1)})`);
     const frame = (t: number, dt: number) => {
       let x: number, y: number, hop = 0;
@@ -76,12 +75,10 @@ export default function Roadmap({ stops, onOpen, name, ch, rank = 0 }: { stops: 
         walked = Math.min(1, walked + dt / 2.2);
         const q = path.getPointAtLength(len * (1 - (1 - walked) ** 2));
         x = q.x; y = q.y; hop = Math.abs(Math.sin(t * 9)) * 5;
-      } else { [x, y] = pts[here] ?? pts[from]; hop = Math.max(0, Math.sin(t * 2.2)) * 2; }
+      } else { [x, y] = pts[here] ?? pts[from]; hop = 0; }
       placeAt(x, y, hop);
     };
-    if (reduce) { frame(0, 1 / 60); return; }
-    const stop = run(frame);
-    return () => stop();
+    void reduce; frame(0, 0);
   }, [here, pts]);
 
   const tone = (s: Stop) => (s.kind === "case" ? "var(--term-amber)" : s.kind === "study" ? "var(--pos)" : s.kind === "interview" ? "var(--term-cyan)" : "var(--accent)");

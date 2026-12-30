@@ -8,7 +8,7 @@ export type Cast = { id: string; name: string; role: string; look: Character; ar
 export type Option = { label: string; boss: number; traits: Record<string, number>; reply: string };
 export type Beat = { who: string; text: string } | { choice: { prompt: string; options: Option[] } };
 export type RealEvent = { label: string; date: string; facts: string[]; sources: { name: string; url: string }[] };
-export type Episode = { id: string; n: number; title: string; tagline: string; image: string; cover?: string; cast: Cast[]; event: RealEvent | null; beats: Beat[];
+export type Episode = { id: string; n: number; title: string; tagline: string; image: string; cover?: string; credit?: string; cast: Cast[]; event: RealEvent | null; beats: Beat[];
   task: { kind: "case" | "problem"; id: string; brief: string } };
 export type Season = { career: string; episodes: Episode[]; traits: string[]; notice: string };
 

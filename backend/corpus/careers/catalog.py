@@ -748,7 +748,7 @@ IMAGES = {"rt-swap": "swap-call", "rt-carry": "rates-desk", "rt-hedge": "rates-d
           "ib-premium": "mna-board", "ib-fair": "mna-board", "ib-precedents": "mna-board", "ib-stock": "mna-board", "er-sotp": "research",
           "pe-ic": "pe-ic", "fp-var": "fpa", "pf-size": "solar", "va-rate": "valuation", "lf-lev": "credit-committee",
           "rx-liquidity": "pe-ic", "mr-hedge": "rates-desk", "am-sotp": "research"}
-IMAGES = {k: f"/scenes/{v}.jpg" for k, v in IMAGES.items()}
+IMAGES = {k: f"/photos/{v}.jpg" for k, v in IMAGES.items()}
 
 
 def sim_owns(case_id: str) -> list[str]:
@@ -785,6 +785,6 @@ for _k, _v in {
                 "messages": [(0, "{name}, the pair screen is flashing. Do we trade it?"), (6, "Make the call.")]},
 }.items():
     SIM[_k] = _v
-IMAGES.update({"rt-real": "/scenes/rates-desk.jpg", "fx-cross": "/scenes/fx-desk.jpg", "fx-risk": "/scenes/fx-desk.jpg", "cm-crack": "/scenes/rates-desk.jpg",
-               "cm-curve": "/scenes/rates-desk.jpg", "cm-basis": "/scenes/rates-desk.jpg", "eq-exec": "/scenes/research.jpg",
-               "eq-hedge": "/scenes/research.jpg", "eq-pair": "/scenes/research.jpg"})
+IMAGES.update({"rt-real": "/photos/rates-desk.jpg", "fx-cross": "/photos/fx-desk.jpg", "fx-risk": "/photos/fx-desk.jpg", "cm-crack": "/photos/energy.jpg",
+               "cm-curve": "/photos/energy.jpg", "cm-basis": "/photos/energy.jpg", "eq-exec": "/photos/research.jpg",
+               "eq-hedge": "/photos/research.jpg", "eq-pair": "/photos/research.jpg"})

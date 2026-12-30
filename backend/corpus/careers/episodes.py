@@ -243,9 +243,7 @@ EPISODES: dict[str, list[dict]] = {
 
 ART_POOL = ("daniel", "sofia", "priya", "victor", "grace", "elena")
 PILOT_SCENE = {"trader": "rates-desk", "banker": "mna-board", "analyst": "research", "advisor": "credit-committee"}
-COVERS = {"rt-e1", "rt-e2", "rt-e3", "rt-e4", "ib-e1", "ib-e2", "ib-e3", "ib-e4", "er-e1", "cr-e1", "rx-e1", "mr-e1",
-          "private-equity", "corp-dev-fpa", "project-finance", "valuation-advisory", "lev-fin", "asset-management"}
-SCENES_3D = {"fx-desk", "rates-desk", "mna-board", "research", "credit-committee", "swap-call", "pe-ic"}
+# Each scene is a real photograph; credits live in frontend/lib/photos.ts.
 
 
 def _pilot(career, case, sim) -> dict:
@@ -272,7 +270,6 @@ def season(career_id: str) -> list[dict]:
     out = []
     for i, e in enumerate(eps):
         sc = e.get("scene", "")
-        img = f"/scenes3d/{sc}.webp" if sc in SCENES_3D else f"/scenes/{sc}.jpg" if sc else IMAGES.get(e["task"]["id"], "")
-        cover = e["id"] if e["id"] in COVERS else career_id if career_id in COVERS else ""
-        out.append({**e, "n": i + 1, "image": img, "cover": f"/covers/{cover}.webp" if cover else img})
+        img = f"/photos/{sc}.jpg" if sc else IMAGES.get(e["task"]["id"], "")
+        out.append({**e, "n": i + 1, "image": img, "cover": img})
     return out

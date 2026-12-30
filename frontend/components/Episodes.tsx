@@ -1,15 +1,14 @@
 "use client";
 
-// Episodes: each career is a season of short office stories. Watch it as a scene with characters,
-// or read it as a script. Choices move your standing with the boss and four traits. Every episode
+// Episodes: each career is a season of short office stories, played as a team chat. Choices move your standing with the boss and four traits. Every episode
 // ends with a graded task, and the next episode unlocks once that task is solved.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Avatar from "@/components/Avatar";
 import type { CareerSpec, Character } from "@/lib/careers";
-import { careerEp, eapi, finishWatch, standing, status, type Beat, type Cast, type Episode, type Option, type Season as SeasonT } from "@/lib/episodes";
-import { hush, speak } from "@/lib/voice";
+import { careerEp, eapi, finishWatch, standing, status, type Cast, type Episode, type Season as SeasonT } from "@/lib/episodes";
+import { hush } from "@/lib/voice";
+import { credit, creditUrl } from "@/lib/photos";
 
 const TRAIT_LABEL: Record<string, string> = { judgement: "Judgement", nerve: "Nerve", rapport: "Rapport", rigour: "Rigour" };
 
@@ -39,7 +38,7 @@ export default function Season({ career, name, rank, solved, onTask }: {
                 <li key={e.id} className={`ep-card overflow-hidden rounded-md border border-[var(--line)] ${s.locked ? "opacity-60" : ""}`}>
                   <figure className="relative m-0 aspect-[16/8] overflow-hidden bg-[var(--hover)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {(e.cover || e.image) && <img src={e.cover || e.image} alt="" loading="lazy" className={`h-full w-full object-cover ${s.locked ? "grayscale" : ""}`} />}
+                    {(e.cover || e.image) && <img src={e.image || e.cover} alt="" loading="lazy" className={`h-full w-full object-cover ${s.locked ? "grayscale" : ""}`} />}
                     <figcaption className="absolute left-2 top-2 rounded-sm bg-black/60 px-1.5 py-px text-[11px] font-semibold text-white">Episode {e.n}</figcaption>
                     {e.event && <span className="absolute right-2 top-2 rounded-sm bg-[var(--term-amber)] px-1.5 py-px text-[10.5px] font-bold text-black">Based on real events</span>}
                   </figure>
@@ -95,252 +94,150 @@ function Standing({ st, traits }: { st: { boss: number; traits: Record<string, n
   );
 }
 
-type Mode = "intro" | "watch" | "read" | "end";
+type Mode = "intro" | "chat" | "end";
 
-function Player({ ep, career, name, rank, onClose, onFinish, onTask }: {
+// initials and a stable pastel tint per person, like a Teams avatar
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const TINTS = ["#cfe8e4", "#d6e4f5", "#e3dcf2", "#f5e1d3", "#dbeed3", "#f2d9e2"];
+const tint = (id: string) => TINTS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % TINTS.length];
+function Initials({ name, id, size = 32 }: { name: string; id: string; size?: number }) {
+  return <span aria-hidden className="grid shrink-0 place-items-center rounded-full text-[12px] font-semibold text-[#1f3a40]" style={{ width: size, height: size, background: tint(id) }}>{initials(name)}</span>;
+}
+const clock = (k: number) => { const m = 8 * 60 + 41 + k * 2; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+
+function Player({ ep, career, name, onClose, onFinish, onTask }: {
   ep: Episode; career: CareerSpec; name: string; rank: number; onClose: () => void; onFinish: (picks: Record<number, number>) => void; onTask: () => void;
 }) {
   const [mode, setMode] = useState<Mode>("intro");
-  const [watch, setWatch] = useState(true);
-  const [i, setI] = useState(0);
   const [picks, setPicks] = useState<Record<number, number>>({});
-  const [voice, setVoice] = useState(false);
-  const [typed, setTyped] = useState(0);
-  const fill = (t: string) => t.replaceAll("{name}", name || "there");
-  const beat: Beat | undefined = ep.beats[i];
+  const [person, setPerson] = useState<Cast | null>(null);
+  const fill = (t: string) => (name ? t.replaceAll("{name}", name) : t.replace(/^\{name\},?\s*(.)/, (_m, c: string) => c.toUpperCase()).replaceAll("{name}", "you"));
   const cast = (id: string) => ep.cast.find((c) => c.id === id);
-  const me: Character = career.character;
-  const isLine = !!beat && "who" in beat;
-  const text = beat && "who" in beat ? fill(beat.text) : "";
-  const picked = beat && "choice" in beat ? picks[i] : undefined;
-  // first time someone speaks, introduce them with a profile card
-  const [seen, setSeen] = useState<Set<string>>(new Set());
-  const speaker = beat && "who" in beat ? cast(beat.who) : undefined;
-  const profile = mode === "watch" && speaker && !seen.has(speaker.id) ? speaker : null;
-
-  // typewriter for spoken lines in watch mode
-  useEffect(() => {
-    if (mode !== "watch" || !isLine || profile) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { setTyped(text.length); return; }
-    setTyped(0);
-    const t = setInterval(() => setTyped((n) => { if (n >= text.length) { clearInterval(t); return n; } return n + 2; }), 22);
-    return () => clearInterval(t);
-  }, [i, mode, isLine, text, profile]);
-  useEffect(() => { if (voice && mode === "watch" && beat && "who" in beat) speak(text, cast(beat.who)?.name ?? ""); }, [i, voice, mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { hush(); document.body.style.overflow = o; }; }, []);
-
-  const next = () => {
-    if (profile) { setSeen((x) => new Set(x).add(profile.id)); return; }
-    if (mode === "watch" && isLine && typed < text.length) { setTyped(text.length); return; }
-    if (beat && "choice" in beat && picked === undefined) return;
-    if (i + 1 >= ep.beats.length) { onFinish(picks); setMode("end"); hush(); return; }
-    setI(i + 1);
-  };
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if ((mode === "watch" || mode === "read") && (e.key === "Enter" || e.key === " ") && (profile || !(e.target as HTMLElement)?.closest?.("button"))) { e.preventDefault(); next(); }
-    };
-    window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on);
-  });
-
-  const choose = (oi: number) => { if (picked === undefined) setPicks((p) => ({ ...p, [i]: oi })); };
-  const totals = useMemo(() => {
-    let boss = 0; const tr: Record<string, number> = {};
-    for (const [bi, oi] of Object.entries(picks)) { const b = ep.beats[Number(bi)]; if (b && "choice" in b) { const o = b.choice.options[oi]; boss += o.boss; for (const [k, v] of Object.entries(o.traits)) tr[k] = (tr[k] ?? 0) + v; } }
-    return { boss, tr };
+  const me = name || "You";
+  // show every message up to and including the next open choice
+  const upTo = useMemo(() => {
+    for (let k = 0; k < ep.beats.length; k++) { const b = ep.beats[k]; if ("choice" in b && picks[k] === undefined) return k; }
+    return ep.beats.length - 1;
   }, [picks, ep.beats]);
+  const open = ep.beats[upTo];
+  const waiting = open && "choice" in open && picks[upTo] === undefined;
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [upTo, picks, mode]);
+  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { hush(); document.body.style.overflow = o; }; }, []);
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); });
+  const boss = ep.cast.find((c) => c.id === "boss") ?? ep.cast[0];
+  const finish = () => { onFinish(picks); setMode("end"); };
+  const totals = useMemo(() => {
+    let b = 0; const tr: Record<string, number> = {};
+    for (const [bi, oi] of Object.entries(picks)) { const x = ep.beats[Number(bi)]; if (x && "choice" in x) { const o = x.choice.options[oi]; b += o.boss; for (const [k, v] of Object.entries(o.traits)) tr[k] = (tr[k] ?? 0) + v; } }
+    return { boss: b, tr };
+  }, [picks, ep.beats]);
+  const channel = career.title.split(" (")[0];
+
+  const msgs: React.ReactNode[] = [];
+  let t = 0;
+  for (let k = 0; k <= upTo; k++) {
+    const b = ep.beats[k];
+    if ("who" in b) {
+      const c = cast(b.who);
+      const prev = k > 0 ? ep.beats[k - 1] : null;
+      const cont = prev && "who" in prev && prev.who === b.who;
+      msgs.push(
+        <li key={k} className={`flex gap-3 ${cont ? "-mt-2" : ""}`}>
+          {cont ? <span className="w-8 shrink-0" /> : <button onClick={() => c && setPerson(c)} title={`About ${c?.name}`}><Initials name={c?.name ?? "?"} id={b.who} /></button>}
+          <div className="min-w-0 max-w-[44rem] rounded-md bg-[var(--surface)] px-3 py-2 shadow-[0_1px_2px_rgba(0,0,0,.06)]">
+            {!cont && <p className="text-[12px]"><b className="font-semibold">{c?.name}</b> <span className="text-[var(--muted)]">{c?.role} · {clock(t)}</span></p>}
+            <p className="text-[14px] leading-relaxed">{fill(b.text)}</p>
+          </div>
+        </li>);
+      t++;
+    } else if (picks[k] !== undefined) {
+      const o = b.choice.options[picks[k]];
+      msgs.push(
+        <li key={`${k}me`} className="flex justify-end">
+          <div className="max-w-[40rem] rounded-md bg-[var(--accent-soft)] px-3 py-2">
+            <p className="text-right text-[12px] text-[var(--muted)]">{clock(t)}</p>
+            <p className="text-[14px] leading-relaxed">{o.label}</p>
+          </div>
+        </li>);
+      t++;
+      msgs.push(
+        <li key={`${k}re`} className="flex gap-3">
+          <Initials name={boss?.name ?? "?"} id={boss?.id ?? "boss"} />
+          <div className="min-w-0 max-w-[44rem] rounded-md bg-[var(--surface)] px-3 py-2 shadow-[0_1px_2px_rgba(0,0,0,.06)]">
+            <p className="text-[12px]"><b className="font-semibold">{boss?.name}</b> <span className="text-[var(--muted)]">{boss?.role} · {clock(t)}</span></p>
+            <p className="text-[14px] leading-relaxed">{fill(o.reply)}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5"><Chip v={o.boss} label="with the boss" />{Object.entries(o.traits).map(([kk, v]) => <Chip key={kk} v={v} label={TRAIT_LABEL[kk] ?? kk} />)}</div>
+          </div>
+        </li>);
+      t++;
+    }
+  }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Episode ${ep.n}: ${ep.title}`} className="ep-player fixed inset-0 z-[100] flex flex-col bg-[#0d1b22] text-white">
-      {/* top bar */}
-      <div className="relative z-10 flex items-center gap-4 px-5 py-3 text-[13px]">
-        <span className="text-white/60">Episode {ep.n}</span>
-        <span className="font-semibold">{ep.title}</span>
-        {(mode === "watch" || mode === "read") && <span className="num text-white/50">{Math.min(i + 1, ep.beats.length)}/{ep.beats.length}</span>}
-        {mode === "watch" && <button onClick={() => { setVoice((v) => !v); hush(); }} aria-pressed={voice} className="ml-auto text-white/70 hover:text-white">{voice ? "Voice on" : "Voice off"}</button>}
-        <button onClick={onClose} className={`${mode === "watch" ? "" : "ml-auto"} text-white/70 hover:text-white`}>Close</button>
+    <div role="dialog" aria-modal="true" aria-label={`Episode ${ep.n}: ${ep.title}`} className="fixed inset-0 z-[100] flex flex-col bg-[var(--bg)] text-[var(--ink)]">
+      <div className="flex items-center gap-3 border-b border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-[13px]">
+        <span className="grid h-7 w-7 place-items-center rounded bg-[var(--accent)] text-[12px] font-bold text-[var(--surface)]">{initials(channel)}</span>
+        <div className="min-w-0"><p className="truncate font-semibold">{channel} desk · {ep.title}</p><p className="text-[11.5px] text-[var(--muted)]">Episode {ep.n} · {ep.cast.length + 1} people · <span className="font-semibold text-[var(--watch)]">FICTIONAL</span></p></div>
+        <button onClick={onClose} className="ml-auto h-8 rounded-md border border-[var(--line)] px-3 hover:bg-[var(--hover)]">Close</button>
       </div>
 
-      {mode === "intro" && (ep.cover || ep.image) && (<>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={ep.cover || ep.image} alt="" className="scene-img pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0d1b22] via-[#0d1b22]/85 to-[#0d1b22]/30" />
-      </>)}
       {mode === "intro" && (
-        <div className="ep-fade relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center overflow-auto px-6 pb-10">
-          <p className="text-[13px] text-[var(--term-cyan)]">{career.title}</p>
-          <h2 className="display mt-1 text-[44px] leading-tight">{ep.title}</h2>
-          <p className="mt-2 text-[16px] text-white/80">{ep.tagline}</p>
+        <div className="mx-auto w-full max-w-2xl flex-1 overflow-auto px-6 py-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {ep.image && <figure className="m-0"><img src={ep.image} alt="" className="aspect-[16/7] w-full rounded-md object-cover" />{credit(ep.image) && <figcaption className="mt-1 text-[11px] text-[var(--muted)]"><a href={creditUrl(ep.image)} target="_blank" rel="noreferrer noopener" className="hover:underline">{credit(ep.image)}</a></figcaption>}</figure>}
+          <p className="mt-5 text-[13px] text-[var(--muted)]">{career.title}</p>
+          <h2 className="mt-0.5 text-[26px] font-semibold leading-tight">{ep.title}</h2>
+          <p className="mt-1 text-[15px] text-[var(--ink-2)]">{ep.tagline}</p>
           {ep.event && (
-            <section aria-label="The real event" className="mt-6 rounded-md border border-white/15 bg-white/5 p-4">
-              <p className="text-[12px] font-bold text-[var(--term-amber)]">Based on real events: {ep.event.label}, {ep.event.date}</p>
-              <ul className="mt-2 space-y-1.5 text-[14px] leading-relaxed text-white/90">{ep.event.facts.map((f) => <li key={f}>{f}</li>)}</ul>
-              <p className="mt-3 text-[12px] text-white/60">Sources: {ep.event.sources.map((s, k) => <span key={s.url}>{k > 0 && "; "}<a href={s.url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2 hover:text-white">{s.name}</a></span>)}</p>
+            <section aria-label="The real event" className="mt-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
+              <p className="text-[12px] font-semibold text-[var(--watch)]">Based on real events: {ep.event.label}, {ep.event.date}</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">{ep.event.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+              <p className="mt-3 text-[12px] text-[var(--muted)]">Sources: {ep.event.sources.map((s, k) => <span key={s.url}>{k > 0 && "; "}<a href={s.url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">{s.name}</a></span>)}</p>
             </section>
           )}
-          <p className="mt-4 text-[12.5px] text-white/60"><span className="mr-1 rounded-sm bg-[var(--term-amber)] px-1 py-px text-[10.5px] font-bold text-black">FICTIONAL</span>The office, the people and every number in this episode are made up.</p>
-          <fieldset className="mt-6">
-            <legend className="text-[13px] text-white/70">How do you want to see it?</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {([[true, "Watch the episode", "Scenes, characters and animation"], [false, "Read the script", "Quicker, text only"]] as const).map(([w, l, d]) => (
-                <label key={l} className={`cursor-pointer rounded-md border px-3 py-2 text-[13.5px] ${watch === w ? "border-[var(--term-cyan)] bg-white/10" : "border-white/20 hover:bg-white/5"}`}>
-                  <input type="radio" name="mode" className="sr-only" checked={watch === w} onChange={() => setWatch(w)} />
-                  <span className="block font-semibold">{l}</span><span className="block text-[12px] text-white/60">{d}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="mt-6"><button onClick={() => setMode(watch ? "watch" : "read")} className="h-10 rounded-md bg-[var(--term-cyan)] px-5 text-[14px] font-semibold text-black">Start episode</button></div>
+          <p className="mt-4 text-[12.5px] text-[var(--muted)]">The office, the people and every number in this chat are made up. Your replies move your standing with the boss and four traits.</p>
+          <button onClick={() => setMode("chat")} className="mt-5 h-10 rounded-md bg-[var(--accent)] px-5 text-[14px] font-semibold text-[var(--surface)]">Open the chat</button>
         </div>
       )}
 
-      {mode === "watch" && beat && (
-        <Stage ep={ep} beat={beat} i={i} name={name} me={me} rank={rank} text={text} typed={typed} picked={picked}
-          profile={profile} onDismissProfile={() => { setSeen((x) => new Set(x).add(profile!.id)); }}
-          onNext={next} onPick={choose} fill={fill} cast={cast} />
-      )}
-
-      {mode === "read" && (
-        <div className="mx-auto w-full max-w-2xl flex-1 overflow-auto px-6 pb-10">
-          <ol className="space-y-4">
-            {ep.beats.slice(0, i + 1).map((b, k) => (
-              <li key={k} className="ep-fade">
-                {"who" in b
-                  ? <p className="text-[15px] leading-relaxed"><span className="font-semibold text-[var(--term-cyan)]">{cast(b.who)?.name}: </span>{fill(b.text)}</p>
-                  : <Choice prompt={fill(b.choice.prompt)} options={b.choice.options} picked={picks[k]} onPick={(oi) => { if (k === i) choose(oi); }} fill={fill} onNext={next} inline={k !== i} />}
-              </li>
-            ))}
-          </ol>
-          {beat && "who" in beat && <button onClick={next} className="mt-5 h-9 rounded-md bg-[var(--term-cyan)] px-4 text-[13.5px] font-semibold text-black">{i + 1 >= ep.beats.length ? "Finish" : "Continue"}</button>}
-        </div>
-      )}
-
-      {mode === "end" && (
-        <div className="ep-fade mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center overflow-auto px-6 pb-10">
-          <p className="text-[13px] text-[var(--term-cyan)]">End of episode {ep.n}</p>
-          <h2 className="display mt-1 text-[36px]">{ep.title}</h2>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Chip v={totals.boss} label="with the boss" />
-            {Object.entries(totals.tr).map(([k, v]) => <Chip key={k} v={v} label={TRAIT_LABEL[k] ?? k} />)}
-          </div>
-          <section className="mt-6 rounded-md border border-white/15 bg-white/5 p-4" aria-label="Your task">
-            <p className="text-[12px] font-bold text-[var(--term-amber)]">Your task to unlock the next episode</p>
-            <p className="mt-1.5 text-[15px] leading-relaxed">{ep.task.brief}</p>
-            <div className="mt-4 flex gap-3">
-              <button onClick={onTask} className="h-10 rounded-md bg-[var(--term-cyan)] px-5 text-[14px] font-semibold text-black">Start the task</button>
-              <button onClick={onClose} className="h-10 rounded-md border border-white/25 px-4 text-[14px] text-white/80 hover:bg-white/10">Later</button>
-            </div>
-          </section>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Stage({ ep, beat, i, name, me, rank, text, typed, picked, profile, onDismissProfile, onNext, onPick, fill, cast }: {
-  ep: Episode; beat: Beat; i: number; name: string; me: Character; rank: number; text: string; typed: number; picked?: number;
-  profile: Cast | null; onDismissProfile: () => void; onNext: () => void; onPick: (k: number) => void; fill: (t: string) => string; cast: (id: string) => Cast | undefined;
-}) {
-  const line = "who" in beat;
-  const who = line ? cast(beat.who) : undefined;
-  // the boss stands on the right, everyone else on the left, you on the left during choices
-  const right = !!who && (who.id === "boss" || (ep.cast.length > 2 && ep.cast.indexOf(who) % 2 === 1));
-  const art = line ? who?.art : "you";
-  const label = line ? who?.name ?? "" : name || "You";
-  const sub = line ? who?.role ?? "" : "You";
-  const opt = !line && picked !== undefined ? beat.choice.options[picked] : null;
-  return (
-    <div className="ep-stage relative min-h-0 flex-1 overflow-hidden" onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) onNext(); }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {ep.image && <img src={ep.image} alt="" className="scene-img absolute inset-0 h-full w-full object-cover" />}
-      <div className="absolute inset-0 bg-[#0d1b22]/25" />
-
-      {/* the one person speaking, floating in */}
-      {art ? (
-        <div key={(line ? beat.who : "you") + (profile ? "-p" : "")} className={`fl-wrap ${right ? "is-right" : "is-left"} ${profile ? "is-dim" : ""}`}>
-          <div className={`fl-float ${line && typed < text.length ? "is-talk" : ""}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/villagers/${art}.webp`} alt={label} draggable={false} className="fl-img" />
-          </div>
-        </div>
-      ) : (
-        <div className={`fl-wrap ${right ? "is-right" : "is-left"}`}><div className="fl-float"><Avatar ch={line ? who!.look : me} rank={rank} size={220} title={label} /></div></div>
-      )}
-
-      {/* speech bubble or choice */}
-      {!profile && (
-        <div key={i} className={`bub-wrap ${right ? "is-left" : "is-right"}`} onClick={(e) => e.stopPropagation()}>
-          <p className={`bub-name ${right ? "ml-auto" : ""}`}><b>{label}</b><span>{sub}</span></p>
-          {line ? (
-            <button type="button" onClick={onNext} className={`bub ${right ? "tail-r" : "tail-l"} w-full text-left`} aria-live="polite">
-              <span>{text.slice(0, typed)}</span><span className="sr-only">{text.slice(typed)}</span>
-              <span className="mt-2 block text-right text-[11.5px] font-normal text-[#2c5d66]/60">{typed < text.length ? "Click to skip" : "Click, Space or Enter"}</span>
-            </button>
-          ) : (
-            <div>
-              <div className="bub tail-l thought">{fill(beat.choice.prompt)}</div>
-              <div className="mt-3 grid gap-2">
-                {beat.choice.options.map((op, k) => (
-                  <button key={op.label} onClick={() => onPick(k)} disabled={picked !== undefined}
-                    className={`pill ${picked === k ? "is-picked" : picked !== undefined ? "is-off" : ""}`}>
-                    <span>{op.label}</span><span aria-hidden className="pill-arrow">&#9656;</span>
-                  </button>
-                ))}
-              </div>
-              {opt && (
-                <div className="ep-fade mt-3 rounded-2xl bg-[#0d1b22]/85 p-3.5 text-white shadow-xl backdrop-blur">
-                  <p className="text-[14.5px] leading-relaxed">{fill(opt.reply)}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5"><Chip v={opt.boss} label="with the boss" />{Object.entries(opt.traits).map(([k, v]) => <Chip key={k} v={v} label={TRAIT_LABEL[k] ?? k} />)}</div>
-                  <button onClick={onNext} className="pill mt-3 !w-auto px-5">Continue<span aria-hidden className="pill-arrow">&#9656;</span></button>
-                </div>
+      {mode !== "intro" && (
+        <div className="flex min-h-0 flex-1">
+          <aside className="hidden w-60 shrink-0 overflow-auto border-r border-[var(--line)] bg-[var(--surface)] p-3 md:block" aria-label="People in this chat">
+            <p className="text-[11.5px] font-semibold text-[var(--muted)]">People</p>
+            <ul className="mt-2 space-y-1">
+              {ep.cast.map((c) => <li key={c.id}><button onClick={() => setPerson(person?.id === c.id ? null : c)} className={`flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-[var(--hover)] ${person?.id === c.id ? "bg-[var(--hover)]" : ""}`}><Initials name={c.name} id={c.id} size={28} /><span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{c.name}</span><span className="block truncate text-[11.5px] text-[var(--muted)]">{c.role}</span></span></button></li>)}
+              <li className="flex items-center gap-2 px-1.5 py-1"><Initials name={me} id="you" size={28} /><span className="text-[13px]">{me} <span className="text-[var(--muted)]">(you)</span></span></li>
+            </ul>
+            {person && <dl className="mt-3 space-y-2 border-t border-[var(--line)] pt-3 text-[12.5px] leading-snug">
+              {([["About", person.bio?.about], ["Cares about", person.bio?.cares], ["Style", person.bio?.style], ["Known for", person.bio?.strength]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-[11px] font-semibold text-[var(--muted)]">{k}</dt><dd>{v}</dd></div>)}
+            </dl>}
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ol className="min-h-0 flex-1 space-y-4 overflow-auto px-4 py-5 md:px-8" aria-live="polite">
+              {msgs}
+              {mode === "end" && (
+                <li className="mx-auto max-w-xl rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
+                  <p className="text-[13px] font-semibold">End of episode {ep.n}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5"><Chip v={totals.boss} label="with the boss" />{Object.entries(totals.tr).map(([k, v]) => <Chip key={k} v={v} label={TRAIT_LABEL[k] ?? k} />)}</div>
+                  <p className="mt-3 text-[12px] font-semibold text-[var(--watch)]">Your task to unlock the next episode</p>
+                  <p className="mt-1 text-[14px] leading-relaxed">{ep.task.brief}</p>
+                  <div className="mt-3 flex gap-2"><button onClick={onTask} className="h-9 rounded-md bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--surface)]">Start the task</button><button onClick={onClose} className="h-9 rounded-md border border-[var(--line)] px-4 text-[13.5px] hover:bg-[var(--hover)]">Later</button></div>
+                </li>
               )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {profile && <Profile c={profile} right={right} onDone={onDismissProfile} />}
-    </div>
-  );
-}
-
-function Profile({ c, right, onDone }: { c: Cast; right: boolean; onDone: () => void }) {
-  const rows: [string, string | undefined][] = [["About", c.bio?.about], ["Cares about", c.bio?.cares], ["Style", c.bio?.style], ["Known for", c.bio?.strength]];
-  return (
-    <section aria-label={`Meet ${c.name}`} onClick={(e) => e.stopPropagation()}
-      className={`prof ep-fade absolute top-1/2 w-[min(25rem,calc(100%-2rem))] -translate-y-1/2 rounded-2xl bg-white p-5 text-[#173a40] shadow-2xl ${right ? "left-[6%]" : "right-[6%]"}`}>
-      <p className="text-[11.5px] font-bold tracking-[0.08em] text-[#2f8a8f]">NEW CHARACTER</p>
-      <h3 className="display mt-1 text-[31px] leading-tight">{c.name}</h3>
-      <p className="text-[14px] text-[#173a40]/70">{c.role}</p>
-      <dl className="mt-3 space-y-2 text-[14px] leading-snug">
-        {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-[11.5px] font-semibold text-[#2f8a8f]">{k}</dt><dd>{v}</dd></div>)}
-      </dl>
-      <p className="mt-3 text-[11px] text-[#173a40]/55"><span className="mr-1 rounded-sm bg-[var(--term-amber)] px-1 py-px text-[10px] font-bold text-black">FICTIONAL</span>A made-up person.</p>
-      <button onClick={onDone} autoFocus className="pill mt-4 !w-auto px-5">Continue<span aria-hidden className="pill-arrow">&#9656;</span></button>
-    </section>
-  );
-}
-
-function Choice({ prompt, options, picked, onPick, fill, onNext, inline }: { prompt: string; options: Option[]; picked?: number; onPick: (i: number) => void; fill: (t: string) => string; onNext: () => void; inline?: boolean }) {
-  const o = picked !== undefined ? options[picked] : null;
-  return (
-    <div onClick={(e) => e.stopPropagation()}>
-      <p className="text-[15.5px] font-semibold">{prompt}</p>
-      <div className="mt-3 grid gap-2">
-        {options.map((op, k) => (
-          <button key={op.label} onClick={() => onPick(k)} disabled={picked !== undefined}
-            className={`rounded-md border px-3 py-2 text-left text-[14px] ${picked === k ? "border-[var(--term-cyan)] bg-white/10" : picked !== undefined ? "border-white/10 text-white/40" : "border-white/25 hover:border-[var(--term-cyan)] hover:bg-white/5"}`}>
-            {op.label}
-          </button>
-        ))}
-      </div>
-      {o && (
-        <div className="ep-fade mt-3">
-          <p className="text-[14px] leading-relaxed text-white/90">{fill(o.reply)}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5"><Chip v={o.boss} label="with the boss" />{Object.entries(o.traits).map(([k, v]) => <Chip key={k} v={v} label={TRAIT_LABEL[k] ?? k} />)}</div>
-          {!inline && <button onClick={onNext} className="mt-3 h-9 rounded-md bg-[var(--term-cyan)] px-4 text-[13.5px] font-semibold text-black">Continue</button>}
+              <div ref={end} />
+            </ol>
+            {mode === "chat" && (
+              <div className="border-t border-[var(--line)] bg-[var(--surface)] px-4 py-3 md:px-8">
+                {waiting && "choice" in open ? (<>
+                  <p className="text-[12.5px] text-[var(--muted)]">{fill(open.choice.prompt)}</p>
+                  <div className="mt-2 grid gap-1.5">
+                    {open.choice.options.map((o, k) => <button key={o.label} onClick={() => setPicks((p) => ({ ...p, [upTo]: k }))} className="rounded-md border border-[var(--line)] px-3 py-2 text-left text-[13.5px] hover:border-[var(--accent)] hover:bg-[var(--hover)]">{o.label}</button>)}
+                  </div>
+                </>) : <div className="flex items-center gap-3"><p className="text-[12.5px] text-[var(--muted)]">That is the end of the thread.</p><button onClick={finish} className="ml-auto h-9 rounded-md bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--surface)]">Finish</button></div>}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -349,5 +246,5 @@ function Choice({ prompt, options, picked, onPick, fill, onNext, inline }: { pro
 
 function Chip({ v, label }: { v: number; label: string }) {
   if (!v) return null;
-  return <span className={`ep-chip rounded px-2 py-0.5 text-[12px] font-semibold ${v > 0 ? "bg-[var(--pos)]/25 text-[#9be3c2]" : "bg-[var(--term-amber)]/25 text-[#ffd48a]"}`}><span className="num">{v > 0 ? "+" : ""}{v}</span> {label}</span>;
+  return <span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${v > 0 ? "bg-[var(--good)]/15 text-[var(--good)]" : "bg-[var(--watch)]/15 text-[var(--watch)]"}`}><span className="num">{v > 0 ? "+" : ""}{v}</span> {label}</span>;
 }
