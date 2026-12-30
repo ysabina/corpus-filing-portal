@@ -1,6 +1,6 @@
-# Corpus: filing-to-lesson portal (pilot)
+# Corpus: filing-to-lesson portal
 
-Builds clean financial statements from SEC filings, traces every number to its source, and shows them in a spreadsheet interface. Educational use only, not investment advice.
+Corpus builds clean financial statements from SEC filings and official market data, traces every number to its source, and teaches corporate finance and trading through graded spreadsheet problems, career roadmaps and interactive graphs. It is for education only, and nothing in it is investment advice.
 
 Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (API: [corpus-api-tan.vercel.app](https://corpus-api-tan.vercel.app/healthz)).
 
@@ -15,18 +15,45 @@ Live: [corpus-lemon-delta.vercel.app](https://corpus-lemon-delta.vercel.app) (AP
 | ![Workbook](docs/screenshot-workbook.png) Workbook with traced figures | ![Collapsed menu](docs/screenshot-collapsed.png) Collapsed menu |
 | ![Your analysis](docs/screenshot-analysis.png) Companies analyzed, score and breakdown | ![Sign in](docs/screenshot-signin.png) Sign-in |
 
-## What the pilot does
-- Ingests 10-K data from SEC EDGAR (`submissions` and `companyfacts`) for AAPL, MSFT, KO, WMT and NKE through an allow-listed, rate-limited fetcher. Raw responses are stored unchanged with SHA-256 hashes, and re-running ingestion adds no duplicates.
-- Normalises XBRL tags to canonical concepts with a versioned YAML map (`backend/corpus/normalize/concept_map.yaml`), keeps every restated version, and answers every query `as_of` a date.
-- Runs integrity checks on every period and withholds any period that fails.
-- Computes ratios in code, including a DuPont decomposition that must equal ROE.
-- Generates seeded fictional companies whose statements pass every check by construction. They are always labelled FICTIONAL.
-- Front end: a spreadsheet workbook with Income Statement, Balance Sheet, Cash Flow, Ratios and Integrity Checks sheets. Click any number to see its XBRL tag, accession number, filing date and a link to the filing.
+## Main features
 
-## Views
-- **Workbook**: Income Statement, Balance Sheet, Cash Flow, Ratios, Integrity Checks, Forecast and Backtest sheets. On the Forecast sheet, select a driver (yellow and blue cells) and type a new value to run a hypothetical scenario.
-- **Lessons**: 15 lessons from foundations to prediction: time value of money, annuities and perpetuities, linking the statements, working capital, DuPont, earnings quality, leverage and payout, operating leverage and break-even, payout policy, CAPM and Hamada, WACC, APV, DCF with sensitivity, driver-based forecasting, and backtesting. Each uses the selected company's numbers and ends with a quiz graded in code.
-- **Toolkit**: PV, FV, NPV, IRR, annuities, loans, perpetuities, EAR, bond price and YTM, CAPM, Hamada, WACC, break-even and DCF, each showing its formula and steps.
+### Real data, traced to source
+- SEC EDGAR 10-K data goes through an allow-listed, rate-limited fetcher. Raw responses are stored unchanged with SHA-256 hashes, and re-running ingestion adds no duplicates.
+- XBRL tags map to canonical concepts through a versioned YAML file (`backend/corpus/normalize/concept_map.yaml`). Every restated version is kept, and every query runs `as_of` a date.
+- Integrity checks run on every period, and a period that fails is withheld.
+- Market tasks use official snapshots: US Treasury yield curves, Federal Reserve H.10 exchange rates and FRED series (S&P 500, VIX, SOFR, 3-month bill). Each file is kept with its URL, fetch time and hash.
+- Seeded fictional companies and scenarios pass every check by construction and are always labelled FICTIONAL.
+
+### Workbook
+- Income Statement, Balance Sheet, Cash Flow, Ratios, Integrity Checks, Forecast and Backtest sheets. Click any number to see its XBRL tag, accession number, filing date and a link to the filing.
+- The sheet takes formulas: SUM, NPV, IRR, PMT, LN, SQRT, NORM.S.DIST, NORM.S.INV and more, with cross-sheet references.
+- On the Forecast sheet, change a driver to run a hypothetical scenario next to the original.
+
+### Problems
+- 69 graded spreadsheet problems from Easy to Expert across fixed income, FX, commodities, equities, banking, valuation, credit, FP&A, project finance and real options.
+- Each problem starts with an analysis step: what is being asked, which method fits, and why. The sheet unlocks once you choose the method.
+- The task sidebar has the formulas with notes on what each letter means, a guide to spreadsheet functions, hints, and a result card that explains what the answer means.
+- Problems are grouped by knowledge area, and each one ends with a short thematic quiz and a suggestion for what to try next.
+
+### Interactive graphs
+- A Visualise button on every task plots sheet rows, one row against another, or any formula you type.
+- Drag to pan and scroll to zoom. Hover for a readout, and click a curve to place a point that shows its slope and tangent. Every free letter in a formula gets a slider.
+- The formula lab has presets for Black-Scholes values and Greeks, bond convexity, NPV and IRR, compounding, option payoffs and credit survival.
+- Case study charts and the company picture use the same graphs.
+
+### Assistant
+- Explains the sheet using only given or solved numbers, and treats filing text as untrusted data.
+- Ask for a graph and the reply includes one. The model only names rows or writes a formula, and the browser computes every plotted value.
+- Works offline. Set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) for model answers.
+
+### Careers
+- 15 roles: rates, FX, energy commodities and equity execution trading, credit analysis, M&A, equity research, private equity, FP&A, project finance, valuation advisory, leveraged finance, restructuring, market risk and portfolio analysis.
+- Each role has a roadmap of objectives, problems, simulation cases and case studies, timed simulations graded in code, skill drills, theory pages and a spoken mock interview.
+- After you choose a career, the dashboard shows relevant market news, why it matters and how to read it, with links to the official calendars.
+
+### Lessons and toolkit
+- 15 lessons from time value of money to DCF and backtesting, built on the selected company's numbers and ending with quizzes graded in code.
+- Toolkit calculators (PV, NPV, IRR, bond price and YTM, CAPM, WACC, DCF and more) show the formula and each step.
 
 ## Run it
 Quick start (after the first-time setup below): `./dev.sh`
@@ -78,20 +105,6 @@ The model beats both baselines for every company, but only narrowly for Apple (2
 
 Walmart's two failures are real (cash held for sale during the Asda disposal). See `docs/decisions/0003-integrity-tolerance.md`.
 
-## Next steps
-See `docs/PLAN.md`.
-
-## Problems, assistant and company picture
-
-- Problems: 16 graded spreadsheet problems (Easy, Medium, Hard, Expert). Levels are assigned by data availability; Expert problems are FICTIONAL project finance, LBO and real options scenarios.
-- Each problem has background popups with animations, a Reference box in the top right, hints, and a result card with decision and health labels.
-- Assistant: explains the sheet using only solved or given numbers. Works offline; set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) for model answers.
-- Company picture: solving problems unlocks charts for the company.
-- The Workbook is writable: type values or formulas (SUM, NPV, IRR, PMT and more, cross-sheet references).
-
-![Problems](docs/screenshot-problems.png)
-![Workspace](docs/screenshot-workspace.png)
-
 ## Companies and the analysis tree
 
 ```
@@ -129,8 +142,21 @@ uv run python -m corpus.cli create-user --email you@example.com --role admin    
 
 Learners can do everything except load new filings, which needs an admin. Solving a step on one company marks the same step done on every other company's tree (shown as "Done on AMD"), and the Your analysis page scores your work: score = sum of levels solved per company, L1 = 1 to L4 = 4, counting only problems solved on that company. Company logos come from each company's website icon (`uv run python -m corpus.cli backfill-domains` fills websites from Yahoo). To let others sign up, set `SIGNUP_CODE` and share the code. See `docs/decisions/0008-raw-storage-and-login.md`.
 
-## Careers and mock interviews
-
-The Dashboard shows progress across problems, companies, cases and interviews. Careers covers eight roles (rates and FX trading, credit, M&A, equity research, private equity, FP&A, project finance and valuation advisory), each with the job, the skills it tests, fictional simulation cases graded in code, and a spoken mock interview.
+## Mock interviews
 
 Interview scoring uses Claude (Anthropic API) when `ANTHROPIC_API_KEY` is set (see decision 0009), and falls back to a labelled rubric scorer otherwise. Scoring needs sign-in and is capped per user and per day.
+
+## Tests
+
+```bash
+cd backend && uv run pytest -q && uv run ruff check corpus tests
+```
+
+```bash
+cd frontend && npx tsc --noEmit && npx eslint components lib app
+node scripts/verify-solutions.ts   # every solution formula, run in the sheet engine, must match the Python answer key
+```
+
+## Design decisions
+
+Each decision has a short note in `docs/decisions/` covering the context, the choice, the reason and the alternatives.
